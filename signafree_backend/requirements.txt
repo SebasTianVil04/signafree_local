@@ -44,7 +44,7 @@ chardet==5.2.0
 numpy==1.24.3
 
 # Pillow - ACTUALIZADO: 8.4.0 no tiene wheels para Python 3.9+
-Pillow==10.4.0
+Pillow==12.3.0
 
 # Protobuf - SIN FIJAR: dejamos que pip resuelva la versión
 # compatible con la nueva versión de mediapipe automáticamente
