@@ -15,7 +15,7 @@
 | Validacion en `pull_request` | OK, verificada (PR #4) |
 | Auditoria de dependencias | OK, con excepciones documentadas |
 | Workflow `security-audit` | OK, activo y en verde |
-| Remediacion backend (143 vulnerabilidades) | PENDIENTE (P2) |
+| Remediacion backend | OK, tandas 1-4 aplicadas, ~45 excepciones documentadas |
 | Linters (ESLint, Ruff) | PENDIENTE (P2) |
 | SemVer `v0.1.0` | PENDIENTE (P2) |
 
@@ -55,8 +55,14 @@
 ## 3. Pendientes (P2 / P3)
 
 ### P2: backend
-- `pip-audit` reporta 143 vulnerabilidades en 18 paquetes (`pillow`, `python-multipart`, `starlette`, `urllib3`, etc.).
-- Plan: subir versiones por tandas, con CI aislado entre cada cambio. Quitar `|| true` de `security-audit.yml` cuando este limpio.
+- Reducido de 143 a ~45 vulnerabilidades.
+- Parches aplicados (tandas 1-4): python-multipart, python-dotenv, jinja2, opencv-python, tqdm, python-jose, protobuf, requests, urllib3, matplotlib, httplib2, Pillow.
+- Excepciones documentadas en `docs/cambios/evidencia/audit-backend-excepciones.md`:
+  - `fastapi`/`starlette`/`anyio`: migracion mayor aparte.
+  - `Pillow`: 22 CVE residuales requieren Python 3.11+.
+  - `protobuf`: PYSEC-2026-1805 requiere mediapipe mas nuevo.
+  - `pytest` y `aiosmtplib`: tandas futuras (alto riesgo de ruptura).
+  - `ecdsa`: sin fix upstream.
 
 ### P2: linters
 - Frontend: Angular ESLint (`ng add @angular-eslint/schematics@19`).
