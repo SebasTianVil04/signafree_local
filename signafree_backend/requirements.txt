@@ -35,8 +35,8 @@ python-dotenv==1.2.2
 aiofiles==23.2.1
 
 # HTTP client dependencies (fijadas para evitar RequestsDependencyWarning)
-requests==2.31.0
-urllib3==1.26.18
+requests==2.33.0
+urllib3==2.8.0
 charset-normalizer==3.3.2
 chardet==5.2.0
 
