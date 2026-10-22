@@ -17,3 +17,7 @@ cargar_libro.*
 evidencia_*.txt
 automatizacion/docker-compose.local.yml
 automatizacion/state/
+
+.coverage
+reporte.html
+signafree_backend/python
