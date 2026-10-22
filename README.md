@@ -1,4 +1,4 @@
-# SignaFree 🚀
+﻿# SignaFree 🚀
 
 Monorepo oficial del proyecto **SignaFree**, que incluye el frontend (Angular), el backend (FastAPI/Python) y los scripts de automatización, despliegue y CI/CD.
 
@@ -19,34 +19,42 @@ Monorepo oficial del proyecto **SignaFree**, que incluye el frontend (Angular), 
 
 ## 🛠️ Instalación y Configuración Local
 
+### Variables de Entorno (.env)
+
+Por seguridad, las credenciales reales **no** se suben al repositorio.
+
+1. En la raíz del proyecto, verás un archivo de plantilla llamado `.env.backend.example`.
+2. Haz una copia de ese archivo y renómbrala a `.env.backend`:
+
+    cp .env.backend.example .env.backend
+
+3. Abre tu nuevo archivo `.env.backend` y rellena cada variable con tus credenciales locales.
+
 ### Backend (Python)
 > ⚠️ **IMPORTANTE:** Instala PyTorch antes de instalar el resto de dependencias.
 
-```powershell
-cd signafree_backend
-py -3.10 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-
-# 1. Instalar PyTorch (Soporte CPU)
-pip install torch==2.1.2+cpu torchvision==0.16.2+cpu --extra-index-url https://download.pytorch.org/whl/cpu
-
-# 2. Instalar el resto de dependencias
-pip install -r requirements.txt
-```
+    cd signafree_backend
+    py -3.10 -m venv .venv
+    .\.venv\Scripts\Activate.ps1
+    
+    # 1. Instalar PyTorch (Soporte CPU)
+    pip install torch==2.1.2+cpu torchvision==0.16.2+cpu --extra-index-url https://download.pytorch.org/whl/cpu
+    
+    # 2. Instalar el resto de dependencias
+    pip install -r requirements.txt
 
 ### Frontend (Angular)
-```powershell
-cd signaFree-frontend-v2
-npm ci
-```
+
+    cd signaFree-frontend-v2
+    npm ci
 
 ## 🚀 Cómo Ejecutar el Proyecto
 
 ### Opción A: Entorno de Desarrollo con Docker (Recomendado)
 Desde la raíz del proyecto:
-```powershell
-docker compose up -d
-```
+
+    docker compose up -d
+
 *   **Frontend:** http://localhost:8080
 *   **Backend API:** http://localhost:8001/health
 
@@ -57,19 +65,17 @@ docker compose up -d
 
 ## 🧪 Pruebas y CI Local
 Para ejecutar las pruebas (210 pytest, 74 Karma, 14 Playwright):
-```powershell
-.\automatizacion\ci-local.ps1
-```
+
+    .\automatizacion\ci-local.ps1
 
 ## 📦 Despliegue y Rollback Local
 **Desplegar:**
-```powershell
-.\automatizacion\deploy-local.ps1
-```
+
+    .\automatizacion\deploy-local.ps1
+
 **Revertir:**
-```powershell
-.\automatizacion\rollback-manual.ps1
-```
+
+    .\automatizacion\rollback-manual.ps1
 
 ## 🤝 Contribución
 Usa Conventional Commits (`feat:`, `fix:`, `docs:`). Asegúrate de que el CI local esté en verde antes de abrir un Pull Request.
