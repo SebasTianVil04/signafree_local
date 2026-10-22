@@ -67,3 +67,10 @@ La automatización backend requiere Python 3.10, alineado con los paquetes fijad
 - Frontend `GET /` con HTTP 200.
 - Dump PostgreSQL distinto de cero bytes y etiqueta actual/anterior registrada.
 - Git status sin cambios en archivos preexistentes; los artefactos añadidos aparecen como nuevos.
+
+## Aprobaciones
+
+| Rol | Nombre | Fecha (UTC) | Decisión |
+|---|---|---|---|
+| Responsable de producto | Sebastian Vilchez | 2026-10-22T14:03:14Z | Aprobado |
+| Responsable de la base de datos | Sebastian Vilchez | 2026-10-22T14:03:14Z | Aprobado |
