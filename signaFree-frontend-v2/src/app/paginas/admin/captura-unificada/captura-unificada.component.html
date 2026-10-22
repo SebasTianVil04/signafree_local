@@ -1,0 +1,564 @@
+<main class="captura-container">
+
+  <header class="encabezado">
+    <h1>
+      <i class="bi bi-camera-video-fill" aria-hidden="true"></i>
+      <span>Captura de datos</span>
+    </h1>
+    <p>Sistema completo de grabación con detección de manos MediaPipe</p>
+  </header>
+
+  <div *ngIf="error" class="alerta alerta-error" role="alert">
+    <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+    <span class="alerta-texto">{{ error }}</span>
+    <button type="button" class="btn-cerrar" aria-label="Cerrar alerta de error" (click)="cerrarAlerta('error')">
+      <i class="bi bi-x-lg" aria-hidden="true"></i>
+    </button>
+  </div>
+
+  <div *ngIf="mensaje" class="alerta alerta-info" role="status">
+    <i class="bi bi-info-circle-fill" aria-hidden="true"></i>
+    <span class="alerta-texto">{{ mensaje }}</span>
+    <button type="button" class="btn-cerrar" aria-label="Cerrar mensaje" (click)="cerrarAlerta('mensaje')">
+      <i class="bi bi-x-lg" aria-hidden="true"></i>
+    </button>
+  </div>
+
+  <div *ngIf="camaraActiva" class="alerta alerta-deteccion" role="status" aria-live="polite"
+    [class.ok]="manoDetectada" [class.pendiente]="!manoDetectada">
+    <ng-container *ngIf="manoDetectada">
+      <i class="bi bi-hand-thumbs-up-fill" aria-hidden="true"></i>
+      <strong>Mano detectada ({{ numeroManos }} mano(s))</strong>
+    </ng-container>
+    <ng-container *ngIf="!manoDetectada">
+      <i class="bi bi-hand-index" aria-hidden="true"></i>
+      <strong>No se detecta mano - Coloca tu mano frente a la cámara</strong>
+    </ng-container>
+  </div>
+
+  <section class="card bloque" *ngIf="!camaraActiva" aria-labelledby="titulo-categorias">
+    <header class="card-header">
+      <h2 id="titulo-categorias" class="card-title">
+        <i class="bi bi-collection-fill" aria-hidden="true"></i>
+        Selecciona una categoría
+      </h2>
+    </header>
+    <div class="card-body">
+      <div *ngIf="cargandoCategorias" class="estado-carga" role="status" aria-live="polite">
+        <div class="spinner" aria-hidden="true"></div>
+        <p>Cargando categorías...</p>
+      </div>
+
+      <div *ngIf="!cargandoCategorias && categorias.length === 0" class="aviso aviso-warn" role="status">
+        <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+        <span>No hay categorías disponibles. Por favor, crea una categoría primero.</span>
+      </div>
+
+      <ul *ngIf="!cargandoCategorias && categorias.length > 0" class="categorias-grid">
+        <li *ngFor="let categoria of categorias" class="categoria-card"
+          [class.seleccionada]="categoriaSeleccionada?.id === categoria.id">
+          <div class="categoria-fila">
+            <span class="icono-categoria">
+              <i [class]="obtenerClaseIcono(categoria.icono)" aria-hidden="true"></i>
+            </span>
+            <div class="categoria-textos">
+              <h3 class="titulo-categoria">
+                <button type="button" class="categoria-boton" (click)="seleccionarCategoria(categoria)"
+                  [attr.aria-pressed]="categoriaSeleccionada?.id === categoria.id">
+                  <span>{{ categoria.nombre }}</span>
+                  <span class="sr-only" *ngIf="categoriaSeleccionada?.id === categoria.id"> (seleccionada)</span>
+                </button>
+              </h3>
+              <small class="categoria-tipo">{{ categoria.tipo_etiqueta }}</small>
+            </div>
+            <i *ngIf="categoriaSeleccionada?.id === categoria.id" class="bi bi-check-circle-fill marca-seleccion" aria-hidden="true"></i>
+          </div>
+          <p class="categoria-descripcion" *ngIf="categoria.descripcion">
+            {{ categoria.descripcion }}
+          </p>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <div class="layout-principal" *ngIf="categoriaSeleccionada">
+
+    <div class="columna-principal">
+      <section class="card" aria-labelledby="titulo-camara">
+        <header class="card-header cabecera-camara">
+          <h2 id="titulo-camara" class="card-title">
+            <i class="bi bi-camera-video" aria-hidden="true"></i>
+            Vista de cámara - {{ categoriaSeleccionada.nombre }}
+          </h2>
+
+          <div class="interruptores" *ngIf="camaraActiva">
+            <div class="interruptor">
+              <input class="switch-input" type="checkbox" role="switch" id="switchPrivacidad"
+                [checked]="filtroPrivacidadActivo" [disabled]="grabando" (change)="toggleFiltroPrivacidad()">
+              <label class="switch-label" for="switchPrivacidad">
+                <i class="bi bi-shield-check" aria-hidden="true"></i>
+                Ocultar rostro
+              </label>
+            </div>
+
+            <div class="interruptor">
+              <input class="switch-input" type="checkbox" role="switch" id="switchAutoGrabar"
+                [checked]="modoAutomatico" (change)="toggleModoAutomatico()">
+              <label class="switch-label" for="switchAutoGrabar">
+                <i class="bi" aria-hidden="true" [class.bi-magic]="modoAutomatico" [class.bi-hand-index-thumb]="!modoAutomatico"></i>
+                {{ modoAutomatico ? 'Auto-grabación ON' : 'Modo manual' }}
+              </label>
+            </div>
+          </div>
+        </header>
+
+        <div class="cuerpo-camara" [class.activa]="camaraActiva">
+
+          <video #videoElement class="video-oculto" playsinline muted autoplay aria-hidden="true"></video>
+
+          <div class="visor-wrap">
+            <canvas #canvasElement width="640" height="480" class="visor-canvas" [hidden]="!camaraActiva"
+              role="img" aria-label="Vista de tu cámara con detección de manos">
+            </canvas>
+
+            <div class="guia-overlay" *ngIf="camaraActiva && fase === 'posicionando'">
+              <svg viewBox="0 0 640 480" preserveAspectRatio="none" aria-hidden="true" focusable="false" [class.ok]="posicionOk">
+                <defs>
+                  <g id="guia-mano-captura">
+                    <rect x="-36" y="0" width="72" height="72" rx="26"/>
+                    <rect x="-36" y="-52" width="15" height="64" rx="7.5"/>
+                    <rect x="-17" y="-80" width="15" height="92" rx="7.5"/>
+                    <rect x="2" y="-90" width="15" height="102" rx="7.5"/>
+                    <rect x="21" y="-76" width="15" height="88" rx="7.5"/>
+                    <rect x="34" y="10" width="17" height="56" rx="8.5" transform="rotate(35 42.5 38)"/>
+                  </g>
+                </defs>
+                <ellipse class="rostro" cx="320" cy="170" rx="68" ry="86"/>
+                <use href="#guia-mano-captura" class="mano" transform="translate(120 265) scale(1.4)"/>
+                <use href="#guia-mano-captura" class="mano" transform="translate(520 265) scale(-1.4 1.4)"/>
+                <line class="torso" x1="190" y1="430" x2="450" y2="430"/>
+              </svg>
+              <p class="guia-texto" role="status" aria-live="polite">
+                {{ posicionOk ? (modoAutomatico ? '¡Perfecto! No te muevas' : 'Posición correcta. Pulsa "Grabar video"') : 'Ubica tu rostro en el óvalo y tus manos dentro del encuadre' }}
+              </p>
+            </div>
+
+            <div class="cuenta-overlay" *ngIf="camaraActiva && fase === 'cuenta'" role="status" aria-live="polite">
+              <span>{{ cuenta }}</span>
+            </div>
+          </div>
+
+          <div *ngIf="grabando" class="insignia-superior">
+            <span class="badge badge-rec pulse-animation">
+              <i class="bi bi-record-circle" aria-hidden="true"></i>
+              <span class="sr-only" role="status">Grabando video</span>
+              <span aria-hidden="true">REC {{ tiempoGrabacion.toFixed(1) }}s / {{ maxTiempoGrabacion }}s</span>
+            </span>
+          </div>
+
+          <div *ngIf="cooldownActivo && !grabando" class="insignia-superior">
+            <span class="badge badge-espera" role="status">
+              <i class="bi bi-hourglass-split" aria-hidden="true"></i>
+              Preparando siguiente toma...
+            </span>
+          </div>
+
+          <div *ngIf="modoAutomatico && camaraActiva && fase === 'posicionando' && !cooldownActivo && manoDetectada && progresoEstabilidad > 0"
+            class="panel-estabilidad">
+            <div class="panel-estabilidad-texto">
+              <i class="bi bi-magic" aria-hidden="true"></i> Estabilizando...
+            </div>
+            <div class="barra barra-delgada"
+              role="progressbar"
+              aria-label="Progreso de estabilización"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              [attr.aria-valuenow]="progresoEstabilidad">
+              <div class="barra-relleno" [style.width.%]="progresoEstabilidad"></div>
+            </div>
+          </div>
+
+          <div *ngIf="!camaraActiva" class="camara-apagada">
+            <i class="bi bi-camera-video-off icono-grande" aria-hidden="true"></i>
+            <p>Cámara desactivada</p>
+            <button type="button" class="btn btn-primario btn-accion-principal" (click)="iniciarCamara()">
+              <i class="bi bi-play-circle" aria-hidden="true"></i>
+              Iniciar cámara con detección
+            </button>
+          </div>
+        </div>
+
+        <footer class="card-footer" *ngIf="camaraActiva">
+          <div class="acciones-camara">
+            <button type="button" *ngIf="!grabando && !modoAutomatico && fase !== 'cuenta'" class="btn btn-peligro" (click)="iniciarGrabacion()"
+              [disabled]="!manoDetectada || !senaActual">
+              <i class="bi bi-record-circle" aria-hidden="true"></i>
+              Grabar video
+            </button>
+            <button type="button" *ngIf="fase === 'cuenta'" class="btn btn-secundario" (click)="cancelarCuenta()">
+              <i class="bi bi-x-octagon" aria-hidden="true"></i>
+              Cancelar cuenta
+            </button>
+            <button type="button" *ngIf="grabando" class="btn btn-primario" (click)="detenerGrabacion()">
+              <i class="bi bi-stop-circle" aria-hidden="true"></i>
+              Detener
+            </button>
+            <button type="button" class="btn btn-warning" (click)="capturaMasiva(10)"
+              [disabled]="!manoDetectada || grabando || fase === 'cuenta' || !senaActual">
+              <i class="bi bi-lightning-charge" aria-hidden="true"></i>
+              Captura rápida (10)
+            </button>
+            <button type="button" class="btn btn-secundario" (click)="detenerCamara()" [disabled]="grabando">
+              <i class="bi bi-x-circle" aria-hidden="true"></i>
+              Cerrar
+            </button>
+          </div>
+
+          <p *ngIf="modoAutomatico" class="ayuda">
+            <i class="bi bi-info-circle" aria-hidden="true"></i>
+            Ubícate según la guía: al ponerse verde inicia la cuenta 3, 2, 1 y se graban {{ maxTiempoGrabacion }} s.
+          </p>
+          <p *ngIf="!modoAutomatico" class="ayuda">
+            <i class="bi bi-info-circle" aria-hidden="true"></i>
+            Pulsa "Grabar video": tras la cuenta 3, 2, 1 se graban {{ maxTiempoGrabacion }} s.
+          </p>
+        </footer>
+      </section>
+
+      <section *ngIf="videoPreviewUrl" class="card" aria-labelledby="titulo-preview">
+        <header class="card-header claro">
+          <h2 id="titulo-preview" class="card-title">
+            <i class="bi bi-play-circle" aria-hidden="true"></i>
+            Último video capturado - {{ senaActual?.nombre }}
+          </h2>
+        </header>
+        <div class="card-body centrado">
+          <video [src]="videoPreviewUrl" controls autoplay muted playsinline class="video-preview"
+            aria-label="Último video capturado">
+          </video>
+        </div>
+      </section>
+    </div>
+
+    <div class="columna-lateral">
+
+      <section class="card" aria-labelledby="titulo-sena-actual">
+        <div class="card-body centrado">
+          <h2 id="titulo-sena-actual" class="titulo-card">
+            <i class="bi bi-signpost" aria-hidden="true"></i>
+            Seña actual
+          </h2>
+
+          <div *ngIf="mostrarInputSena" class="bloque-input">
+            <label for="inputNuevaSena" class="sr-only">Nombre de la seña</label>
+            <input id="inputNuevaSena" type="text" class="campo-texto"
+              [(ngModel)]="nuevaSenaTexto" placeholder="Ingresa la seña" (keyup.enter)="agregarSena()"
+              maxlength="100" autocomplete="off">
+            <div class="fila-botones">
+              <button type="button" class="btn btn-primario btn-sm" (click)="agregarSena()">
+                <i class="bi bi-check-lg" aria-hidden="true"></i>Guardar
+              </button>
+              <button type="button" class="btn btn-secundario btn-sm" (click)="cancelarEdicionSena()">
+                <i class="bi bi-x-lg" aria-hidden="true"></i>Cancelar
+              </button>
+            </div>
+          </div>
+
+          <div *ngIf="!mostrarInputSena">
+            <div class="sena-nombre">
+              {{ senaActual?.nombre || 'Sin seña' }}
+            </div>
+
+            <div class="fila-botones">
+              <button type="button" *ngIf="senaActual" class="btn btn-secundario btn-sm" (click)="editarSenaActual()">
+                <i class="bi bi-pencil" aria-hidden="true"></i>Editar seña
+              </button>
+              <button type="button" class="btn btn-secundario btn-sm" (click)="mostrarInputSena = true">
+                <i class="bi bi-plus-lg" aria-hidden="true"></i>Nueva seña
+              </button>
+              <button type="button" *ngIf="senaActual" class="btn btn-peligro btn-sm" (click)="eliminarSena(senaActual)">
+                <i class="bi bi-trash" aria-hidden="true"></i>Eliminar
+              </button>
+            </div>
+
+            <div *ngIf="!cargandoSenas && senasDisponibles.length === 0" class="aviso aviso-warn" role="status">
+              <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+              <span>No hay señas disponibles para esta categoría</span>
+            </div>
+          </div>
+
+          <div class="bloque-metas">
+            <span class="etiqueta-metas" id="etiquetaMetas">
+              <i class="bi bi-target" aria-hidden="true"></i>
+              Videos por seña:
+            </span>
+            <div class="metas-grupo" role="group" aria-labelledby="etiquetaMetas">
+              <button *ngFor="let meta of [10, 20, 30, 50, 100, 150, 200]" type="button" class="btn-meta"
+                [class.activa]="meta === metaVideos"
+                [attr.aria-pressed]="meta === metaVideos"
+                [attr.aria-label]="'Meta de ' + meta + ' videos'"
+                (click)="cambiarMetaVideos(meta)">
+                {{ meta }}
+              </button>
+            </div>
+          </div>
+
+          <div class="progreso-meta">
+            <div class="progreso-meta-valor">
+              {{ videosCapturados }} / {{ metaVideos }}
+              <span *ngIf="pendientesSubida > 0" class="pendientes">(+{{ pendientesSubida }} subiendo)</span>
+            </div>
+            <div class="barra barra-meta"
+              role="progressbar"
+              aria-label="Progreso de videos capturados"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              [attr.aria-valuenow]="getPorcentajeCompletado()">
+              <div class="barra-relleno" [class.completa]="getMetaAlcanzada()" [style.width.%]="getPorcentajeCompletado()"></div>
+            </div>
+          </div>
+
+          <p class="estado-meta" role="status" aria-live="polite">
+            <span *ngIf="!getMetaAlcanzada()">
+              <i class="bi bi-hourglass-split" aria-hidden="true"></i>
+              Faltan {{ metaVideos - videosCapturados }} videos
+            </span>
+            <span *ngIf="getMetaAlcanzada()" class="meta-ok">
+              <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+              ¡Meta alcanzada!
+            </span>
+          </p>
+        </div>
+      </section>
+
+      <section *ngIf="senaActual" class="card" aria-labelledby="titulo-referencia">
+        <header class="card-header claro">
+          <h2 id="titulo-referencia" class="card-title">
+            <i class="bi bi-image" aria-hidden="true"></i>
+            Seña de referencia - {{ senaActual.nombre }}
+          </h2>
+          <button type="button" class="btn-icono" (click)="toggleReferencia()"
+            [attr.aria-expanded]="mostrarReferencia" aria-controls="panel-referencia"
+            aria-label="Mostrar u ocultar referencia">
+            <i class="bi" aria-hidden="true" [class.bi-eye]="!mostrarReferencia" [class.bi-eye-slash]="mostrarReferencia"></i>
+          </button>
+        </header>
+
+        <div *ngIf="mostrarReferencia" id="panel-referencia" class="card-body centrado cuerpo-referencia">
+
+          <input #inputImagenReferencia type="file" id="inputImagenReferencia"
+            accept="image/*,video/mp4,video/webm,video/quicktime"
+            class="oculto" aria-label="Subir imagen o video de referencia" tabindex="-1"
+            (change)="onArchivoReferenciaSeleccionado($event)">
+
+          <div *ngIf="tieneReferencia()" class="referencia-contenedor">
+
+            <div *ngIf="cargandoReferencia" class="estado-carga" role="status" aria-live="polite">
+              <div class="spinner spinner-sm" aria-hidden="true"></div>
+              <p class="sr-only">Cargando referencia...</p>
+            </div>
+
+            <video *ngIf="esVideoReferencia() && urlReferencia" [src]="urlReferencia" controls playsinline
+              class="referencia-media" [attr.aria-label]="'Video de referencia de la seña ' + senaActual.nombre"
+              (error)="onImageError($event)" (loadeddata)="onImageLoad($event)">
+            </video>
+
+            <img *ngIf="esImagenReferencia() && urlReferencia" [src]="urlReferencia" [alt]="'Seña de ' + senaActual.nombre"
+              class="referencia-media"
+              (error)="onImageError($event)" (load)="onImageLoad($event)">
+
+            <div *ngIf="imagenError" class="referencia-error" role="status">
+              <i class="bi bi-exclamation-triangle-fill icono-grande" aria-hidden="true"></i>
+              <p>No se encontró el archivo de referencia</p>
+            </div>
+          </div>
+
+          <div *ngIf="!tieneReferencia()" class="referencia-vacia">
+            <i class="bi bi-image icono-grande" aria-hidden="true"></i>
+            <p>Sin imagen ni video de referencia</p>
+          </div>
+
+          <div class="fila-botones">
+            <button type="button" class="btn btn-secundario btn-sm" (click)="abrirSelectorImagen()" [disabled]="subiendoImagen">
+              <span *ngIf="subiendoImagen" class="spinner-mini" aria-hidden="true"></span>
+              <i *ngIf="!subiendoImagen" class="bi bi-upload" aria-hidden="true"></i>
+              {{ tieneReferencia() ? 'Reemplazar' : 'Subir' }} imagen/video
+            </button>
+            <button type="button" *ngIf="tieneReferencia()" class="btn btn-peligro btn-sm" (click)="eliminarReferencia()">
+              <i class="bi bi-trash" aria-hidden="true"></i>Eliminar
+            </button>
+          </div>
+
+          <p class="ayuda ayuda-centrada">
+            <i class="bi bi-eye" aria-hidden="true"></i>
+            Imita esta seña para la grabación
+          </p>
+        </div>
+
+        <div *ngIf="!mostrarReferencia" id="panel-referencia" class="card-body centrado">
+          <button type="button" class="btn btn-secundario btn-sm" (click)="toggleReferencia()">
+            <i class="bi bi-eye" aria-hidden="true"></i>
+            Mostrar imagen de referencia
+          </button>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="titulo-info-categoria">
+        <header class="card-header claro">
+          <h2 id="titulo-info-categoria" class="card-title">
+            <i class="bi bi-info-circle" aria-hidden="true"></i>
+            Información de categoría
+          </h2>
+        </header>
+        <div class="card-body">
+          <ul class="lista-info">
+            <li>
+              <i class="bi bi-tag" aria-hidden="true"></i>
+              <strong>Nombre:</strong> {{ categoriaSeleccionada.nombre }}
+            </li>
+            <li>
+              <i class="bi bi-type" aria-hidden="true"></i>
+              <strong>Tipo:</strong> {{ categoriaSeleccionada.tipo_etiqueta }}
+            </li>
+            <li>
+              <span class="icono-categoria icono-inline">
+                <i [class]="obtenerClaseIcono(categoriaSeleccionada.icono)" aria-hidden="true"></i>
+              </span>
+              <strong>Icono:</strong>
+              <span *ngIf="categoriaSeleccionada.icono" class="badge badge-neutro">{{ categoriaSeleccionada.icono }}</span>
+              <span *ngIf="!categoriaSeleccionada.icono" class="texto-suave">Sin icono</span>
+            </li>
+            <li>
+              <i class="bi bi-palette" aria-hidden="true"></i>
+              <strong>Color:</strong>
+              <span class="muestra-color" aria-hidden="true" [style.background-color]="categoriaSeleccionada.color || '#0d6efd'"></span>
+              <span>{{ categoriaSeleccionada.color || '#0d6efd' }}</span>
+            </li>
+            <li>
+              <i class="bi bi-list-ul" aria-hidden="true"></i>
+              <strong>Señas disponibles:</strong> {{ senasDisponibles.length }}
+            </li>
+            <li>
+              <i class="bi bi-clock" aria-hidden="true"></i>
+              <strong>Duración grabación:</strong> {{ maxTiempoGrabacion }}s
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section *ngIf="deteccionActiva" class="card" aria-labelledby="titulo-deteccion">
+        <header class="card-header claro">
+          <h2 id="titulo-deteccion" class="card-title">
+            <i class="bi bi-cpu" aria-hidden="true"></i>
+            Estado de detección
+          </h2>
+        </header>
+        <div class="card-body">
+          <ul class="lista-info">
+            <li>
+              <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+              MediaPipe: <span class="badge badge-ok">Activo</span>
+            </li>
+            <li>
+              <i class="bi bi-hand-index" aria-hidden="true"></i>
+              Manos detectadas:
+              <strong>{{ numeroManos }}</strong>
+            </li>
+            <li>
+              <i class="bi bi-speedometer2" aria-hidden="true"></i>
+              Estado:
+              <span *ngIf="manoDetectada" class="badge badge-ok">Mano detectada</span>
+              <span *ngIf="!manoDetectada" class="badge badge-warn">Esperando mano</span>
+            </li>
+            <li>
+              <i class="bi bi-magic" aria-hidden="true"></i>
+              Auto-grabación:
+              <span *ngIf="modoAutomatico" class="badge badge-ok">Activa</span>
+              <span *ngIf="!modoAutomatico" class="badge badge-neutro">Desactivada</span>
+            </li>
+            <li>
+              <i class="bi bi-shield-check" aria-hidden="true"></i>
+              Ocultar rostro:
+              <span *ngIf="filtroPrivacidadActivo" class="badge badge-ok">Activo</span>
+              <span *ngIf="!filtroPrivacidadActivo" class="badge badge-neutro">Desactivado</span>
+            </li>
+            <li>
+              <i class="bi bi-grid-3x3" aria-hidden="true"></i>
+              21 puntos clave por mano
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="titulo-navegacion">
+        <header class="card-header claro">
+          <h2 id="titulo-navegacion" class="card-title">
+            <i class="bi bi-arrow-left-right" aria-hidden="true"></i>
+            Navegación entre señas
+          </h2>
+        </header>
+        <div class="card-body">
+          <div class="navegacion-botones">
+            <button type="button" class="btn btn-secundario" (click)="senaAnterior()"
+              [disabled]="indiceSenaActual === 0 || senasDisponibles.length === 0">
+              <i class="bi bi-arrow-left" aria-hidden="true"></i>
+              Anterior
+            </button>
+            <button type="button" class="btn btn-secundario" (click)="siguienteSena()"
+              [disabled]="indiceSenaActual === senasDisponibles.length - 1 || senasDisponibles.length === 0">
+              Siguiente
+              <i class="bi bi-arrow-right" aria-hidden="true"></i>
+            </button>
+          </div>
+          <div class="navegacion-progreso" *ngIf="senasDisponibles.length > 0">
+            <div class="barra barra-delgada"
+              role="progressbar"
+              aria-label="Posición entre las señas"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              [attr.aria-valuenow]="(indiceSenaActual + 1) / senasDisponibles.length * 100">
+              <div class="barra-relleno" [style.width.%]="(indiceSenaActual + 1) / senasDisponibles.length * 100"></div>
+            </div>
+            <small>
+              <i class="bi bi-signpost-split" aria-hidden="true"></i>
+              Seña {{ indiceSenaActual + 1 }} de {{ senasDisponibles.length }}
+              ({{ ((indiceSenaActual + 1) / senasDisponibles.length * 100).toFixed(0) }}%)
+            </small>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="titulo-seleccion-rapida">
+        <header class="card-header claro">
+          <h2 id="titulo-seleccion-rapida" class="card-title">
+            <i class="bi bi-grid-3x3-gap" aria-hidden="true"></i>
+            Selección rápida de señas
+          </h2>
+        </header>
+        <div class="card-body lista-senas">
+          <div *ngIf="cargandoSenas" class="estado-carga" role="status" aria-live="polite">
+            <div class="spinner spinner-sm" aria-hidden="true"></div>
+            <p class="sr-only">Cargando señas...</p>
+          </div>
+          <div *ngIf="!cargandoSenas && senasDisponibles.length === 0" class="vacio" role="status">
+            <i class="bi bi-info-circle" aria-hidden="true"></i>
+            <span>No hay señas definidas. Agrega una seña para comenzar.</span>
+          </div>
+          <ul class="chips" *ngIf="!cargandoSenas && senasDisponibles.length > 0">
+            <li *ngFor="let sena of senasDisponibles">
+              <button type="button" class="boton-sena" [class.activa]="sena.id === senaActual?.id"
+                [attr.aria-pressed]="sena.id === senaActual?.id"
+                (click)="seleccionarSena(sena)"
+                [title]="'Seleccionar seña: ' + sena.nombre">
+                <i *ngIf="sena.id === senaActual?.id" class="bi bi-check-lg" aria-hidden="true"></i>
+                <span>{{ sena.nombre }}</span>
+              </button>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+    </div>
+  </div>
+
+</main>

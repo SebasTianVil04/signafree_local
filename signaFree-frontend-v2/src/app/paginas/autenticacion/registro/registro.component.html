@@ -1,0 +1,126 @@
+<main class="registro-container">
+  <section class="registro-card" aria-labelledby="registro-title">
+    <header class="logo-section">
+      <h1 class="app-title">SignaFree</h1>
+      <p class="app-subtitle">Crea tu cuenta y empieza a aprender</p>
+    </header>
+
+    <form [formGroup]="registroForm" (ngSubmit)="onSubmit()" class="registro-form-simple" novalidate>
+      <h2 id="registro-title" class="form-title">Registro de usuario</h2>
+
+      <div class="form-group">
+        <label for="nombre_usuario" class="form-label">Nombre de usuario *</label>
+        <input type="text" id="nombre_usuario" formControlName="nombre_usuario" class="form-input"
+          autocomplete="username"
+          [class.input-error]="f['nombre_usuario'].invalid && f['nombre_usuario'].touched"
+          [attr.aria-invalid]="f['nombre_usuario'].invalid && f['nombre_usuario'].touched ? 'true' : null"
+          [attr.aria-describedby]="f['nombre_usuario'].invalid && f['nombre_usuario'].touched ? 'usuario-error' : 'usuario-help'"
+          placeholder="usuario_123" />
+        <p id="usuario-help" class="help-text" *ngIf="!f['nombre_usuario'].touched || f['nombre_usuario'].valid">
+          Entre 3 y 30 caracteres: letras, números y guion bajo (_)
+        </p>
+        <div id="usuario-error" *ngIf="f['nombre_usuario'].invalid && f['nombre_usuario'].touched"
+          class="error-message">
+          <span *ngIf="f['nombre_usuario'].errors?.['required']">Este campo es obligatorio.</span>
+          <span *ngIf="f['nombre_usuario'].errors?.['minlength'] || f['nombre_usuario'].errors?.['maxlength']">
+            Debe tener entre 3 y 30 caracteres.
+          </span>
+          <span *ngIf="f['nombre_usuario'].errors?.['pattern']">
+            Solo letras, números y guion bajo (_).
+          </span>
+          <span *ngIf="f['nombre_usuario'].errors?.['usuarioRegistrado']">
+            Este nombre de usuario ya está en uso.
+          </span>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="email" class="form-label">Correo electrónico *</label>
+        <input type="email" id="email" formControlName="email" class="form-input" autocomplete="email"
+          [class.input-error]="f['email'].invalid && f['email'].touched"
+          [attr.aria-invalid]="f['email'].invalid && f['email'].touched ? 'true' : null"
+          [attr.aria-describedby]="f['email'].invalid && f['email'].touched ? 'email-error' : null"
+          placeholder="ejemplo@correo.com" />
+        <div id="email-error" *ngIf="f['email'].invalid && f['email'].touched" class="error-message">
+          <span *ngIf="f['email'].errors?.['required']">Este campo es obligatorio.</span>
+          <span *ngIf="f['email'].errors?.['emailInvalido']">Correo electrónico inválido.</span>
+          <span *ngIf="f['email'].errors?.['emailRegistrado']">Este email ya está registrado.</span>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="password" class="form-label">Contraseña *</label>
+        <div class="password-wrapper">
+          <input [type]="mostrarPassword ? 'text' : 'password'" id="password" formControlName="password"
+            class="form-input has-toggle" autocomplete="new-password"
+            [class.input-error]="f['password'].invalid && f['password'].touched"
+            [attr.aria-invalid]="f['password'].invalid && f['password'].touched ? 'true' : null"
+            [attr.aria-describedby]="f['password'].invalid && f['password'].touched ? 'password-error' : null"
+            placeholder="Crea una contraseña" />
+          <button type="button" class="password-toggle" (click)="toggleMostrarPassword()"
+            [attr.aria-pressed]="mostrarPassword"
+            [attr.aria-label]="mostrarPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'">
+            {{ mostrarPassword ? 'Ocultar' : 'Mostrar' }}
+          </button>
+        </div>
+        <div id="password-error" *ngIf="f['password'].invalid && f['password'].touched" class="error-message">
+          <span>Debe tener mínimo 8 caracteres, mayúscula, minúscula y número.</span>
+        </div>
+
+        <div *ngIf="f['password'].value" class="password-strength" aria-live="polite">
+          <div class="strength-bar" aria-hidden="true">
+            <div class="strength-fill" [class.weak]="obtenerFortalezaPassword() === 'debil'"
+              [class.medium]="obtenerFortalezaPassword() === 'medio'"
+              [class.strong]="obtenerFortalezaPassword() === 'fuerte'" [style.width.%]="obtenerProgresoFortaleza()">
+            </div>
+          </div>
+          <p class="strength-text">
+            Fortaleza:
+            <span [ngClass]="'strength-' + obtenerFortalezaPassword()">
+              {{ obtenerFortalezaPassword() === 'debil' ? 'Débil' :
+              obtenerFortalezaPassword() === 'medio' ? 'Media' : 'Fuerte' }}
+            </span>
+          </p>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="confirmar_password" class="form-label">Confirmar contraseña *</label>
+        <div class="password-wrapper">
+          <input [type]="mostrarConfirmarPassword ? 'text' : 'password'" id="confirmar_password"
+            formControlName="confirmar_password" class="form-input has-toggle" autocomplete="new-password"
+            [class.input-error]="(f['confirmar_password'].invalid || registroForm.errors?.['passwordsNoCoinciden']) && f['confirmar_password'].touched"
+            [attr.aria-invalid]="(f['confirmar_password'].invalid || registroForm.errors?.['passwordsNoCoinciden']) && f['confirmar_password'].touched ? 'true' : null"
+            [attr.aria-describedby]="(f['confirmar_password'].invalid || registroForm.errors?.['passwordsNoCoinciden']) && f['confirmar_password'].touched ? 'confirmar-error' : null"
+            placeholder="Repite tu contraseña" />
+          <button type="button" class="password-toggle" (click)="toggleMostrarConfirmarPassword()"
+            [attr.aria-pressed]="mostrarConfirmarPassword"
+            [attr.aria-label]="mostrarConfirmarPassword ? 'Ocultar confirmación de contraseña' : 'Mostrar confirmación de contraseña'">
+            {{ mostrarConfirmarPassword ? 'Ocultar' : 'Mostrar' }}
+          </button>
+        </div>
+        <div id="confirmar-error"
+          *ngIf="(f['confirmar_password'].invalid || registroForm.errors?.['passwordsNoCoinciden']) && f['confirmar_password'].touched"
+          class="error-message">
+          <span *ngIf="f['confirmar_password'].errors?.['required']">Este campo es obligatorio.</span>
+          <span *ngIf="registroForm.errors?.['passwordsNoCoinciden']">Las contraseñas no coinciden.</span>
+        </div>
+      </div>
+
+      <button type="submit" class="btn-primary" [disabled]="cargando" [attr.aria-busy]="cargando">
+        <span *ngIf="!cargando">Registrarse</span>
+        <span *ngIf="cargando" class="loading-spinner">
+          <span class="spinner" aria-hidden="true"></span>
+          Registrando...
+        </span>
+      </button>
+
+      <div class="login-section">
+        <p class="login-text">
+          ¿Ya tienes cuenta?
+          <button type="button" class="link-text link-bold" (click)="irALogin()">Inicia sesión</button>
+        </p>
+      </div>
+    </form>
+  </section>
+</main>

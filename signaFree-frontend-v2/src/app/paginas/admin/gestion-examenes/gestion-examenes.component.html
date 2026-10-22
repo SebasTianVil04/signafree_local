@@ -1,0 +1,346 @@
+<main class="pagina">
+  <header class="encabezado">
+    <div class="encabezado-texto">
+      <h1>
+        <i class="bi bi-clipboard-check" aria-hidden="true"></i>
+        <span>Gestión de autoevaluación</span>
+      </h1>
+      <p>Administra las autoevaluaciones del sistema de aprendizaje</p>
+    </div>
+    <button type="button" class="boton boton--primario" (click)="abrirModalCrear()">
+      <i class="bi bi-plus-circle" aria-hidden="true"></i>
+      <span>Nueva autoevaluación</span>
+    </button>
+  </header>
+
+  <section class="tarjeta" aria-labelledby="titulo-filtros">
+    <div class="tarjeta-cuerpo">
+      <h2 id="titulo-filtros" class="tarjeta-subtitulo">
+        <i class="bi bi-funnel-fill" aria-hidden="true"></i>
+        <span>Filtros</span>
+      </h2>
+
+      <div class="rejilla-filtros">
+        <div class="campo-grupo">
+          <label class="etiqueta" for="examen-filtro-buscar">Buscar</label>
+          <input id="examen-filtro-buscar" type="text" class="campo" [(ngModel)]="filtros.buscar"
+            (input)="aplicarFiltros()" placeholder="Título de la autoevaluación...">
+        </div>
+
+        <div class="campo-grupo">
+          <label class="etiqueta" for="examen-filtro-leccion">Lección</label>
+          <select id="examen-filtro-leccion" class="campo" [(ngModel)]="filtros.leccion_id"
+            (change)="aplicarFiltros()">
+            <option [ngValue]="undefined">Todas las lecciones</option>
+            <option *ngFor="let leccion of lecciones" [ngValue]="leccion.id">
+              {{ leccion.titulo }} ({{ leccion.categoria }})
+            </option>
+          </select>
+        </div>
+
+        <div class="campo-grupo">
+          <label class="etiqueta" for="examen-filtro-tipo">Tipo</label>
+          <select id="examen-filtro-tipo" class="campo" [(ngModel)]="filtros.tipo" (change)="aplicarFiltros()">
+            <option value="">Todos</option>
+            <option value="nivel">Autoevaluación de nivel</option>
+            <option value="final">Autoevaluación final</option>
+          </select>
+        </div>
+
+        <div class="campo-grupo">
+          <label class="etiqueta" for="examen-filtro-estado">Estado</label>
+          <select id="examen-filtro-estado" class="campo" [(ngModel)]="filtros.activo" (change)="aplicarFiltros()">
+            <option [ngValue]="undefined">Todos</option>
+            <option [ngValue]="true">Activos</option>
+            <option [ngValue]="false">Inactivos</option>
+          </select>
+        </div>
+
+        <div class="campo-grupo campo-grupo--boton">
+          <span class="sr-only">Acciones de filtro</span>
+          <button type="button" class="boton boton--secundario" (click)="limpiarFiltros()">
+            <i class="bi bi-x-lg" aria-hidden="true"></i> Limpiar
+          </button>
+        </div>
+      </div>
+
+      <p class="info-resultados" role="status">
+        <i class="bi bi-info-circle" aria-hidden="true"></i>
+        Mostrando {{ examenesFiltrados.length }} de {{ examenes.length }} autoevaluaciones
+      </p>
+    </div>
+  </section>
+
+  <div *ngIf="cargando" class="vacio-cargando" role="status">
+    <span class="spinner" aria-hidden="true"></span>
+    <p>Cargando autoevaluaciones...</p>
+  </div>
+
+  <div *ngIf="!cargando && examenesFiltrados.length > 0" class="tarjeta">
+    <div class="tabla-contenedor">
+      <table class="tabla tabla-examenes">
+        <caption class="sr-only">Autoevaluaciones registradas</caption>
+        <thead>
+          <tr>
+            <th scope="col">ID</th>
+            <th scope="col">Título</th>
+            <th scope="col">Lección</th>
+            <th scope="col">Tipo</th>
+            <th scope="col">Orden</th>
+            <th scope="col">Requisitos</th>
+            <th scope="col">Preguntas</th>
+            <th scope="col">Tiempo</th>
+            <th scope="col">Puntaje mín.</th>
+            <th scope="col">Estado</th>
+            <th scope="col" class="texto-derecha">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let examen of examenesFiltrados">
+            <td data-label="ID"><span class="insignia insignia--neutra">{{ examen.id }}</span></td>
+            <td class="col-titulo">
+              <strong>{{ examen.titulo }}</strong>
+              <small *ngIf="examen.descripcion">{{ examen.descripcion }}</small>
+            </td>
+            <td data-label="Lección">
+              <span class="insignia insignia--info">{{ obtenerNombreLeccion(examen.leccion_id!) }}</span>
+            </td>
+            <td data-label="Tipo">
+              <span class="insignia"
+                [class.insignia--primaria]="examen.tipo === 'nivel'"
+                [class.insignia--neutra]="examen.tipo === 'final'">
+                <i class="bi" aria-hidden="true"
+                  [class.bi-graph-up]="examen.tipo === 'nivel'"
+                  [class.bi-flag-fill]="examen.tipo === 'final'"></i>
+                <span>{{ examen.tipo === 'nivel' ? 'Nivel ' + examen.nivel : 'Final' }}</span>
+              </span>
+            </td>
+            <td data-label="Orden">
+              <span class="insignia insignia--neutra">{{ examen.orden || 1 }}</span>
+            </td>
+            <td data-label="Requisitos">
+              <span *ngIf="examen.requiere_todas_clases" class="insignia insignia--ok">
+                <i class="bi bi-check-all" aria-hidden="true"></i> Todas las clases
+              </span>
+              <span *ngIf="!examen.requiere_todas_clases && examen.clases_requeridas! > 0" class="insignia insignia--warn">
+                <i class="bi bi-check-circle" aria-hidden="true"></i> {{ examen.clases_requeridas }} clases
+              </span>
+              <span *ngIf="!examen.requiere_todas_clases && examen.clases_requeridas === 0" class="insignia insignia--neutra">
+                <i class="bi bi-unlock" aria-hidden="true"></i> Sin requisitos
+              </span>
+            </td>
+            <td data-label="Preguntas">
+              <span class="stat-mini">
+                <i class="bi bi-question-circle" aria-hidden="true"></i>
+                {{ examen.total_preguntas || 0 }}
+              </span>
+            </td>
+            <td data-label="Tiempo">
+              <span class="stat-mini" *ngIf="examen.tiempo_limite">
+                <i class="bi bi-clock" aria-hidden="true"></i>
+                {{ examen.tiempo_limite }} min
+              </span>
+              <span *ngIf="!examen.tiempo_limite" class="texto-suave">Sin límite</span>
+            </td>
+            <td data-label="Puntaje mín."><strong>{{ examen.puntuacion_minima }}%</strong></td>
+            <td data-label="Estado">
+              <label class="switch">
+                <input type="checkbox" [checked]="examen.activo" (change)="toggleActivo(examen)">
+                <span class="slider" aria-hidden="true"></span>
+                <span class="sr-only">{{ examen.activo ? 'Desactivar' : 'Activar' }} autoevaluación {{ examen.titulo }}</span>
+              </label>
+            </td>
+            <td class="texto-derecha">
+              <div class="acciones-grupo">
+                <button type="button" class="boton-accion boton-accion--info" (click)="verDetalles(examen)"
+                  title="Ver detalles" aria-label="Ver detalles">
+                  <i class="bi bi-eye" aria-hidden="true"></i>
+                </button>
+                <button type="button" class="boton-accion boton-accion--warn" (click)="editarExamen(examen)"
+                  title="Editar" aria-label="Editar">
+                  <i class="bi bi-pencil" aria-hidden="true"></i>
+                </button>
+                <button type="button" class="boton-accion boton-accion--primario" (click)="gestionarPreguntas(examen)"
+                  title="Gestionar preguntas" aria-label="Gestionar preguntas">
+                  <i class="bi bi-list-check" aria-hidden="true"></i>
+                </button>
+                <button type="button" class="boton-accion boton-accion--peligro" (click)="eliminarExamen(examen)"
+                  title="Eliminar" aria-label="Eliminar">
+                  <i class="bi bi-trash" aria-hidden="true"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div *ngIf="!cargando && examenesFiltrados.length === 0" class="vacio">
+    <i class="bi bi-clipboard-x" aria-hidden="true"></i>
+    <h3>No hay autoevaluaciones</h3>
+    <p *ngIf="examenes.length === 0">Crea tu primera autoevaluación para comenzar</p>
+    <p *ngIf="examenes.length > 0">No se encontraron autoevaluaciones con los filtros aplicados</p>
+  </div>
+
+  <div *ngIf="mostrarModal" class="modal-capa" (keydown.escape)="cerrarModal()">
+    <button type="button" class="modal-fondo" tabindex="-1" aria-hidden="true" (click)="cerrarModal()"></button>
+
+    <div class="modal-dialogo" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-examen">
+      <header class="modal-cabecera">
+        <h2 id="titulo-modal-examen" class="modal-titulo">
+          <i class="bi bi-clipboard-check" aria-hidden="true"></i>
+          <span>{{ modoEdicion ? 'Editar autoevaluación' : 'Nueva autoevaluación' }}</span>
+        </h2>
+        <button type="button" class="aviso-cerrar" aria-label="Cerrar ventana" (click)="cerrarModal()">
+          <i class="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
+      </header>
+
+      <div class="modal-cuerpo">
+        <form [formGroup]="formularioExamen" novalidate>
+          <div class="campo-grupo">
+            <label class="etiqueta" for="examen-titulo">Título de la autoevaluación *</label>
+            <input id="examen-titulo" type="text" class="campo"
+              formControlName="titulo"
+              [class.is-invalid]="mostrarError('titulo')"
+              [attr.aria-invalid]="mostrarError('titulo')"
+              [attr.aria-describedby]="mostrarError('titulo') ? 'error-examen-titulo' : null"
+              placeholder="Ej: Autoevaluación de nivel 1 - Alfabeto">
+            <small *ngIf="mostrarError('titulo')" id="error-examen-titulo" class="error">
+              {{ getMensajeError('titulo') }}
+            </small>
+          </div>
+
+          <div class="campo-grupo">
+            <label class="etiqueta" for="examen-descripcion">Descripción</label>
+            <textarea id="examen-descripcion" class="campo" formControlName="descripcion" rows="3"
+              placeholder="Describe el contenido de la autoevaluación..."></textarea>
+          </div>
+
+          <div class="rejilla-doble">
+            <div class="campo-grupo">
+              <label class="etiqueta" for="examen-leccion">Lección asociada *</label>
+              <select id="examen-leccion" class="campo"
+                formControlName="leccion_id"
+                [class.is-invalid]="mostrarError('leccion_id')"
+                [attr.aria-invalid]="mostrarError('leccion_id')"
+                [attr.aria-describedby]="mostrarError('leccion_id') ? 'error-examen-leccion' : null">
+                <option [ngValue]="null">Seleccionar lección...</option>
+                <option *ngFor="let leccion of lecciones" [ngValue]="leccion.id">
+                  {{ leccion.titulo }} ({{ leccion.categoria }})
+                </option>
+              </select>
+              <small *ngIf="mostrarError('leccion_id')" id="error-examen-leccion" class="error">
+                {{ getMensajeError('leccion_id') }}
+              </small>
+            </div>
+
+            <div class="campo-grupo">
+              <label class="etiqueta" for="examen-tipo">Tipo de autoevaluación *</label>
+              <select id="examen-tipo" class="campo" formControlName="tipo">
+                <option value="nivel">Autoevaluación de nivel</option>
+                <option value="final">Autoevaluación final</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="rejilla-doble">
+            <div class="campo-grupo" *ngIf="mostrarCampoNivel()">
+              <label class="etiqueta" for="examen-nivel">Nivel *</label>
+              <input id="examen-nivel" type="number" class="campo"
+                formControlName="nivel"
+                [class.is-invalid]="mostrarError('nivel')"
+                [attr.aria-invalid]="mostrarError('nivel')"
+                [attr.aria-describedby]="mostrarError('nivel') ? 'error-examen-nivel' : null"
+                min="1" max="10" placeholder="1-10">
+              <small *ngIf="mostrarError('nivel')" id="error-examen-nivel" class="error">
+                {{ getMensajeError('nivel') }}
+              </small>
+            </div>
+
+            <div class="campo-grupo">
+              <label class="etiqueta" for="examen-orden">Orden en la lección *</label>
+              <input id="examen-orden" type="number" class="campo"
+                formControlName="orden"
+                [class.is-invalid]="mostrarError('orden')"
+                [attr.aria-invalid]="mostrarError('orden')"
+                [attr.aria-describedby]="mostrarError('orden') ? 'error-examen-orden' : 'ayuda-examen-orden'"
+                min="1" placeholder="1, 2, 3...">
+              <small class="ayuda-texto" id="ayuda-examen-orden">
+                <i class="bi bi-info-circle" aria-hidden="true"></i>
+                Define el orden de aparición de la autoevaluación en la lección
+              </small>
+              <small *ngIf="mostrarError('orden')" id="error-examen-orden" class="error">
+                {{ getMensajeError('orden') }}
+              </small>
+            </div>
+          </div>
+
+          <div class="campo-grupo">
+            <label class="casilla-label">
+              <input type="checkbox" class="casilla" formControlName="requiere_todas_clases">
+              <span>Requiere completar todas las clases de la lección</span>
+            </label>
+            <small class="ayuda-texto">
+              <i class="bi bi-info-circle" aria-hidden="true"></i>
+              Si está marcado, el estudiante debe completar todas las clases antes de poder tomar esta autoevaluación
+            </small>
+          </div>
+
+          <div class="campo-grupo" *ngIf="!formularioExamen.get('requiere_todas_clases')?.value">
+            <label class="etiqueta" for="examen-clases-req">Número de clases requeridas</label>
+            <input id="examen-clases-req" type="number" class="campo" formControlName="clases_requeridas" min="0"
+              placeholder="Ej: 3">
+            <small class="ayuda-texto">
+              <i class="bi bi-info-circle" aria-hidden="true"></i>
+              Cantidad mínima de clases que el estudiante debe completar para acceder (0 = sin requisitos)
+            </small>
+          </div>
+
+          <div class="rejilla-doble">
+            <div class="campo-grupo">
+              <label class="etiqueta" for="examen-tiempo">Tiempo límite (minutos)</label>
+              <input id="examen-tiempo" type="number" class="campo"
+                formControlName="tiempo_limite"
+                [class.is-invalid]="mostrarError('tiempo_limite')"
+                [attr.aria-invalid]="mostrarError('tiempo_limite')"
+                min="1" placeholder="Ej: 30">
+              <small class="ayuda-texto">
+                <i class="bi bi-info-circle" aria-hidden="true"></i>
+                Dejar vacío para sin límite
+              </small>
+            </div>
+
+            <div class="campo-grupo">
+              <label class="etiqueta" for="examen-puntuacion">Puntuación mínima (%) *</label>
+              <input id="examen-puntuacion" type="number" class="campo"
+                formControlName="puntuacion_minima"
+                [class.is-invalid]="mostrarError('puntuacion_minima')"
+                [attr.aria-invalid]="mostrarError('puntuacion_minima')"
+                [attr.aria-describedby]="mostrarError('puntuacion_minima') ? 'error-examen-puntuacion' : null"
+                min="0" max="100" step="5" placeholder="70">
+              <small *ngIf="mostrarError('puntuacion_minima')" id="error-examen-puntuacion" class="error">
+                {{ getMensajeError('puntuacion_minima') }}
+              </small>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <footer class="modal-pie">
+        <button type="button" class="boton boton--secundario" (click)="cerrarModal()">
+          <i class="bi bi-x-lg" aria-hidden="true"></i> Cancelar
+        </button>
+        <button type="button" class="boton boton--primario" (click)="guardarExamen()"
+          [disabled]="!esFormularioValido() || guardando">
+          <i class="bi" aria-hidden="true"
+            [class.bi-arrow-repeat]="guardando" [class.bi-spin]="guardando"
+            [class.bi-check-lg]="!guardando && !modoEdicion"
+            [class.bi-arrow-clockwise]="!guardando && modoEdicion"></i>
+          <span>{{ guardando ? 'Guardando...' : (modoEdicion ? 'Actualizar' : 'Crear') }}</span>
+        </button>
+      </footer>
+    </div>
+  </div>
+</main>

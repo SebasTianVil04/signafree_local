@@ -1,0 +1,336 @@
+<main class="pagina">
+  <header class="encabezado">
+    <div class="encabezado-texto">
+      <h1>Gestión de lecciones</h1>
+      <p>Administra las lecciones del sistema de aprendizaje</p>
+    </div>
+    <button type="button" class="boton boton--primario" (click)="abrirModalNuevo()">
+      <i class="bi bi-plus-circle-fill" aria-hidden="true"></i>
+      <span>Nueva lección</span>
+    </button>
+  </header>
+
+  <div *ngIf="error && !mostrarModal" class="aviso aviso--error" role="alert">
+    <i class="bi bi-exclamation-triangle-fill aviso-icono" aria-hidden="true"></i>
+    <div class="aviso-cuerpo"><strong>Error:</strong> {{ error }}</div>
+    <button type="button" class="aviso-cerrar" aria-label="Cerrar alerta" (click)="error = null">
+      <i class="bi bi-x-lg" aria-hidden="true"></i>
+    </button>
+  </div>
+
+  <div *ngIf="mensaje" class="aviso aviso--ok" role="status">
+    <i class="bi bi-check-circle-fill aviso-icono" aria-hidden="true"></i>
+    <div class="aviso-cuerpo">{{ mensaje }}</div>
+    <button type="button" class="aviso-cerrar" aria-label="Cerrar mensaje" (click)="mensaje = null">
+      <i class="bi bi-x-lg" aria-hidden="true"></i>
+    </button>
+  </div>
+
+  <section class="tarjeta" aria-labelledby="titulo-filtros">
+    <div class="tarjeta-cuerpo">
+      <h2 id="titulo-filtros" class="tarjeta-subtitulo">
+        <i class="bi bi-funnel-fill" aria-hidden="true"></i>
+        <span>Filtros</span>
+      </h2>
+
+      <div class="rejilla-filtros">
+        <div class="campo-grupo">
+          <label class="etiqueta" for="filtroBusqueda">
+            <i class="bi bi-search" aria-hidden="true"></i> Buscar
+          </label>
+          <input id="filtroBusqueda" type="text" class="campo" [(ngModel)]="filtros.busqueda"
+            (ngModelChange)="aplicarFiltros()" placeholder="Título, seña o descripción...">
+        </div>
+
+        <div class="campo-grupo">
+          <label class="etiqueta" for="filtroCategoria">
+            <i class="bi bi-folder-fill" aria-hidden="true"></i> Categoría
+          </label>
+          <select id="filtroCategoria" class="campo" [(ngModel)]="filtros.categoria_id"
+            (ngModelChange)="aplicarFiltros()">
+            <option [ngValue]="undefined">Todas las categorías</option>
+            <option *ngFor="let cat of categorias" [ngValue]="cat.id">{{ cat.nombre }}</option>
+          </select>
+        </div>
+
+        <div class="campo-grupo">
+          <label class="etiqueta" for="filtroNivel">
+            <i class="bi bi-bar-chart-fill" aria-hidden="true"></i> Nivel
+          </label>
+          <select id="filtroNivel" class="campo" [(ngModel)]="filtros.nivel" (ngModelChange)="aplicarFiltros()">
+            <option [ngValue]="undefined">Todos los niveles</option>
+            <option [ngValue]="1">Principiante</option>
+            <option [ngValue]="2">Intermedio</option>
+            <option [ngValue]="3">Avanzado</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="fila-filtros">
+        <button type="button" class="boton boton--secundario boton--pequeno" (click)="limpiarFiltros()">
+          <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Limpiar filtros
+        </button>
+        <p class="info-resultados" role="status">
+          <i class="bi bi-info-circle" aria-hidden="true"></i>
+          Mostrando <strong>{{ leccionesFiltradas.length }}</strong> de <strong>{{ lecciones.length }}</strong> lecciones
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <div *ngIf="cargando && !mostrarModal" class="vacio-cargando" role="status">
+    <span class="spinner" aria-hidden="true"></span>
+    <p>Cargando lecciones...</p>
+  </div>
+
+  <div *ngIf="!cargando && leccionesFiltradas.length === 0" class="vacio">
+    <i class="bi bi-inbox" aria-hidden="true"></i>
+    <p>No hay lecciones para mostrar</p>
+  </div>
+
+  <div *ngIf="leccionesFiltradas.length > 0" class="tarjeta">
+    <div class="tabla-contenedor">
+      <table class="tabla tabla-lecciones">
+        <caption class="sr-only">Lecciones del sistema</caption>
+        <thead>
+          <tr>
+            <th scope="col">ID</th>
+            <th scope="col">Título / seña</th>
+            <th scope="col">Categoría</th>
+            <th scope="col">Nivel</th>
+            <th scope="col">Orden</th>
+            <th scope="col">Puntos</th>
+            <th scope="col">Clases</th>
+            <th scope="col">Estado</th>
+            <th scope="col" class="texto-derecha">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let leccion of leccionesFiltradas">
+            <td data-label="ID">
+              <span class="insignia insignia--neutra">{{ leccion.id }}</span>
+            </td>
+            <td class="col-titulo">
+              <strong class="titulo-leccion">{{ leccion.titulo }}</strong>
+              <small class="texto-suave">
+                <i class="bi bi-hand-index" aria-hidden="true"></i> {{ leccion.sena }}
+              </small>
+              <small class="texto-suave" *ngIf="leccion.descripcion">
+                {{ leccion.descripcion.substring(0, 50) }}{{ leccion.descripcion.length > 50 ? '...' : '' }}
+              </small>
+            </td>
+            <td data-label="Categoría">
+              <span class="insignia insignia--info">{{ obtenerNombreCategoria(leccion.categoria_id) }}</span>
+            </td>
+            <td data-label="Nivel">
+              <span class="insignia" [ngClass]="obtenerClaseNivel(leccion.nivel_dificultad)">
+                {{ obtenerEtiquetaNivel(leccion.nivel_dificultad) }}
+              </span>
+            </td>
+            <td data-label="Orden"><strong>{{ leccion.orden }}</strong></td>
+            <td data-label="Puntos">
+              <span class="puntos">
+                <strong class="puntos-base">{{ leccion.puntos_base }}</strong>
+                <span aria-hidden="true"> / </span>
+                <strong class="puntos-perfecto">{{ leccion.puntos_perfecto }}</strong>
+              </span>
+            </td>
+            <td data-label="Clases">
+              <span class="insignia insignia--primaria">
+                <i class="bi bi-collection" aria-hidden="true"></i> {{ leccion.total_clases || 0 }}
+              </span>
+            </td>
+            <td data-label="Estado">
+              <span class="insignia" [class.insignia--ok]="leccion.activa && !leccion.bloqueada"
+                [class.insignia--warn]="leccion.bloqueada" [class.insignia--error]="!leccion.activa && !leccion.bloqueada">
+                <i class="bi" aria-hidden="true"
+                  [class.bi-check-circle-fill]="leccion.activa && !leccion.bloqueada"
+                  [class.bi-lock-fill]="leccion.bloqueada"
+                  [class.bi-dash-circle-fill]="!leccion.activa && !leccion.bloqueada"></i>
+                <span>{{ leccion.activa && !leccion.bloqueada ? 'Activa' : leccion.bloqueada ? 'Bloqueada' : 'Inactiva' }}</span>
+              </span>
+            </td>
+            <td class="texto-derecha">
+              <div class="acciones-grupo">
+                <button type="button" class="boton-accion boton-accion--info" title="Gestionar clases"
+                  aria-label="Gestionar clases" (click)="gestionarClases(leccion)">
+                  <i class="bi bi-collection" aria-hidden="true"></i>
+                  <span class="txt-accion">Clases</span>
+                </button>
+                <button type="button" class="boton-accion boton-accion--primario" title="Editar lección"
+                  aria-label="Editar lección" (click)="editarLeccion(leccion)">
+                  <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                  <span class="txt-accion">Editar</span>
+                </button>
+                <button type="button" class="boton-accion boton-accion--warn" title="Activar/Desactivar"
+                  [attr.aria-label]="leccion.activa && !leccion.bloqueada ? 'Desactivar lección' : 'Activar lección'"
+                  (click)="toggleLeccion(leccion)" [class.activa]="leccion.activa && !leccion.bloqueada"
+                  [class.inactiva]="!leccion.activa || leccion.bloqueada">
+                  <i class="bi" aria-hidden="true"
+                    [class.bi-play-circle-fill]="!leccion.activa || leccion.bloqueada"
+                    [class.bi-pause-circle-fill]="leccion.activa && !leccion.bloqueada"></i>
+                  <span class="txt-accion">{{ leccion.activa && !leccion.bloqueada ? 'Desactivar' : 'Activar' }}</span>
+                </button>
+                <button type="button" class="boton-accion boton-accion--peligro" title="Eliminar lección"
+                  aria-label="Eliminar lección" (click)="confirmarEliminar(leccion)">
+                  <i class="bi bi-trash-fill" aria-hidden="true"></i>
+                  <span class="txt-accion">Eliminar</span>
+                </button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div *ngIf="mostrarModal" class="modal-capa" (keydown.escape)="cerrarModal()">
+    <button type="button" class="modal-fondo" tabindex="-1" aria-hidden="true" (click)="cerrarModal()"></button>
+
+    <div class="modal-dialogo" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-leccion">
+      <header class="modal-cabecera">
+        <h2 id="titulo-modal-leccion" class="modal-titulo">
+          <i class="bi" aria-hidden="true" [class.bi-journal-plus]="!modoEdicion" [class.bi-pencil-square]="modoEdicion"></i>
+          <span>{{ modoEdicion ? 'Editar lección' : 'Nueva lección' }}</span>
+        </h2>
+        <button type="button" class="aviso-cerrar" aria-label="Cerrar ventana" (click)="cerrarModal()">
+          <i class="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
+      </header>
+
+      <div class="modal-cuerpo">
+        <div *ngIf="error" class="aviso aviso--error aviso--sin-margen" role="alert">
+          <i class="bi bi-exclamation-triangle-fill aviso-icono" aria-hidden="true"></i>
+          <div class="aviso-cuerpo">{{ error }}</div>
+        </div>
+
+        <form novalidate>
+          <div class="campo-grupo">
+            <label class="etiqueta" for="leccion-categoria">
+              <i class="bi bi-folder-fill" aria-hidden="true"></i> Categoría *
+            </label>
+            <select id="leccion-categoria" class="campo" [(ngModel)]="formulario.categoria_id"
+              name="categoria_id" required>
+              <option [ngValue]="null" disabled>Seleccionar categoría</option>
+              <option *ngFor="let cat of categorias" [ngValue]="cat.id">{{ cat.nombre }}</option>
+            </select>
+          </div>
+
+          <div class="campo-grupo">
+            <label class="etiqueta" for="leccion-titulo">
+              <i class="bi bi-card-heading" aria-hidden="true"></i> Título *
+            </label>
+            <input id="leccion-titulo" type="text" class="campo" [(ngModel)]="formulario.titulo"
+              name="titulo" placeholder="Ej: Aprende la letra A" maxlength="255" required>
+          </div>
+
+          <div class="campo-grupo">
+            <label class="etiqueta" for="leccion-descripcion">
+              <i class="bi bi-text-paragraph" aria-hidden="true"></i> Descripción
+            </label>
+            <textarea id="leccion-descripcion" class="campo" rows="3"
+              [(ngModel)]="formulario.descripcion" name="descripcion"
+              placeholder="Descripción detallada"></textarea>
+          </div>
+
+          <div class="campo-grupo">
+            <label class="etiqueta" for="leccion-sena">
+              <i class="bi bi-hand-index-fill" aria-hidden="true"></i> Seña *
+            </label>
+            <input id="leccion-sena" type="text" class="campo campo--mayusculas"
+              [(ngModel)]="formulario.sena" name="sena" placeholder="Ej: A, HOLA, 1" maxlength="100" required>
+          </div>
+
+          <div class="rejilla-doble">
+            <div class="campo-grupo">
+              <label class="etiqueta" for="leccion-nivel">
+                <i class="bi bi-bar-chart-steps" aria-hidden="true"></i> Nivel de dificultad *
+              </label>
+              <select id="leccion-nivel" class="campo" [(ngModel)]="formulario.nivel_dificultad"
+                name="nivel" required>
+                <option [ngValue]="1">Principiante (Nivel 1)</option>
+                <option [ngValue]="2">Intermedio (Nivel 2)</option>
+                <option [ngValue]="3">Avanzado (Nivel 3)</option>
+              </select>
+            </div>
+            <div class="campo-grupo">
+              <label class="etiqueta" for="leccion-orden">
+                <i class="bi bi-sort-numeric-down" aria-hidden="true"></i> Orden *
+              </label>
+              <input id="leccion-orden" type="number" class="campo" [(ngModel)]="formulario.orden"
+                name="orden" min="1" placeholder="1" required>
+            </div>
+          </div>
+
+          <div class="campo-grupo">
+            <label class="etiqueta" for="leccion-previa">
+              <i class="bi bi-arrow-left-circle" aria-hidden="true"></i> Lección previa (opcional)
+            </label>
+            <select id="leccion-previa" class="campo" [(ngModel)]="formulario.leccion_previa_id"
+              name="leccion_previa">
+              <option [ngValue]="null">Sin lección previa</option>
+              <option *ngFor="let lec of leccionesParaSelect" [ngValue]="lec.id">
+                {{ lec.orden }}. {{ lec.titulo }} ({{ lec.sena }})
+              </option>
+            </select>
+          </div>
+
+          <div class="rejilla-doble">
+            <div class="campo-grupo">
+              <label class="etiqueta" for="leccion-puntos-base">
+                <i class="bi bi-coin" aria-hidden="true"></i> Puntos base *
+              </label>
+              <input id="leccion-puntos-base" type="number" class="campo"
+                [(ngModel)]="formulario.puntos_base" name="puntos_base" min="1" placeholder="10" required>
+            </div>
+            <div class="campo-grupo">
+              <label class="etiqueta" for="leccion-puntos-perfecto">
+                <i class="bi bi-trophy-fill" aria-hidden="true"></i> Puntos perfectos *
+              </label>
+              <input id="leccion-puntos-perfecto" type="number" class="campo"
+                [(ngModel)]="formulario.puntos_perfecto" name="puntos_perfecto" min="1" placeholder="50" required>
+            </div>
+          </div>
+
+          <div class="campo-grupo">
+            <p class="etiqueta etiqueta--grupo">
+              <i class="bi bi-toggles" aria-hidden="true"></i> Estados
+            </p>
+
+            <label class="interruptor-label">
+              <input class="interruptor" type="checkbox" role="switch" id="estadoActivo"
+                [(ngModel)]="formulario.activa" name="activa">
+              <span class="interruptor-texto">
+                <i class="bi bi-check-circle" aria-hidden="true"></i> Lección activa
+              </span>
+            </label>
+
+            <label class="interruptor-label">
+              <input class="interruptor" type="checkbox" role="switch" id="estadoBloqueado"
+                [(ngModel)]="formulario.bloqueada" name="bloqueada">
+              <span class="interruptor-texto">
+                <i class="bi bi-lock" aria-hidden="true"></i> Lección bloqueada
+              </span>
+            </label>
+          </div>
+        </form>
+      </div>
+
+      <footer class="modal-pie">
+        <button type="button" class="boton boton--secundario" (click)="cerrarModal()">
+          <i class="bi bi-x-circle" aria-hidden="true"></i> Cancelar
+        </button>
+        <button type="button" class="boton boton--primario" (click)="guardarLeccion()" [disabled]="cargando">
+          <span *ngIf="!cargando" class="boton-contenido">
+            <i class="bi" aria-hidden="true" [class.bi-save]="!modoEdicion" [class.bi-arrow-repeat]="modoEdicion"></i>
+            <span>{{ modoEdicion ? 'Actualizar' : 'Crear' }} lección</span>
+          </span>
+          <span *ngIf="cargando" class="boton-contenido" role="status">
+            <span class="spinner spinner--mini" aria-hidden="true"></span>
+            <span>Guardando...</span>
+          </span>
+        </button>
+      </footer>
+    </div>
+  </div>
+</main>

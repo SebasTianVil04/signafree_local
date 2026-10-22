@@ -1,0 +1,118 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: signafree_ci
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ci-only-postgres-password
+      SIGNAFREE_OWNER_PASSWORD: ci_1a354e1ff01d4569a712d67136db0e3c
+      SIGNAFREE_APP_PASSWORD: ci_15a30f66582f44f5b44ebd62537a9fab
+    volumes:
+      - ci_test_postgres_data:/var/lib/postgresql/data
+      - ./ci-db-roles.sql:/docker-entrypoint-initdb.d/01-ci-roles.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d signafree_ci"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  backend:
+    image: signafree-ci/backend:${RELEASE_TAG:-ci}
+    build:
+      context: ../signafree_backend
+      dockerfile: ../automatizacion/Dockerfile.ci
+      target: backend
+    environment:
+      DATABASE_URL: postgresql://signafree_app:ci_15a30f66582f44f5b44ebd62537a9fab@db:5432/signafree_ci
+      direct_url: postgresql://signafree_owner:ci_1a354e1ff01d4569a712d67136db0e3c@db:5432/signafree_ci
+      SECRET_KEY: ci-only-secret-key-for-isolated-validation-2026
+      ENTORNO: test
+      PORT: "8001"
+      DEBUG: "false"
+      RLS_ACTIVO: "true"
+      COOKIE_SECURE: "false"
+      USAR_GOOGLE_DRIVE: "false"
+      ADMIN_EMAIL: ci-admin@example.test
+      ADMIN_PASSWORD: ci-only-admin-password-2026
+      ADMIN_USERNAME: ci-admin
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3).read()"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  backend-tests:
+    image: signafree-ci/backend-tests:${RELEASE_TAG:-ci}
+    build:
+      context: ../signafree_backend
+      dockerfile: ../automatizacion/Dockerfile.ci
+      target: backend
+    command: ["/bin/sh", "-c", "python -m compileall -q app test && python -m pip check && pytest -q"]
+    environment:
+      DATABASE_URL: postgresql://signafree_app:ci_15a30f66582f44f5b44ebd62537a9fab@db:5432/signafree_ci
+      direct_url: postgresql://signafree_owner:ci_1a354e1ff01d4569a712d67136db0e3c@db:5432/signafree_ci
+      SECRET_KEY: ci-only-secret-key-for-isolated-validation-2026
+      ENTORNO: test
+      PORT: "8001"
+      DEBUG: "false"
+      RLS_ACTIVO: "true"
+      COOKIE_SECURE: "false"
+      USAR_GOOGLE_DRIVE: "false"
+      ADMIN_EMAIL: ci-admin@example.test
+      ADMIN_PASSWORD: ci-only-admin-password-2026
+      ADMIN_USERNAME: ci-admin
+    depends_on:
+      backend:
+        condition: service_healthy
+      db-permissions:
+        condition: service_completed_successfully
+
+  db-permissions:
+    image: postgres:16
+    environment:
+      PGPASSWORD: ci-only-postgres-password
+      SIGNAFREE_OWNER_PASSWORD: ci_1a354e1ff01d4569a712d67136db0e3c
+      SIGNAFREE_APP_PASSWORD: ci_15a30f66582f44f5b44ebd62537a9fab
+    volumes:
+      - ../02_roles_permisos.sql:/tmp/02-roles-permisos.sql:ro
+    command: ["/bin/sh", "-c", "attempt=0; until psql -h db -U postgres -d signafree_ci -tAc \"SELECT to_regclass('public.tickets_soporte')\" | grep -q tickets_soporte; do attempt=$$((attempt + 1)); if [ \"$$attempt\" -ge 60 ]; then echo 'El esquema esperado no apareció en 120 segundos' >&2; exit 1; fi; sleep 2; done; psql -h db -U postgres -d signafree_ci -f /tmp/02-roles-permisos.sql"]
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  web:
+    image: signafree-ci/frontend:${RELEASE_TAG:-ci}
+    build:
+      context: ../signaFree-frontend-v2
+      dockerfile: ../automatizacion/Dockerfile.ci
+      target: frontend-runtime
+    volumes:
+      - ../Caddyfile.local:/etc/caddy/Caddyfile:ro
+    depends_on:
+      db-permissions:
+        condition: service_completed_successfully
+
+  frontend-tests:
+    image: signafree-ci/frontend-tests:${RELEASE_TAG:-ci}
+    build:
+      context: ../signaFree-frontend-v2
+      dockerfile: ../automatizacion/Dockerfile.ci
+      target: frontend-tests
+    command: ["/bin/sh", "-c", "npm run build -- --optimization=false; build_status=$$?; npm test -- --watch=false --browsers=ChromeHeadless; unit_status=$$?; npx playwright test; e2e_status=$$?; if [ \"$$build_status\" -ne 0 ] || [ \"$$unit_status\" -ne 0 ] || [ \"$$e2e_status\" -ne 0 ]; then exit 1; fi"]
+    environment:
+      BASE_URL: http://web:80
+      API_URL: http://backend:8001
+    depends_on:
+      db-permissions:
+        condition: service_completed_successfully
+      web:
+        condition: service_started
+      backend:
+        condition: service_healthy
+
+volumes:
+  ci_test_postgres_data:

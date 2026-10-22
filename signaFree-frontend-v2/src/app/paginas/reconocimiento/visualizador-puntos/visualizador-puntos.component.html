@@ -1,0 +1,53 @@
+<div class="visualizador-container">
+  <div class="canvas-wrapper">
+    <canvas #canvas role="img" aria-label="Representación de los puntos clave de la mano"></canvas>
+  </div>
+
+  <div class="controles">
+    <button type="button" (click)="dibujar()" class="btn btn-primary">
+      <i class="fas fa-sync" aria-hidden="true"></i> Actualizar
+    </button>
+    <button type="button" (click)="descargarImagen()" class="btn btn-success">
+      <i class="fas fa-download" aria-hidden="true"></i> Descargar
+    </button>
+  </div>
+
+  <div class="leyenda">
+    <h3>Leyenda de puntos</h3>
+    <ul class="leyenda-items">
+      <li class="leyenda-item">
+        <span class="color-box muneca" aria-hidden="true"></span>
+        <span>Muñeca (0)</span>
+      </li>
+      <li class="leyenda-item">
+        <span class="color-box pulgar" aria-hidden="true"></span>
+        <span>Pulgar (1-4)</span>
+      </li>
+      <li class="leyenda-item">
+        <span class="color-box indice" aria-hidden="true"></span>
+        <span>Índice (5-8)</span>
+      </li>
+      <li class="leyenda-item">
+        <span class="color-box medio" aria-hidden="true"></span>
+        <span>Medio (9-12)</span>
+      </li>
+      <li class="leyenda-item">
+        <span class="color-box anular" aria-hidden="true"></span>
+        <span>Anular (13-16)</span>
+      </li>
+      <li class="leyenda-item">
+        <span class="color-box menique" aria-hidden="true"></span>
+        <span>Meñique (17-20)</span>
+      </li>
+    </ul>
+  </div>
+
+  <div class="info" *ngIf="puntos.length > 0">
+    <p><strong>Total de puntos:</strong> {{ puntos.length }}</p>
+  </div>
+
+  <div class="vacio" *ngIf="puntos.length === 0" role="status">
+    <i class="fas fa-hand-paper" aria-hidden="true"></i>
+    <p>No hay puntos para visualizar</p>
+  </div>
+</div>

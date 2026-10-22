@@ -1,0 +1,336 @@
+<main class="tomar-examen-container">
+  <header class="examen-header">
+    <button type="button" class="btn-volver" (click)="volverALista()" *ngIf="!examenIniciado">
+      <i class="bi bi-arrow-left" aria-hidden="true"></i> Volver
+    </button>
+
+    <div class="examen-info">
+      <h1>{{ examen?.titulo }}</h1>
+      <p class="descripcion">{{ examen?.descripcion }}</p>
+    </div>
+
+    <div class="timer" role="timer" *ngIf="examenIniciado" [class.urgente]="tiempoRestante <= 60">
+      <i class="bi bi-clock" aria-hidden="true"></i>
+      <span class="sr-only">Tiempo restante: </span>
+      <span class="timer-valor">{{ tiempoFormateado }}</span>
+      <span class="timer-aviso" role="status" *ngIf="tiempoRestante <= 60">
+        <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i> Poco tiempo
+      </span>
+    </div>
+  </header>
+
+  <section class="pantalla-inicio" *ngIf="!examenIniciado && !examenCompletado" aria-labelledby="titulo-info">
+    <div class="tarjeta-info">
+      <div class="icono-examen">
+        <i class="bi bi-clipboard-check" aria-hidden="true"></i>
+      </div>
+
+      <h2 id="titulo-info">Información de la autoevaluación</h2>
+
+      <div class="detalles-grid">
+        <div class="detalle-item">
+          <i class="bi bi-question-circle" aria-hidden="true"></i>
+          <div class="detalle-contenido">
+            <span class="label">Preguntas</span>
+            <span class="valor">{{ examen?.total_preguntas }}</span>
+          </div>
+        </div>
+
+        <div class="detalle-item">
+          <i class="bi bi-clock" aria-hidden="true"></i>
+          <div class="detalle-contenido">
+            <span class="label">Tiempo límite</span>
+            <span class="valor">{{ examen?.tiempo_limite }} min</span>
+          </div>
+        </div>
+
+        <div class="detalle-item">
+          <i class="bi bi-star-fill" aria-hidden="true"></i>
+          <div class="detalle-contenido">
+            <span class="label">Puntuación mínima</span>
+            <span class="valor">{{ examen?.puntuacion_minima }}%</span>
+          </div>
+        </div>
+
+        <div class="detalle-item">
+          <i class="bi bi-trophy-fill" aria-hidden="true"></i>
+          <div class="detalle-contenido">
+            <span class="label">Puntos totales</span>
+            <span class="valor">{{ examen?.puntos_totales }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="instrucciones">
+        <h3><i class="bi bi-info-circle" aria-hidden="true"></i> Instrucciones:</h3>
+        <ul>
+          <li><i class="bi bi-check-lg" aria-hidden="true"></i> <span>Lee cada pregunta cuidadosamente</span></li>
+          <li><i class="bi bi-check-lg" aria-hidden="true"></i> <span>Para preguntas de reconocimiento: realiza la seña con claridad</span></li>
+          <li><i class="bi bi-check-lg" aria-hidden="true"></i> <span>Puedes navegar entre preguntas antes de finalizar</span></li>
+          <li><i class="bi bi-check-lg" aria-hidden="true"></i> <span>La autoevaluación se evalúa al finalizar, no durante</span></li>
+          <li><i class="bi bi-check-lg" aria-hidden="true"></i> <span>Tiempo límite: {{ examen?.tiempo_limite }} minutos</span></li>
+          <li><i class="bi bi-check-lg" aria-hidden="true"></i> <span>Necesitas {{ examen?.puntuacion_minima }}% para aprobar</span></li>
+        </ul>
+      </div>
+
+      <button type="button" class="btn btn-primario btn-grande" (click)="iniciarExamen()">
+        <i class="bi bi-play-fill" aria-hidden="true"></i> Iniciar autoevaluación
+      </button>
+    </div>
+  </section>
+
+  <div class="progreso-container" *ngIf="examenIniciado && !examenCompletado">
+    <div class="barra-progreso"
+         role="progressbar"
+         aria-label="Progreso de la autoevaluación"
+         aria-valuemin="0"
+         aria-valuemax="100"
+         [attr.aria-valuenow]="progresoExamen">
+      <div class="progreso-fill" [style.width.%]="progresoExamen"></div>
+    </div>
+    <div class="progreso-info">
+      <span class="texto-progreso">
+        <i class="bi bi-list-ol" aria-hidden="true"></i> Pregunta {{ preguntaActualIndex + 1 }} de {{ examen?.total_preguntas }}
+      </span>
+      <span class="respondidas-info">
+        <i class="bi bi-check-circle-fill" aria-hidden="true"></i> {{ contadorRespuestas }} respondidas
+      </span>
+    </div>
+  </div>
+
+  <nav class="navegacion-preguntas" aria-label="Navegación entre preguntas" *ngIf="examenIniciado && !examenCompletado && preguntas.length > 1">
+    <div class="controles-navegacion">
+      <button type="button" class="btn-navegacion" (click)="preguntaAnterior()" [disabled]="preguntaActualIndex === 0">
+        <i class="bi bi-chevron-left" aria-hidden="true"></i> <span>Anterior</span>
+      </button>
+
+      <div class="indicadores-preguntas" role="group" aria-label="Lista de preguntas">
+        <button
+          type="button"
+          *ngFor="let pregunta of preguntas; let i = index"
+          class="indicador-pregunta"
+          [class.actual]="i === preguntaActualIndex"
+          [class.respondida]="estaRespondida(pregunta.id)"
+          [class.pendiente]="!estaRespondida(pregunta.id)"
+          (click)="cambiarPregunta(i)"
+          [attr.aria-current]="i === preguntaActualIndex ? 'step' : null"
+          [attr.aria-label]="'Pregunta ' + (i + 1) + ', ' + (estaRespondida(pregunta.id) ? 'respondida' : 'pendiente')"
+          [title]="estaRespondida(pregunta.id) ? 'Respondida' : 'Pendiente'">
+          <span>{{ i + 1 }}</span>
+          <i class="bi bi-check-lg check-icon" *ngIf="estaRespondida(pregunta.id)" aria-hidden="true"></i>
+        </button>
+      </div>
+
+      <button type="button" class="btn-navegacion" (click)="preguntaSiguiente()" [disabled]="preguntaActualIndex === preguntas.length - 1">
+        <span>Siguiente</span> <i class="bi bi-chevron-right" aria-hidden="true"></i>
+      </button>
+    </div>
+  </nav>
+
+  <ng-container *ngIf="examenIniciado && !examenCompletado && preguntaActual">
+    <section class="pregunta-card" aria-labelledby="titulo-pregunta">
+      <div class="pregunta-header">
+        <h2 id="titulo-pregunta"><i class="bi bi-question-lg" aria-hidden="true"></i> Pregunta {{ preguntaActualIndex + 1 }}</h2>
+        <span class="puntos-badge">
+          <i class="bi bi-star-fill" aria-hidden="true"></i> {{ preguntaActual.puntos }} pts
+        </span>
+      </div>
+
+      <div class="pregunta-contenido">
+        <p class="enunciado">{{ preguntaActual.pregunta }}</p>
+
+        <div class="imagen-referencia" *ngIf="preguntaActual.imagen_sena">
+          <img [src]="preguntaActual.imagen_sena" [alt]="preguntaActual.sena_esperada">
+          <div class="imagen-overlay">
+            <i class="bi bi-image" aria-hidden="true"></i> Imagen de referencia
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <ng-container [ngSwitch]="preguntaActual.tipo_pregunta">
+      <section *ngSwitchCase="'reconocimiento'" class="reconocimiento-area-compacta" aria-labelledby="titulo-reconocimiento-examen">
+        <div class="reconocimiento-header">
+          <h3 id="titulo-reconocimiento-examen">
+            <i class="bi bi-camera-video" aria-hidden="true"></i>
+            <span>Realiza la seña: <strong>{{ preguntaActual.sena_esperada }}</strong></span>
+          </h3>
+          <button type="button" class="btn-reiniciar-camara" (click)="reiniciarPreguntaActual()">
+            <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Reiniciar
+          </button>
+        </div>
+
+        <ng-container *ngIf="mostrarCamara">
+          <app-camara-reconocimiento-examen
+            [senaObjetivo]="preguntaActual.sena_esperada"
+            (resultadoEmitido)="procesarRespuestaReconocimiento($event)"
+            [attr.data-pregunta-id]="preguntaActual.id">
+          </app-camara-reconocimiento-examen>
+        </ng-container>
+
+        <div class="aviso-respuesta" role="status" aria-live="polite" *ngIf="estaRespondida(preguntaActual.id)">
+          <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+          <span>Respuesta registrada: "{{ respuestas.get(preguntaActual.id.toString())?.respuestaUsuario }}"</span>
+          <small>Puedes cambiar de pregunta o reintentar</small>
+        </div>
+      </section>
+
+      <section *ngSwitchCase="'multiple'" class="opciones-container" aria-labelledby="titulo-opciones">
+        <h3 id="titulo-opciones"><i class="bi bi-list-check" aria-hidden="true"></i> Selecciona la respuesta correcta:</h3>
+        <div class="opciones-grid" role="group" aria-labelledby="titulo-opciones">
+          <button
+            type="button"
+            *ngFor="let opcion of obtenerOpcionesPregunta(preguntaActual); trackBy: trackByKey"
+            class="opcion-btn"
+            [class.seleccionada]="respuestaSeleccionada === opcion.key"
+            [attr.aria-pressed]="respuestaSeleccionada === opcion.key"
+            (click)="seleccionarOpcion(opcion.key)"
+            [attr.data-key]="opcion.key">
+            <span class="opcion-key" aria-hidden="true">{{ opcion.key.toUpperCase() }}</span>
+            <span class="opcion-texto">
+              <span class="sr-only">Opción {{ opcion.key.toUpperCase() }}: </span>{{ opcion.value }}
+            </span>
+            <i class="bi bi-check-lg opcion-check" *ngIf="respuestaSeleccionada === opcion.key" aria-hidden="true"></i>
+            <span class="sr-only" *ngIf="respuestaSeleccionada === opcion.key">(seleccionada)</span>
+          </button>
+        </div>
+
+        <div class="acciones-pregunta">
+          <button type="button" class="btn btn-primario btn-confirmar" [disabled]="!respuestaSeleccionada" (click)="confirmarRespuesta()">
+            <i class="bi bi-check-lg" aria-hidden="true"></i> Confirmar respuesta
+          </button>
+        </div>
+      </section>
+
+      <section *ngSwitchCase="'verdadero_falso'" class="verdadero-falso-container" aria-labelledby="titulo-vf">
+        <h3 id="titulo-vf"><i class="bi bi-toggle-on" aria-hidden="true"></i> Selecciona la respuesta correcta:</h3>
+        <div class="opciones-vf" role="group" aria-labelledby="titulo-vf">
+          <button
+            type="button"
+            class="btn-vf verdadero"
+            [class.seleccionada]="respuestaSeleccionada === 'verdadero'"
+            [attr.aria-pressed]="respuestaSeleccionada === 'verdadero'"
+            (click)="seleccionarOpcion('verdadero')">
+            <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+            <span>Verdadero</span>
+          </button>
+
+          <button
+            type="button"
+            class="btn-vf falso"
+            [class.seleccionada]="respuestaSeleccionada === 'falso'"
+            [attr.aria-pressed]="respuestaSeleccionada === 'falso'"
+            (click)="seleccionarOpcion('falso')">
+            <i class="bi bi-x-circle-fill" aria-hidden="true"></i>
+            <span>Falso</span>
+          </button>
+        </div>
+
+        <div class="acciones-pregunta">
+          <button type="button" class="btn btn-primario btn-confirmar" [disabled]="!respuestaSeleccionada" (click)="confirmarRespuesta()">
+            <i class="bi bi-check-lg" aria-hidden="true"></i> Confirmar respuesta
+          </button>
+        </div>
+      </section>
+    </ng-container>
+
+    <div class="boton-finalizar-container">
+      <button type="button" class="btn btn-success btn-grande" (click)="finalizarExamen()">
+        <i class="bi bi-check-circle" aria-hidden="true"></i> Finalizar autoevaluación
+      </button>
+    </div>
+  </ng-container>
+
+  <section class="pantalla-resultados" *ngIf="examenCompletado && resultado" aria-labelledby="titulo-resultado-examen">
+    <div class="tarjeta-resultados">
+      <div class="icono-resultado" [class.aprobado]="resultado.aprobado" [class.reprobado]="!resultado.aprobado">
+        <i class="bi" aria-hidden="true" [class.bi-check-circle-fill]="resultado.aprobado" [class.bi-x-circle-fill]="!resultado.aprobado"></i>
+      </div>
+
+      <div role="status" aria-live="polite">
+        <h2 id="titulo-resultado-examen" *ngIf="resultado.aprobado" class="titulo-resultado exito">
+          <i class="bi bi-trophy-fill" aria-hidden="true"></i> ¡Felicitaciones!
+        </h2>
+        <h2 id="titulo-resultado-examen" *ngIf="!resultado.aprobado" class="titulo-resultado error">
+          <i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i> No aprobado
+        </h2>
+
+        <p class="mensaje-resultado">
+          {{ resultado.aprobado ? 'Has aprobado el examen exitosamente' : 'Necesitas practicar más para aprobar' }}
+        </p>
+      </div>
+
+      <div class="estadisticas-resultados">
+        <div class="stat-card">
+          <div class="stat-icono porcentaje" aria-hidden="true"><i class="bi bi-graph-up"></i></div>
+          <div class="stat-info">
+            <div class="stat-valor">{{ resultado.porcentaje }}%</div>
+            <div class="stat-label">Puntuación</div>
+          </div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-icono correctas" aria-hidden="true"><i class="bi bi-check-lg"></i></div>
+          <div class="stat-info">
+            <div class="stat-valor">{{ resultado.respuestas_correctas }}/{{ resultado.total_preguntas }}</div>
+            <div class="stat-label">Correctas</div>
+          </div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-icono tiempo" aria-hidden="true"><i class="bi bi-clock"></i></div>
+          <div class="stat-info">
+            <div class="stat-valor">{{ formatearTiempo(resultado.tiempo_empleado) }}</div>
+            <div class="stat-label">Tiempo</div>
+          </div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-icono puntos" aria-hidden="true"><i class="bi bi-star-fill"></i></div>
+          <div class="stat-info">
+            <div class="stat-valor">{{ resultado.puntuacion_obtenida }}</div>
+            <div class="stat-label">Puntos</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="barra-nota-container">
+        <div class="barra-nota"
+             role="progressbar"
+             aria-label="Puntuación obtenida"
+             aria-valuemin="0"
+             aria-valuemax="100"
+             [attr.aria-valuenow]="resultado.porcentaje">
+          <div class="barra-nota-fill" [style.width.%]="resultado.porcentaje" [class.aprobado]="resultado.aprobado" [class.reprobado]="!resultado.aprobado"></div>
+          <div class="barra-nota-minimo" aria-hidden="true" [style.left.%]="resultado.puntuacion_minima"></div>
+        </div>
+        <div class="nota-minima">
+          <i class="bi bi-flag-fill" aria-hidden="true"></i> Mínimo: {{ resultado.puntuacion_minima }}%
+        </div>
+      </div>
+
+      <div class="botones-resultados">
+        <button type="button" class="btn btn-secundario" (click)="verDetalles()">
+          <i class="bi bi-bar-chart-fill" aria-hidden="true"></i> Ver detalles
+        </button>
+
+        <button type="button" class="btn btn-warning" (click)="reiniciarExamen()" *ngIf="!resultado.aprobado">
+          <i class="bi bi-arrow-repeat" aria-hidden="true"></i> Reintentar
+        </button>
+
+        <button type="button" class="btn btn-primario" (click)="continuarLeccion()" *ngIf="resultado.aprobado">
+          <i class="bi bi-arrow-right" aria-hidden="true"></i> Continuar
+        </button>
+
+        <button type="button" class="btn btn-outline" (click)="volverALista()">
+          <i class="bi bi-list-ul" aria-hidden="true"></i> Volver a autoevaluaciones
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <div class="cargando-container" *ngIf="cargando" role="status" aria-live="polite" aria-busy="true">
+    <div class="spinner" aria-hidden="true"></div>
+    <p><i class="bi bi-hourglass-split" aria-hidden="true"></i> Cargando autoevaluación...</p>
+  </div>
+</main>

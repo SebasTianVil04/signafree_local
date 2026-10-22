@@ -1,0 +1,77 @@
+<main class="login-container">
+  <section class="login-card" aria-labelledby="login-title">
+    <header class="logo-section">
+      <h1 class="app-title">SignaFree</h1>
+      <p class="app-subtitle">Aprende Lenguaje de Señas Peruano</p>
+    </header>
+
+    <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" class="login-form" novalidate>
+      <h2 id="login-title" class="form-title">Iniciar sesión</h2>
+
+      <div *ngIf="errorMensaje" class="alert alert-error" role="alert">
+        <svg class="alert-icon" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false">
+          <circle cx="10" cy="10" r="9" fill="none" stroke="currentColor" stroke-width="2" />
+          <rect x="9" y="5" width="2" height="6" fill="currentColor" />
+          <rect x="9" y="13" width="2" height="2" fill="currentColor" />
+        </svg>
+        <span>{{ errorMensaje }}</span>
+      </div>
+
+      <div class="form-group">
+        <label for="email" class="form-label">Correo electrónico</label>
+        <input type="email" id="email" formControlName="email" class="form-input" autocomplete="email"
+          [class.input-error]="f['email'].invalid && f['email'].touched"
+          [attr.aria-invalid]="f['email'].invalid && f['email'].touched ? 'true' : null"
+          [attr.aria-describedby]="f['email'].invalid && f['email'].touched ? 'email-error' : null"
+          placeholder="ejemplo@correo.com" (input)="limpiarError()" />
+        <div id="email-error" class="error-message" *ngIf="f['email'].invalid && f['email'].touched">
+          <span *ngIf="f['email'].errors?.['required']">El correo es requerido</span>
+          <span *ngIf="f['email'].errors?.['emailInvalido']">Correo electrónico inválido</span>
+          <span *ngIf="f['email'].errors?.['incorrecto']">Correo no encontrado</span>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="password" class="form-label">Contraseña</label>
+        <div class="password-wrapper">
+          <input [type]="mostrarPassword ? 'text' : 'password'" id="password" formControlName="password"
+            class="form-input has-toggle" autocomplete="current-password"
+            [class.input-error]="f['password'].invalid && f['password'].touched"
+            [attr.aria-invalid]="f['password'].invalid && f['password'].touched ? 'true' : null"
+            [attr.aria-describedby]="f['password'].invalid && f['password'].touched ? 'password-error' : null"
+            placeholder="Ingresa tu contraseña" (input)="limpiarError()" />
+          <button type="button" class="password-toggle" (click)="toggleMostrarPassword()"
+            [attr.aria-pressed]="mostrarPassword"
+            [attr.aria-label]="mostrarPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'">
+            {{ mostrarPassword ? 'Ocultar' : 'Mostrar' }}
+          </button>
+        </div>
+        <div id="password-error" class="error-message" *ngIf="f['password'].invalid && f['password'].touched">
+          <span *ngIf="f['password'].errors?.['required']">La contraseña es requerida</span>
+          <span *ngIf="f['password'].errors?.['minlength']">Mínimo 6 caracteres</span>
+          <span *ngIf="f['password'].errors?.['incorrecto']">Contraseña incorrecta</span>
+        </div>
+      </div>
+
+      <div class="forgot-password">
+        <button type="button" class="link-text" (click)="irAOlvideContrasena()">¿Olvidaste tu contraseña?</button>
+      </div>
+
+      <button type="submit" class="btn-primary" [disabled]="cargando || loginForm.invalid"
+        [attr.aria-busy]="cargando">
+        <span *ngIf="!cargando">Iniciar sesión</span>
+        <span *ngIf="cargando" class="loading-spinner">
+          <span class="spinner" aria-hidden="true"></span>
+          Cargando...
+        </span>
+      </button>
+
+      <div class="register-section">
+        <p class="register-text">
+          ¿No tienes cuenta?
+          <button type="button" class="link-text link-bold" (click)="irARegistro()">Regístrate aquí</button>
+        </p>
+      </div>
+    </form>
+  </section>
+</main>

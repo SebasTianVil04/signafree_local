@@ -1,0 +1,149 @@
+<div class="reconocimiento-examen-contenedor-compacto">
+  <div class="cargando-overlay" *ngIf="cargando && !error" role="status" aria-live="polite" aria-busy="true">
+    <div class="spinner" aria-hidden="true"></div>
+    <p>Iniciando cámara y reconocimiento...</p>
+    <small>Por favor, permite el acceso a la cámara</small>
+  </div>
+
+  <div class="error-overlay" *ngIf="error" role="alert">
+    <i class="fas fa-exclamation-triangle" aria-hidden="true"></i>
+    <h3>{{ error }}</h3>
+    <p class="error-detalle">{{ errorDetalle }}</p>
+    <div class="instrucciones-error">
+      <h4>Cómo habilitar la cámara:</h4>
+      <ol>
+        <li>Haz clic en el <strong>icono de candado</strong> en la barra de direcciones</li>
+        <li>Busca la opción <strong>"Cámara"</strong></li>
+        <li>Selecciona <strong>"Permitir"</strong></li>
+        <li>Recarga la página o haz clic en Reintentar</li>
+      </ol>
+    </div>
+    <button type="button" class="btn btn-primario btn-small" (click)="inicializarCamara()">
+      <i class="fas fa-redo" aria-hidden="true"></i> Reintentar
+    </button>
+  </div>
+
+  <div class="contenido-principal" [class.oculto]="!camaraActiva || error || cargando">
+    <div class="video-y-info">
+      <div class="video-section">
+        <div class="video-wrapper-compacto">
+          <video #videoElement autoplay playsinline muted class="video-feed-compacto" aria-label="Vista de tu cámara"></video>
+          <canvas #canvasElement class="canvas-overlay-compacto" aria-hidden="true"></canvas>
+
+          <div class="guia-overlay" *ngIf="camaraActiva && !manoDetectada">
+            <svg viewBox="0 0 640 480" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+              <defs>
+                <g id="guia-mano-examen-svg">
+                  <rect x="-36" y="0" width="72" height="72" rx="26"/>
+                  <rect x="-36" y="-52" width="15" height="64" rx="7.5"/>
+                  <rect x="-17" y="-80" width="15" height="92" rx="7.5"/>
+                  <rect x="2" y="-90" width="15" height="102" rx="7.5"/>
+                  <rect x="21" y="-76" width="15" height="88" rx="7.5"/>
+                  <rect x="34" y="10" width="17" height="56" rx="8.5" transform="rotate(35 42.5 38)"/>
+                </g>
+              </defs>
+              <ellipse class="rostro" cx="320" cy="170" rx="68" ry="86"/>
+              <use href="#guia-mano-examen-svg" class="mano" transform="translate(120 265) scale(1.4)"/>
+              <use href="#guia-mano-examen-svg" class="mano" transform="translate(520 265) scale(-1.4 1.4)"/>
+              <line class="torso" x1="190" y1="430" x2="450" y2="430"/>
+            </svg>
+            <p class="guia-texto" role="status" aria-live="polite">
+              {{ requiereDosManos ? 'Ubica tu rostro en el óvalo y ambas manos dentro del encuadre' : 'Ubica tu rostro en el óvalo y tu mano dentro del encuadre' }}
+            </p>
+          </div>
+
+          <div class="estado-deteccion-overlay" *ngIf="manoDetectada && deteccionesConsecutivas > 0" role="status">
+            <div class="pulso-deteccion">
+              <i class="fas fa-bullseye" aria-hidden="true"></i>
+            </div>
+            <span class="sr-only">Mano detectada</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="info-section">
+        <div class="card-sena-objetivo">
+          <div class="label-card">Seña a realizar:</div>
+          <div class="valor-sena">{{ senaObjetivo }}</div>
+        </div>
+
+        <div class="card-temporizador" [class.urgente]="temporizador <= 10">
+          <i class="fas fa-clock" aria-hidden="true"></i>
+          <span class="sr-only">Tiempo restante: </span>
+          <span class="tiempo-valor">{{ temporizador }}s</span>
+          <span class="estado-urgente" *ngIf="temporizador <= 10">
+            <i class="fas fa-exclamation-triangle" aria-hidden="true"></i> Poco tiempo
+          </span>
+        </div>
+
+        <div class="card-info">
+          <div class="info-item">
+            <span class="info-label">Manos:</span>
+            <span class="info-valor" [class.activo]="manoDetectada">
+              {{ estadoMano }}
+              <i class="fas fa-check-circle" *ngIf="manoDetectada" aria-hidden="true"></i>
+            </span>
+          </div>
+
+          <div class="info-item" *ngIf="senaDetectada && senaDetectada !== ''">
+            <span class="info-label">Detectada:</span>
+            <span class="info-valor detectada">{{ senaDetectada }}</span>
+          </div>
+
+          <div class="info-item" *ngIf="manoDetectada">
+            <span class="info-label">Confianza:</span>
+            <div class="confianza-visual">
+              <div class="barra-confianza"
+                   role="progressbar"
+                   aria-label="Confianza de la detección"
+                   aria-valuemin="0"
+                   aria-valuemax="100"
+                   [attr.aria-valuenow]="porcentajeConfianza">
+                <div class="relleno-confianza" [style.width.%]="porcentajeConfianza" [ngStyle]="{'background': colorConfianza}"></div>
+              </div>
+              <span class="porcentaje-texto">{{ porcentajeConfianza }}%</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card-progreso" *ngIf="deteccionesConsecutivas > 0">
+          <div class="progreso-header">
+            <i class="fas fa-bolt" aria-hidden="true"></i>
+            <span>{{ deteccionesConsecutivas }}/{{ umbralDeteccionEstable }} detecciones</span>
+          </div>
+          <div class="barra-progreso-detecciones"
+               role="progressbar"
+               aria-label="Progreso de detecciones estables"
+               aria-valuemin="0"
+               aria-valuemax="100"
+               [attr.aria-valuenow]="progresoDeteccion">
+            <div class="progreso-fill" [style.width.%]="progresoDeteccion"></div>
+          </div>
+        </div>
+
+        <div class="card-procesando" *ngIf="estaProcesando && !deteccionesConsecutivas" role="status" aria-live="polite">
+          <i class="fas fa-spinner fa-spin" aria-hidden="true"></i>
+          <span>Analizando seña...</span>
+        </div>
+      </div>
+    </div>
+
+    <section class="instrucciones-compactas" aria-label="Instrucciones">
+      <ul>
+        <li class="instruccion-item">
+          <i class="fas fa-hand-paper" aria-hidden="true"></i>
+          <span>Realiza la seña <strong>{{ senaObjetivo }}</strong> y mantén la posición estable</span>
+        </li>
+        <li class="instruccion-item">
+          <i class="fas fa-eye" aria-hidden="true"></i>
+          <span *ngIf="!requiereDosManos">Mantén tu mano visible dentro del recuadro</span>
+          <span *ngIf="requiereDosManos">Mantén ambas manos visibles dentro del recuadro</span>
+        </li>
+        <li class="instruccion-item">
+          <i class="fas fa-check-double" aria-hidden="true"></i>
+          <span>Se capturará automáticamente tras <strong>{{ umbralDeteccionEstable }}</strong> detecciones estables con confianza ≥ {{ umbralConfianzaMinima * 100 }}%</span>
+        </li>
+      </ul>
+    </section>
+  </div>
+</div>

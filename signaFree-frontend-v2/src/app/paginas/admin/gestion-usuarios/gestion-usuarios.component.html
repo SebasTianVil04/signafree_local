@@ -1,0 +1,479 @@
+<main class="pagina">
+  <header class="encabezado">
+    <h1>
+      <i class="bi bi-people-fill" aria-hidden="true"></i>
+      <span>Gestión de usuarios</span>
+    </h1>
+    <div class="acciones-exportar">
+      <button type="button" class="boton boton--secundario" (click)="exportarExcel()">
+        <i class="bi bi-file-earmark-excel" aria-hidden="true"></i>
+        <span>Exportar Excel</span>
+      </button>
+      <button type="button" class="boton boton--secundario" (click)="exportarPDF()">
+        <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>
+        <span>Exportar PDF</span>
+      </button>
+    </div>
+  </header>
+
+  <section class="tarjeta" aria-labelledby="titulo-filtros">
+    <div class="tarjeta-cuerpo">
+      <h2 id="titulo-filtros" class="tarjeta-subtitulo">
+        <i class="bi bi-funnel" aria-hidden="true"></i>
+        <span>Filtros</span>
+      </h2>
+      <div class="rejilla-filtros">
+        <div class="campo-grupo campo-grupo--amplio">
+          <label class="etiqueta sr-only" for="usuario-busqueda">Buscar usuario</label>
+          <div class="campo-con-icono">
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <input id="usuario-busqueda" type="search" class="campo"
+              placeholder="Buscar por nombre de usuario o email"
+              [(ngModel)]="filtroTexto" (ngModelChange)="aplicarFiltros()">
+          </div>
+        </div>
+
+        <div class="campo-grupo">
+          <label class="etiqueta" for="usuario-estado">Estado</label>
+          <select id="usuario-estado" class="campo" [(ngModel)]="filtroEstado" (ngModelChange)="aplicarFiltros()">
+            <option value="todos">Todos</option>
+            <option value="activos">Activos</option>
+            <option value="inactivos">Inactivos</option>
+          </select>
+        </div>
+
+        <div class="campo-grupo campo-grupo--boton">
+          <span class="sr-only">Acciones de filtro</span>
+          <button type="button" class="boton boton--secundario" (click)="limpiarFiltros()">
+            <i class="bi bi-x-circle" aria-hidden="true"></i>
+            <span>Limpiar</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div *ngIf="cargando" class="vacio-cargando" role="status">
+    <span class="spinner" aria-hidden="true"></span>
+    <p>Cargando usuarios...</p>
+  </div>
+
+  <div *ngIf="error" class="aviso aviso--error" role="alert">
+    <i class="bi bi-exclamation-triangle aviso-icono" aria-hidden="true"></i>
+    <div class="aviso-cuerpo">{{ error }}</div>
+  </div>
+
+  <div *ngIf="!cargando && !error" class="tarjeta">
+    <div class="tabla-contenedor">
+      <table class="tabla tabla-usuarios">
+        <caption class="sr-only">Listado de usuarios registrados</caption>
+        <thead>
+          <tr>
+            <th scope="col" class="oculta-lg">ID</th>
+            <th scope="col">Usuario</th>
+            <th scope="col" class="oculta-md">Email</th>
+            <th scope="col" class="oculta-sm">Rol</th>
+            <th scope="col">Estado</th>
+            <th scope="col" class="oculta-lg">Fecha registro</th>
+            <th scope="col" class="texto-derecha">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let usuario of usuariosPaginados">
+            <td class="oculta-lg" data-label="ID">
+              <span class="insignia insignia--neutra">{{ usuario.id }}</span>
+            </td>
+
+            <td class="col-usuario" data-label="Usuario">
+              <div class="usuario-celda">
+                <i class="bi bi-person-circle usuario-icono" aria-hidden="true"></i>
+                <div class="usuario-texto">
+                  <strong>{{ usuario.nombre_usuario }}</strong>
+                  <small class="texto-suave solo-movil-md">{{ usuario.email }}</small>
+                </div>
+              </div>
+            </td>
+
+            <td class="oculta-md" data-label="Email">
+              <span class="usuario-email">{{ usuario.email }}</span>
+            </td>
+
+            <td class="oculta-sm" data-label="Rol">
+              <span class="insignia insignia--neutra">{{ usuario.rol?.nombre || 'Usuario' }}</span>
+            </td>
+
+            <td data-label="Estado">
+              <span class="insignia" [class.insignia--ok]="usuario.activo" [class.insignia--error]="!usuario.activo">
+                <i class="bi" aria-hidden="true"
+                  [class.bi-check-circle-fill]="usuario.activo"
+                  [class.bi-x-circle-fill]="!usuario.activo"></i>
+                <span>{{ usuario.activo ? 'Activo' : 'Inactivo' }}</span>
+              </span>
+            </td>
+
+            <td class="oculta-lg" data-label="Fecha registro">
+              <small>{{ usuario.fecha_creacion | date:'dd/MM/yyyy' }}</small>
+            </td>
+
+            <td class="texto-derecha">
+              <div class="acciones-grupo">
+                <button type="button" class="boton-accion boton-accion--info"
+                  (click)="verEstadisticas(usuario)" title="Ver estadísticas" aria-label="Ver estadísticas">
+                  <i class="bi bi-bar-chart" aria-hidden="true"></i>
+                </button>
+                <button type="button" *appTienePermiso="'admin.usuarios.editar'"
+                  class="boton-accion boton-accion--primario"
+                  (click)="abrirModalEdicion(usuario)" title="Editar usuario" aria-label="Editar usuario">
+                  <i class="bi bi-pencil" aria-hidden="true"></i>
+                </button>
+                <button type="button" *appTienePermiso="'admin.usuarios.asignar_rol'"
+                  class="boton-accion boton-accion--warn"
+                  (click)="abrirModalRol(usuario)" title="Asignar rol" aria-label="Asignar rol">
+                  <i class="bi bi-shield-check" aria-hidden="true"></i>
+                </button>
+                <button type="button" *appTienePermiso="'admin.usuarios.cambiar_estado'"
+                  class="boton-accion"
+                  [class.boton-accion--peligro]="usuario.activo"
+                  [class.boton-accion--ok]="!usuario.activo"
+                  (click)="cambiarEstadoUsuario(usuario)"
+                  [disabled]="usuarioIdEnAccion() === usuario.id"
+                  [attr.title]="usuario.activo ? 'Desactivar' : 'Activar'"
+                  [attr.aria-label]="usuario.activo ? 'Desactivar usuario' : 'Activar usuario'">
+                  <i class="bi" aria-hidden="true"
+                    [class.bi-x-circle]="usuario.activo"
+                    [class.bi-check-circle]="!usuario.activo"></i>
+                </button>
+                <button type="button" *appTienePermiso="'admin.usuarios.eliminar'"
+                  class="boton-accion boton-accion--peligro"
+                  (click)="eliminarUsuario(usuario)"
+                  [disabled]="usuarioIdEnAccion() === usuario.id"
+                  title="Eliminar usuario" aria-label="Eliminar usuario">
+                  <i class="bi bi-trash" aria-hidden="true"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+
+          <tr *ngIf="usuariosPaginados.length === 0">
+            <td colspan="7" class="celda-vacia">
+              <i class="bi bi-inbox" aria-hidden="true"></i>
+              <p>No se encontraron usuarios</p>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div *ngIf="mostrarModalEdicion" class="modal-capa" (keydown.escape)="!guardandoEdicion() && cerrarModalEdicion()">
+    <button type="button" class="modal-fondo" tabindex="-1" aria-hidden="true"
+      (click)="!guardandoEdicion() && cerrarModalEdicion()"></button>
+
+    <div class="modal-dialogo" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-editar">
+      <header class="modal-cabecera">
+        <h2 id="titulo-modal-editar" class="modal-titulo">
+          <i class="bi bi-pencil-square" aria-hidden="true"></i>
+          <span>Editar usuario</span>
+        </h2>
+        <button type="button" class="aviso-cerrar" aria-label="Cerrar ventana"
+          (click)="cerrarModalEdicion()" [disabled]="guardandoEdicion()">
+          <i class="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
+      </header>
+
+      <div class="modal-cuerpo">
+        <form *ngIf="usuarioEditando" (ngSubmit)="guardarEdicion()" novalidate>
+          <div class="campo-grupo">
+            <label class="etiqueta" for="edicion-nombre-usuario">Nombre de usuario</label>
+            <input id="edicion-nombre-usuario" type="text" class="campo"
+              [(ngModel)]="formEdicion.nombre_usuario" name="nombre_usuario"
+              [disabled]="guardandoEdicion()">
+          </div>
+
+          <div class="campo-grupo">
+            <label class="etiqueta" for="edicion-email">Email</label>
+            <input id="edicion-email" type="email" class="campo campo--lectura"
+              [value]="usuarioEditando.email" name="email" disabled readonly>
+            <small class="ayuda-texto">
+              <i class="bi bi-lock" aria-hidden="true"></i>
+              El correo no se puede modificar desde aquí
+            </small>
+          </div>
+
+          <div class="aviso aviso--info aviso--sin-margen" role="status">
+            <i class="bi bi-info-circle aviso-icono" aria-hidden="true"></i>
+            <div class="aviso-cuerpo">
+              <strong>Nota:</strong> Solo el nombre de usuario puede modificarse desde este panel.
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <footer class="modal-pie">
+        <button type="button" class="boton boton--secundario"
+          (click)="cerrarModalEdicion()" [disabled]="guardandoEdicion()">
+          Cancelar
+        </button>
+        <button type="button" class="boton boton--primario" (click)="guardarEdicion()"
+          [disabled]="guardandoEdicion()">
+          <span *ngIf="!guardandoEdicion()" class="boton-contenido">
+            <i class="bi bi-check-lg" aria-hidden="true"></i>
+            <span>Guardar cambios</span>
+          </span>
+          <span *ngIf="guardandoEdicion()" class="boton-contenido" role="status">
+            <span class="spinner spinner--mini" aria-hidden="true"></span>
+            <span>Guardando...</span>
+          </span>
+        </button>
+      </footer>
+    </div>
+  </div>
+
+  <div *ngIf="mostrarModalRol" class="modal-capa" (keydown.escape)="!guardandoRol() && cerrarModalRol()">
+    <button type="button" class="modal-fondo" tabindex="-1" aria-hidden="true"
+      (click)="!guardandoRol() && cerrarModalRol()"></button>
+
+    <div class="modal-dialogo" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-rol">
+      <header class="modal-cabecera">
+        <h2 id="titulo-modal-rol" class="modal-titulo">
+          <i class="bi bi-shield-check" aria-hidden="true"></i>
+          <span>Asignar rol</span>
+        </h2>
+        <button type="button" class="aviso-cerrar" aria-label="Cerrar ventana"
+          (click)="cerrarModalRol()" [disabled]="guardandoRol()">
+          <i class="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
+      </header>
+
+      <div class="modal-cuerpo" *ngIf="usuarioCambiandoRol">
+        <div class="usuario-resumen">
+          <i class="bi bi-person-circle" aria-hidden="true"></i>
+          <div>
+            <strong>{{ usuarioCambiandoRol.nombre_usuario }}</strong>
+            <small class="texto-suave">{{ usuarioCambiandoRol.email }}</small>
+          </div>
+        </div>
+
+        <div class="campo-grupo">
+          <label class="etiqueta" for="rol-select">Seleccionar rol</label>
+          <select id="rol-select" class="campo" [(ngModel)]="rolIdSeleccionado" [disabled]="guardandoRol()">
+            <option [ngValue]="null" disabled>Selecciona un rol</option>
+            <option *ngFor="let rol of roles" [ngValue]="rol.id">{{ rol.nombre }}</option>
+          </select>
+        </div>
+
+        <div class="acciones acciones--izquierda">
+          <button type="button" class="boton boton--secundario boton--pequeno"
+            [disabled]="rolIdSeleccionado === null || guardandoRol()"
+            (click)="abrirModalPermisosRol()">
+            <i class="bi bi-key" aria-hidden="true"></i>
+            <span>Gestionar permisos del rol</span>
+          </button>
+        </div>
+
+        <div class="aviso aviso--warn aviso--sin-margen" role="status">
+          <i class="bi bi-exclamation-triangle aviso-icono" aria-hidden="true"></i>
+          <div class="aviso-cuerpo">
+            <strong>Advertencia:</strong> Cambiar el rol modifica de inmediato los permisos del usuario.
+          </div>
+        </div>
+      </div>
+
+      <footer class="modal-pie">
+        <button type="button" class="boton boton--secundario"
+          (click)="cerrarModalRol()" [disabled]="guardandoRol()">Cancelar</button>
+        <button type="button" class="boton boton--primario"
+          (click)="guardarRol()"
+          [disabled]="rolIdSeleccionado === null || guardandoRol()">
+          <span *ngIf="!guardandoRol()" class="boton-contenido">
+            <i class="bi bi-check-lg" aria-hidden="true"></i>
+            <span>Asignar rol</span>
+          </span>
+          <span *ngIf="guardandoRol()" class="boton-contenido" role="status">
+            <span class="spinner spinner--mini" aria-hidden="true"></span>
+            <span>Guardando...</span>
+          </span>
+        </button>
+      </footer>
+    </div>
+  </div>
+
+  <div *ngIf="mostrarModalPermisosRol" class="modal-capa" (keydown.escape)="!guardandoPermisos() && cerrarModalPermisosRol()">
+    <button type="button" class="modal-fondo" tabindex="-1" aria-hidden="true"
+      (click)="!guardandoPermisos() && cerrarModalPermisosRol()"></button>
+
+    <div class="modal-dialogo modal-dialogo--lg" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-permisos">
+      <header class="modal-cabecera">
+        <h2 id="titulo-modal-permisos" class="modal-titulo">
+          <i class="bi bi-key-fill" aria-hidden="true"></i>
+          <span>Permisos del rol: {{ rolPermisosEditando?.nombre }}</span>
+        </h2>
+        <button type="button" class="aviso-cerrar" aria-label="Cerrar ventana"
+          (click)="cerrarModalPermisosRol()" [disabled]="guardandoPermisos()">
+          <i class="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
+      </header>
+
+      <div class="modal-cuerpo">
+        <div *ngIf="cargandoPermisosCatalogo()" class="vacio-cargando" role="status">
+          <span class="spinner" aria-hidden="true"></span>
+          <p>Cargando permisos...</p>
+        </div>
+
+        <div *ngIf="!cargandoPermisosCatalogo()">
+          <div class="aviso aviso--info aviso--sin-margen" role="status">
+            <i class="bi bi-info-circle aviso-icono" aria-hidden="true"></i>
+            <div class="aviso-cuerpo">
+              Estos cambios afectan a <strong>todos</strong> los usuarios que tengan asignado el rol
+              <strong>{{ rolPermisosEditando?.nombre }}</strong>.
+            </div>
+          </div>
+
+          <div *ngFor="let grupo of permisosPorModulo()" class="permisos-grupo">
+            <p class="permisos-grupo-titulo">{{ grupo.modulo }}</p>
+            <div class="permisos-lista">
+              <label class="casilla-label" *ngFor="let permiso of grupo.permisos" [attr.for]="'permiso-usr-' + permiso.id">
+                <input type="checkbox" class="casilla" [id]="'permiso-usr-' + permiso.id"
+                  [checked]="tienePermisoSeleccionadoRol(permiso.id)"
+                  (change)="togglePermisoRol(permiso.id)"
+                  [disabled]="guardandoPermisos()">
+                <span>
+                  {{ permiso.descripcion }}
+                  <code class="codigo">{{ permiso.codigo }}</code>
+                </span>
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <footer class="modal-pie">
+        <button type="button" class="boton boton--secundario"
+          (click)="cerrarModalPermisosRol()" [disabled]="guardandoPermisos()">Cancelar</button>
+        <button type="button" class="boton boton--primario"
+          (click)="guardarPermisosRol()" [disabled]="guardandoPermisos()">
+          <span *ngIf="!guardandoPermisos()" class="boton-contenido">
+            <i class="bi bi-check-lg" aria-hidden="true"></i>
+            <span>Guardar permisos</span>
+          </span>
+          <span *ngIf="guardandoPermisos()" class="boton-contenido" role="status">
+            <span class="spinner spinner--mini" aria-hidden="true"></span>
+            <span>Guardando...</span>
+          </span>
+        </button>
+      </footer>
+    </div>
+  </div>
+
+  <div *ngIf="usuarioSeleccionado" class="drawer-capa" (keydown.escape)="cerrarEstadisticas()">
+    <button type="button" class="modal-fondo" tabindex="-1" aria-hidden="true" (click)="cerrarEstadisticas()"></button>
+
+    <aside class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="titulo-drawer-estadisticas">
+      <header class="modal-cabecera">
+        <h2 id="titulo-drawer-estadisticas" class="modal-titulo">
+          <i class="bi bi-graph-up" aria-hidden="true"></i>
+          <span>Estadísticas y reportes</span>
+        </h2>
+        <button type="button" class="aviso-cerrar" aria-label="Cerrar ventana" (click)="cerrarEstadisticas()">
+          <i class="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
+      </header>
+
+      <div class="drawer-cuerpo">
+        <div class="usuario-resumen">
+          <i class="bi bi-person-circle" aria-hidden="true"></i>
+          <div>
+            <strong>{{ usuarioSeleccionado.nombre_usuario }}</strong>
+            <small class="texto-suave">{{ usuarioSeleccionado.email }}</small>
+          </div>
+        </div>
+
+        <div class="tarjeta tarjeta--compacta">
+          <div class="tarjeta-cuerpo">
+            <h3 class="tarjeta-subtitulo">Filtros de fecha</h3>
+            <div class="rejilla-doble">
+              <div class="campo-grupo">
+                <label class="etiqueta" for="fecha-inicio-modal">Fecha inicio</label>
+                <input id="fecha-inicio-modal" type="date" class="campo" [(ngModel)]="fechaInicioModal">
+              </div>
+              <div class="campo-grupo">
+                <label class="etiqueta" for="fecha-fin-modal">Fecha fin</label>
+                <input id="fecha-fin-modal" type="date" class="campo" [(ngModel)]="fechaFinModal">
+              </div>
+            </div>
+            <div class="acciones acciones--izquierda">
+              <button type="button" class="boton boton--primario boton--pequeno" (click)="aplicarFiltrosEstadisticas()">
+                Aplicar filtros
+              </button>
+              <button type="button" class="boton boton--secundario boton--pequeno" (click)="limpiarFiltrosEstadisticas()">
+                Limpiar
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div *ngIf="cargandoEstadisticas" class="vacio-cargando" role="status">
+          <span class="spinner" aria-hidden="true"></span>
+          <p>Cargando estadísticas...</p>
+        </div>
+
+        <div *ngIf="!cargandoEstadisticas && estadisticasGenerales">
+          <h3 class="tarjeta-subtitulo">Estadísticas generales</h3>
+          <div class="stats-grid">
+            <div class="stat-mini">
+              <p class="stat-mini-valor">{{ estadisticasGenerales.total_sesiones }}</p>
+              <p class="stat-mini-etiqueta">Total sesiones</p>
+              <span class="insignia insignia--ok">
+                <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+                {{ estadisticasGenerales.sesiones_completadas }} ({{ estadisticasGenerales.porcentaje_completadas }}%)
+              </span>
+            </div>
+            <div class="stat-mini">
+              <p class="stat-mini-valor">{{ estadisticasGenerales.usuarios_activos }}</p>
+              <p class="stat-mini-etiqueta">Usuarios activos</p>
+            </div>
+            <div class="stat-mini">
+              <p class="stat-mini-valor">{{ estadisticasGenerales.tiempo_promedio_display }}</p>
+              <p class="stat-mini-etiqueta">Tiempo promedio</p>
+            </div>
+          </div>
+        </div>
+
+        <div *ngIf="!cargandoEstadisticas && leccionesPopulares.length > 0">
+          <h3 class="tarjeta-subtitulo">Lecciones más populares</h3>
+          <div class="tabla-contenedor">
+            <table class="tabla tabla--compacta">
+              <caption class="sr-only">Lecciones más populares</caption>
+              <thead>
+                <tr>
+                  <th scope="col">#</th>
+                  <th scope="col">Lección</th>
+                  <th scope="col" class="oculta-sm">Categoría</th>
+                  <th scope="col">Completadas</th>
+                  <th scope="col">Tiempo prom.</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let leccion of leccionesPopulares; let i = index">
+                  <td><strong>{{ i + 1 }}</strong></td>
+                  <td>
+                    <strong>{{ leccion.titulo }}</strong>
+                    <small class="texto-suave solo-movil">{{ leccion.categoria }}</small>
+                  </td>
+                  <td class="oculta-sm">{{ leccion.categoria }}</td>
+                  <td>{{ leccion.completadas }} veces</td>
+                  <td>{{ leccion.tiempo_promedio_display || formatearTiempo(leccion.tiempo_promedio_segundos) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div *ngIf="!cargandoEstadisticas && (!estadisticasGenerales || leccionesPopulares.length === 0)" class="vacio">
+          <i class="bi bi-inbox" aria-hidden="true"></i>
+          <p>No hay datos de estadísticas disponibles</p>
+        </div>
+      </div>
+    </aside>
+  </div>
+</main>

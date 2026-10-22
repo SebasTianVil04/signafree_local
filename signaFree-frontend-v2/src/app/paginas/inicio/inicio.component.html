@@ -1,0 +1,33 @@
+<main class="inicio-container">
+  <section class="inicio-card" aria-labelledby="inicio-titulo">
+    <header class="header-section">
+      <h1 id="inicio-titulo" class="app-title">Bienvenido a SignaFree</h1>
+      <button type="button" class="btn-logout" (click)="cerrarSesion()">Cerrar sesión</button>
+    </header>
+
+    <div class="user-info" *ngIf="usuario">
+      <div class="avatar" aria-hidden="true">{{ iniciales }}</div>
+      <div class="user-details">
+        <h2 class="user-name">{{ nombreCompleto }}</h2>
+        <p class="user-email">{{ usuario.email }}</p>
+        <span class="user-badge" [class.admin-badge]="esAdmin">{{ nombreRol }}</span>
+      </div>
+    </div>
+
+    <div class="welcome-message" role="status">
+      <h3>Tu cuenta ha sido creada exitosamente</h3>
+      <p>Estás listo para comenzar tu viaje de aprendizaje del Lenguaje de Señas Peruano.</p>
+    </div>
+
+    <div class="info-section">
+      <button *ngFor="let tarjeta of tarjetas; trackBy: trackByRuta" type="button" class="info-card"
+        [class.clickable]="esRolUsuario" [disabled]="!esRolUsuario"
+        [attr.aria-label]="esRolUsuario ? 'Ir a ' + tarjeta.titulo : tarjeta.titulo" (click)="irA(tarjeta.ruta)">
+        <div class="icon" aria-hidden="true">{{ tarjeta.icono }}</div>
+        <h4>{{ tarjeta.titulo }}</h4>
+        <p>{{ tarjeta.descripcion }}</p>
+        <span class="info-link" *ngIf="esRolUsuario">{{ tarjeta.accion }} →</span>
+      </button>
+    </div>
+  </section>
+</main>

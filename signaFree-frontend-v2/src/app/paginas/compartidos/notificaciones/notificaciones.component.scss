@@ -1,0 +1,229 @@
+:host {
+  --c-primary: #1d4ed8;
+  --c-ok: #00775a;
+  --c-ok-bg: #e6f4f0;
+  --c-ok-text: #00362a;
+  --c-error: #b42318;
+  --c-error-bg: #fef3f2;
+  --c-error-text: #7a1a12;
+  --c-warn: #8a5a00;
+  --c-warn-bg: #fff7e0;
+  --c-warn-text: #5c3a00;
+  --c-info: #1d4ed8;
+  --c-info-bg: #eff6ff;
+  --c-info-text: #1e3a8a;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+.notificaciones-contenedor {
+  position: fixed;
+  top: 2rem;
+  right: 2rem;
+  z-index: 10000;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: 400px;
+  max-width: calc(100vw - 4rem);
+  max-height: calc(100vh - 4rem);
+  max-height: calc(100dvh - 4rem);
+  overflow-y: auto;
+  pointer-events: none;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+.notificacion {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.875rem 0.75rem 0.875rem 1rem;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  border-left-width: 6px;
+  box-shadow: 0 8px 24px rgba(2, 6, 23, 0.25);
+  animation: slideIn 0.3s ease-out;
+  pointer-events: auto;
+
+  &.exito {
+    background: var(--c-ok-bg);
+    border-color: var(--c-ok);
+    color: var(--c-ok-text);
+
+    i {
+      color: var(--c-ok);
+    }
+  }
+
+  &.error {
+    background: var(--c-error-bg);
+    border-color: var(--c-error);
+    color: var(--c-error-text);
+
+    i {
+      color: var(--c-error);
+    }
+  }
+
+  &.advertencia {
+    background: var(--c-warn-bg);
+    border-color: var(--c-warn);
+    color: var(--c-warn-text);
+
+    i {
+      color: var(--c-warn);
+    }
+  }
+
+  &.info {
+    background: var(--c-info-bg);
+    border-color: var(--c-info);
+    color: var(--c-info-text);
+
+    i {
+      color: var(--c-info);
+    }
+  }
+
+  .notificacion-contenido {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    flex: 1;
+    min-width: 0;
+
+    i {
+      font-size: 1.35rem;
+      flex-shrink: 0;
+      margin-top: 0.1rem;
+    }
+
+    .mensaje {
+      margin: 0;
+      font-size: 0.95rem;
+      font-weight: 500;
+      line-height: 1.45;
+      overflow-wrap: anywhere;
+
+      .tipo {
+        font-weight: 700;
+        margin-right: 0.25rem;
+      }
+    }
+  }
+
+  .btn-cerrar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    min-width: 40px;
+    min-height: 40px;
+    margin: -0.4rem 0;
+    padding: 0.5rem;
+    background: none;
+    border: none;
+    border-radius: 6px;
+    color: inherit;
+    cursor: pointer;
+    transition: background-color 0.2s;
+    touch-action: manipulation;
+
+    &:hover {
+      background: rgba(15, 23, 42, 0.1);
+    }
+
+    &:focus-visible {
+      outline: 3px solid var(--c-primary);
+      outline-offset: 1px;
+    }
+
+    i {
+      font-size: 1rem;
+      color: inherit;
+    }
+  }
+}
+
+@keyframes slideIn {
+  from {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes slideInTop {
+  from {
+    transform: translateY(-20px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@media (max-width: 1024px) {
+  .notificaciones-contenedor {
+    top: 1.5rem;
+    right: 1.5rem;
+    width: 360px;
+    max-width: calc(100vw - 3rem);
+  }
+}
+
+@media (max-width: 768px) {
+  .notificaciones-contenedor {
+    top: max(1rem, env(safe-area-inset-top, 0px));
+    right: 1rem;
+    left: 1rem;
+    width: auto;
+    max-width: none;
+  }
+
+  .notificacion {
+    animation-name: slideInTop;
+  }
+}
+
+@media (max-width: 480px) {
+  .notificaciones-contenedor {
+    right: 0.5rem;
+    left: 0.5rem;
+  }
+
+  .notificacion {
+    padding: 0.75rem 0.5rem 0.75rem 0.75rem;
+
+    .notificacion-contenido {
+      gap: 0.6rem;
+
+      i {
+        font-size: 1.2rem;
+      }
+
+      .mensaje {
+        font-size: 0.9rem;
+      }
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notificacion {
+    animation: none;
+  }
+
+  .notificacion .btn-cerrar {
+    transition: none;
+  }
+}

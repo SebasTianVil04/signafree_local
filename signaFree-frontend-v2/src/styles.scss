@@ -1,0 +1,276 @@
+@import "flatpickr/dist/flatpickr.min.css";
+
+.fecha-input {
+    width: 100%;
+    padding: 12px 16px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    font-size: 14px;
+    background-color: white;
+    transition: border-color 0.3s ease;
+}
+
+.fecha-input:focus {
+    border-color: #667eea;
+    outline: none;
+}
+
+html,
+body {
+    height: 100%;
+}
+
+body {
+    margin: 0;
+    font-family: Roboto, "Helvetica Neue", sans-serif;
+}
+
+$primary-color: #667eea;
+$secondary-color: #764ba2;
+$success-color: #48bb78;
+$danger-color: #f56565;
+$warning-color: #ed8936;
+$info-color: #4299e1;
+
+$gray-50: #f7fafc;
+$gray-100: #f8f9fa;
+$gray-200: #e9ecef;
+$gray-300: #e2e8f0;
+$gray-400: #cbd5e0;
+$gray-500: #a0aec0;
+$gray-600: #718096;
+$gray-700: #4a5568;
+$gray-800: #2d3748;
+$gray-900: #1a202c;
+
+$text-primary: $gray-800;
+$text-secondary: $gray-600;
+$text-muted: $gray-500;
+
+$border-color: $gray-300;
+$border-radius: 0.5rem;
+$border-radius-lg: 1rem;
+$border-radius-xl: 1.5rem;
+
+$shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+$shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+$shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+$shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+
+$mobile: 768px;
+$tablet: 1024px;
+$desktop: 1200px;
+
+@mixin mobile {
+    @media (max-width: #{$mobile}) {
+        @content;
+    }
+}
+
+@mixin tablet {
+    @media (max-width: #{$tablet}) {
+        @content;
+    }
+}
+
+@mixin desktop {
+    @media (min-width: #{$desktop}) {
+        @content;
+    }
+}
+
+@mixin button-base {
+    padding: 0.75rem 1.5rem;
+    border: none;
+    border-radius: $border-radius;
+    cursor: pointer;
+    font-weight: 600;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    transition: all 0.3s ease;
+    font-size: 0.9rem;
+    justify-content: center;
+
+    &:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
+}
+
+@mixin button-primary {
+    @include button-base;
+    background: $primary-color;
+    color: white;
+
+    &:hover:not(:disabled) {
+        background: darken($primary-color, 10%);
+        transform: translateY(-1px);
+    }
+}
+
+@mixin button-outline {
+    @include button-base;
+    background: transparent;
+    color: $primary-color;
+    border: 2px solid $primary-color;
+
+    &:hover:not(:disabled) {
+        background: $primary-color;
+        color: white;
+    }
+}
+
+@mixin button-success {
+    @include button-base;
+    background: $success-color;
+    color: white;
+
+    &:hover:not(:disabled) {
+        background: darken($success-color, 10%);
+    }
+}
+
+@mixin button-warning {
+    @include button-base;
+    background: $warning-color;
+    color: white;
+
+    &:hover:not(:disabled) {
+        background: darken($warning-color, 10%);
+    }
+}
+
+@mixin button-danger {
+    @include button-base;
+    background: $danger-color;
+    color: white;
+
+    &:hover:not(:disabled) {
+        background: darken($danger-color, 10%);
+    }
+}
+
+@keyframes spin {
+    0% {
+        transform: rotate(0deg);
+    }
+
+    100% {
+        transform: rotate(360deg);
+    }
+}
+
+@mixin spinner($size: 2rem, $color: $primary-color) {
+    border: 4px solid rgba($color, 0.3);
+    border-top: 4px solid $color;
+    border-radius: 50%;
+    width: $size;
+    height: $size;
+    animation: spin 1s linear infinite;
+}
+
+@mixin card {
+    background: white;
+    border-radius: $border-radius-lg;
+    box-shadow: $shadow-md;
+    padding: 2rem;
+}
+
+@mixin flex-center {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+@mixin absolute-center {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+}
+
+.video-feed,
+.canvas-overlay,
+.video-feed-compacto,
+.canvas-overlay-compacto,
+.traductor-container .camera-container video,
+.traductor-container .camera-container canvas {
+    transform: scaleX(-1) !important;
+}
+
+.skeleton {
+    display: block;
+    border-radius: 8px;
+    background: linear-gradient(90deg, #e9ecf5 25%, #f5f7fc 37%, #e9ecf5 63%);
+    background-size: 400% 100%;
+    animation: skeleton-shimmer 1.3s ease infinite;
+}
+
+@keyframes skeleton-shimmer {
+    0% {
+        background-position: 100% 50%;
+    }
+
+    100% {
+        background-position: 0 50%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .skeleton {
+        animation: none;
+    }
+}
+
+.skeleton-pagina {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 1rem;
+}
+
+.skeleton-hero {
+    height: 280px;
+    border-radius: 16px;
+    margin-bottom: 1rem;
+}
+
+.skeleton-tabs {
+    height: 48px;
+    max-width: 420px;
+    margin-bottom: 1rem;
+}
+
+.skeleton-nivel {
+    height: 110px;
+    border-radius: 12px;
+    margin-bottom: 1rem;
+}
+
+.skeleton-stat {
+    height: 160px;
+    border-radius: 12px;
+}
+
+.skeleton-card {
+    height: 220px;
+    border-radius: 12px;
+}
+
+.skeleton-leccion {
+    height: 340px;
+    border-radius: 12px;
+}
+
+.skeleton-ranking {
+    height: 72px;
+    border-radius: 12px;
+    margin-bottom: 0.5rem;
+}
+
+.skeleton-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 1rem;
+}

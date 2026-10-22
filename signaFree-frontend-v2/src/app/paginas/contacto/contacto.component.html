@@ -1,0 +1,116 @@
+<section class="contacto">
+    <header class="cabecera">
+        <h1>Contacto y soporte</h1>
+        <p>Cuéntanos tu consulta o problema. Recibirás un código para seguir tu caso.</p>
+    </header>
+
+    @if (codigo()) {
+    <div class="exito" role="status">
+        <svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+            <path d="m9 11 3 3L22 4" />
+        </svg>
+        <h2>¡Recibimos tu solicitud!</h2>
+        <p>Guarda tu código de seguimiento:</p>
+        <p class="codigo">{{ codigo() }}</p>
+        <p>Te responderemos al correo que indicaste.</p>
+        <div class="acciones-exito">
+            <button type="button" class="btn btn-secundario" (click)="nuevoMensaje()">Enviar otro mensaje</button>
+            <a class="btn btn-primario" routerLink="/inicio">Volver al inicio</a>
+        </div>
+    </div>
+    } @else {
+    <form [formGroup]="formulario" (ngSubmit)="enviar()" novalidate>
+        <div class="trampa" aria-hidden="true">
+            <label for="sitio_web">No completar este campo</label>
+            <input id="sitio_web" type="text" formControlName="sitio_web" tabindex="-1" autocomplete="off" />
+        </div>
+
+        <div class="fila">
+            <div class="campo">
+                <label for="nombre">Nombre</label>
+                <input id="nombre" type="text" formControlName="nombre" maxlength="80" autocomplete="name"
+                    [attr.aria-invalid]="invalido('nombre') ? 'true' : null"
+                    [attr.aria-describedby]="invalido('nombre') ? 'err-nombre' : null" />
+                @if (invalido('nombre')) {
+                <small id="err-nombre" class="error">Ingresa tu nombre (solo letras, mínimo 2 caracteres).</small>
+                }
+            </div>
+            <div class="campo">
+                <label for="email">Correo electrónico</label>
+                <input id="email" type="email" formControlName="email" maxlength="255" autocomplete="email"
+                    [attr.aria-invalid]="invalido('email') ? 'true' : null"
+                    [attr.aria-describedby]="invalido('email') ? 'err-email' : null" />
+                @if (invalido('email')) {
+                <small id="err-email" class="error">Ingresa un correo válido.</small>
+                }
+            </div>
+        </div>
+
+        <div class="fila">
+            <div class="campo">
+                <label for="tipo">Tipo</label>
+                <select id="tipo" formControlName="tipo">
+                    @for (t of tipos; track t.valor) {
+                    <option [value]="t.valor">{{ t.etiqueta }}</option>
+                    }
+                </select>
+            </div>
+            <div class="campo">
+                <label for="servicio">Servicio relacionado</label>
+                <select id="servicio" formControlName="servicio"
+                    [attr.aria-invalid]="invalido('servicio') ? 'true' : null"
+                    [attr.aria-describedby]="invalido('servicio') ? 'err-servicio' : null">
+                    <option value="" disabled>Selecciona una opción</option>
+                    @for (s of servicios; track s.valor) {
+                    <option [value]="s.valor">{{ s.etiqueta }}</option>
+                    }
+                </select>
+                @if (invalido('servicio')) {
+                <small id="err-servicio" class="error">Selecciona un servicio.</small>
+                }
+            </div>
+        </div>
+
+        <div class="campo">
+            <label for="asunto">Asunto</label>
+            <input id="asunto" type="text" formControlName="asunto" maxlength="120"
+                [attr.aria-invalid]="invalido('asunto') ? 'true' : null"
+                [attr.aria-describedby]="invalido('asunto') ? 'err-asunto' : null" />
+            @if (invalido('asunto')) {
+            <small id="err-asunto" class="error">El asunto debe tener entre 5 y 120 caracteres.</small>
+            }
+        </div>
+
+        <div class="campo">
+            <label for="descripcion">Descripción</label>
+            <textarea id="descripcion" rows="6" formControlName="descripcion" maxlength="2000"
+                [attr.aria-invalid]="invalido('descripcion') ? 'true' : null"
+                [attr.aria-describedby]="invalido('descripcion') ? 'err-descripcion ayuda-descripcion' : 'ayuda-descripcion'"></textarea>
+            <small id="ayuda-descripcion" class="ayuda">{{ restantes('descripcion', 2000) }} caracteres restantes (mínimo 20)</small>
+            @if (invalido('descripcion')) {
+            <small id="err-descripcion" class="error">Describe tu caso con al menos 20 caracteres.</small>
+            }
+        </div>
+
+        @if (turnstileRequerido()) {
+        <div id="turnstile-contenedor"></div>
+        }
+
+        @if (error()) {
+        <p class="error-general" role="alert">{{ error() }}</p>
+        }
+
+        <button type="submit" class="btn btn-primario btn-enviar" [disabled]="enviando() || segundosEspera() > 0">
+            @if (enviando()) {
+            Enviando...
+            } @else if (segundosEspera() > 0) {
+            Espera {{ segundosEspera() }} s
+            } @else {
+            Enviar
+            }
+        </button>
+    </form>
+    }
+</section>

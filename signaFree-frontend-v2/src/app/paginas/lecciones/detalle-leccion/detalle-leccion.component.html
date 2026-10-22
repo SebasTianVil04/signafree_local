@@ -1,0 +1,410 @@
+<main class="contenedor-detalle">
+
+  <div *ngIf="cargando" class="skeleton-pagina" role="status" aria-busy="true" aria-label="Cargando lección">
+    <div class="skeleton skeleton-hero"></div>
+    <div class="skeleton skeleton-tabs"></div>
+    <div class="skeleton-grid">
+      <div class="skeleton skeleton-card" *ngFor="let n of [1, 2, 3]"></div>
+    </div>
+  </div>
+
+  <div *ngIf="error" class="error-mensaje" role="alert">
+    <i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i>
+    <p>{{ error }}</p>
+    <button type="button" (click)="volver()" class="btn btn-primario">
+      <i class="bi bi-arrow-left" aria-hidden="true"></i> Volver a lecciones
+    </button>
+  </div>
+
+  <div *ngIf="!cargando && !error && leccion" class="detalle-leccion">
+
+    <div *ngIf="mostrarAlertaBloqueo" class="alerta-bloqueo" role="alert">
+      <div class="alerta-contenido">
+        <i class="bi bi-lock-fill" aria-hidden="true"></i>
+        <div class="alerta-texto">
+          <h2>Lección bloqueada</h2>
+          <p>{{ mensajeBloqueo }}</p>
+        </div>
+        <button type="button" class="btn-alerta" (click)="volver()">
+          <i class="bi bi-arrow-left" aria-hidden="true"></i> Volver
+        </button>
+      </div>
+    </div>
+
+    <header class="hero-section">
+      <div class="hero-content">
+        <button type="button" (click)="volver()" class="btn-volver-hero">
+          <i class="bi bi-arrow-left" aria-hidden="true"></i> Volver
+        </button>
+
+        <div class="hero-info">
+          <div class="badges-top">
+            <span class="badge-nivel">
+              <i class="bi bi-bar-chart-fill" aria-hidden="true"></i>
+              {{ obtenerEtiquetaNivel(leccion.nivel_dificultad) }}
+            </span>
+            <span class="badge-categoria" *ngIf="leccion.categoria_nombre">
+              <i class="bi bi-folder-fill" aria-hidden="true"></i> {{ leccion.categoria_nombre }}
+            </span>
+            <span class="badge-completada" *ngIf="esCompletada()">
+              <i class="bi bi-check-circle-fill" aria-hidden="true"></i> Completada
+            </span>
+            <span class="badge-estrella" *ngIf="tieneEstrellaDorada()">
+              <i class="bi bi-star-fill" aria-hidden="true"></i> Perfecta
+            </span>
+            <span class="badge-bloqueada" *ngIf="!verificandoProgreso && leccion.bloqueada">
+              <i class="bi bi-lock-fill" aria-hidden="true"></i> Bloqueada
+            </span>
+          </div>
+
+          <h1 class="hero-titulo">{{ leccion.titulo }}</h1>
+
+          <p class="hero-descripcion">
+            {{ leccion.descripcion || 'Aprende nuevas señas del lenguaje de señas peruano' }}
+          </p>
+
+          <ul class="hero-stats">
+            <li class="stat-item">
+              <i class="bi bi-book-fill" aria-hidden="true"></i>
+              <span>{{ cargandoClases ? '–' : totalClases }} clases</span>
+            </li>
+            <li class="stat-item">
+              <i class="bi bi-hourglass-split" aria-hidden="true"></i>
+              <span>{{ cargandoClases ? '–' : duracionTotal }} min</span>
+            </li>
+            <li class="stat-item">
+              <i class="bi bi-hand-index-thumb" aria-hidden="true"></i>
+              <span>Seña: {{ senaLeccion }}</span>
+            </li>
+            <li class="stat-item">
+              <i class="bi bi-coin" aria-hidden="true"></i>
+              <span>{{ leccion.puntos_base }} - {{ leccion.puntos_perfecto }} XP</span>
+            </li>
+          </ul>
+
+          <div class="hero-actions">
+            <button type="button" (click)="iniciarLeccion()" class="btn-iniciar-hero"
+              [disabled]="verificandoProgreso || !leccion.activa || leccion.bloqueada"
+              [class.bloqueada]="!verificandoProgreso && leccion.bloqueada">
+              <i class="bi" [class.bi-hourglass-split]="verificandoProgreso"
+                [class.bi-play-circle-fill]="!verificandoProgreso && leccion.activa && !leccion.bloqueada"
+                [class.bi-lock-fill]="!verificandoProgreso && leccion.bloqueada" aria-hidden="true"></i>
+              {{ obtenerTextoBoton() }}
+            </button>
+
+            <button type="button" (click)="actualizarEstado()" class="btn-actualizar"
+              *ngIf="!verificandoProgreso && leccion?.bloqueada">
+              <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+              Actualizar estado
+            </button>
+          </div>
+
+          <p class="info-bloqueo" *ngIf="!verificandoProgreso && leccion.bloqueada && leccion.leccion_previa_id">
+            <i class="bi bi-info-circle-fill" aria-hidden="true"></i>
+            Completa la lección anterior para desbloquear esta lección.
+          </p>
+        </div>
+      </div>
+    </header>
+
+    <section class="contenido-principal" aria-label="Detalle de la lección">
+
+      <div class="tabs-navegacion" role="tablist" aria-label="Secciones de la lección">
+        <button type="button" role="tab" id="tab-clases" aria-controls="panel-clases" class="tab-btn"
+          [class.activa]="tabActiva === 'clases'" [attr.aria-selected]="tabActiva === 'clases'"
+          (click)="cambiarTab('clases')">
+          <i class="bi bi-list-ul" aria-hidden="true"></i>
+          <span>Clases ({{ cargandoClases ? '…' : totalClases }})</span>
+        </button>
+        <button type="button" role="tab" id="tab-info" aria-controls="panel-info" class="tab-btn"
+          [class.activa]="tabActiva === 'info'" [attr.aria-selected]="tabActiva === 'info'"
+          (click)="cambiarTab('info')">
+          <i class="bi bi-info-circle-fill" aria-hidden="true"></i>
+          <span>Información</span>
+        </button>
+        <button type="button" role="tab" id="tab-progreso" aria-controls="panel-progreso" class="tab-btn"
+          [class.activa]="tabActiva === 'progreso'" [attr.aria-selected]="tabActiva === 'progreso'"
+          (click)="cambiarTab('progreso')" *ngIf="leccion.progreso">
+          <i class="bi bi-graph-up" aria-hidden="true"></i>
+          <span>Mi progreso</span>
+        </button>
+      </div>
+
+      <div *ngIf="tabActiva === 'clases'" id="panel-clases" role="tabpanel" aria-labelledby="tab-clases"
+        class="tab-contenido">
+
+        <div class="progreso-clases-header" *ngIf="leccion.progreso">
+          <div class="progreso-info">
+            <h2>Tu progreso</h2>
+            <p>{{ clasesCompletadas }} de {{ cargandoClases ? '–' : totalClases }} clases completadas</p>
+          </div>
+          <span class="progreso-porcentaje">{{ porcentajeClasesCompletadas() }}%</span>
+          <div class="progreso-barra" role="progressbar" aria-label="Clases completadas" aria-valuemin="0"
+            aria-valuemax="100" [attr.aria-valuenow]="porcentajeClasesCompletadas()">
+            <div class="barra-fill" [style.width.%]="porcentajeClasesCompletadas()"></div>
+          </div>
+        </div>
+
+        <div *ngIf="!verificandoProgreso && leccion.bloqueada" class="mensaje-bloqueo-leccion">
+          <div class="bloqueo-icono" aria-hidden="true">
+            <i class="bi bi-lock-fill"></i>
+          </div>
+          <div class="bloqueo-contenido">
+            <h2>Lección bloqueada</h2>
+            <p>{{ mensajeBloqueo }}</p>
+            <div class="bloqueo-acciones">
+              <button type="button" class="btn-primario" (click)="volver()">
+                <i class="bi bi-arrow-left" aria-hidden="true"></i> Volver a lecciones
+              </button>
+              <button type="button" class="btn-actualizar" (click)="actualizarEstado()">
+                <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                Actualizar estado
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div *ngIf="cargandoClases" class="clases-grid" role="status" aria-busy="true" aria-label="Cargando clases">
+          <div class="skeleton skeleton-card" *ngFor="let n of [1, 2, 3]"></div>
+        </div>
+
+        <div *ngIf="!cargandoClases && clases.length === 0 && !leccion.bloqueada" class="sin-clases">
+          <i class="bi bi-inbox" aria-hidden="true"></i>
+          <p>No hay clases disponibles para esta lección.</p>
+        </div>
+
+        <div *ngIf="!cargandoClases && clases.length > 0 && !leccion.bloqueada" class="clases-grid">
+          <article *ngFor="let clase of clases; let i = index" class="clase-card"
+            [class.completada]="clase.completada" [class.bloqueada]="clase.bloqueada">
+
+            <div class="clase-header">
+              <div class="clase-numero-badge">{{ clase.orden }}</div>
+
+              <div class="clase-estado">
+                <i class="bi bi-check-circle-fill" *ngIf="clase.completada" aria-hidden="true"></i>
+                <i class="bi bi-lock-fill" *ngIf="clase.bloqueada" aria-hidden="true"></i>
+                <i class="bi bi-play-circle-fill" *ngIf="!clase.completada && !clase.bloqueada" aria-hidden="true"></i>
+                <span class="estado-texto">
+                  {{ clase.completada ? 'Completada' : clase.bloqueada ? 'Bloqueada' : 'Disponible' }}
+                </span>
+              </div>
+            </div>
+
+            <div class="clase-contenido">
+              <h3 class="clase-titulo">{{ clase.titulo }}</h3>
+              <p class="clase-descripcion" *ngIf="clase.descripcion">
+                {{ clase.descripcion.length > 100 ? (clase.descripcion | slice:0:100) + '...' : clase.descripcion }}
+              </p>
+
+              <div class="clase-recursos">
+                <span class="recurso-badge" *ngIf="clase.duracion_estimada">
+                  <i class="bi bi-clock-fill" aria-hidden="true"></i> {{ clase.duracion_estimada }} min
+                </span>
+                <span class="recurso-badge" *ngIf="clase.video_url || clase.video_id">
+                  <i class="bi bi-camera-video-fill" aria-hidden="true"></i> Video
+                </span>
+                <span class="recurso-badge" *ngIf="clase.imagen_referencia">
+                  <i class="bi bi-image-fill" aria-hidden="true"></i> Imagen
+                </span>
+                <span class="recurso-badge" *ngIf="clase.gif_demostracion">
+                  <i class="bi bi-film" aria-hidden="true"></i> GIF
+                </span>
+              </div>
+
+              <div class="clase-tips" *ngIf="clase.tips && !clase.bloqueada">
+                <div class="tips-header">
+                  <i class="bi bi-lightbulb-fill" aria-hidden="true"></i>
+                  <strong>Tips</strong>
+                </div>
+                <p>{{ clase.tips }}</p>
+              </div>
+
+              <div *ngIf="clase.bloqueada" class="mensaje-bloqueo-clase">
+                <i class="bi bi-lock-fill" aria-hidden="true"></i>
+                <span>Completa la clase anterior para desbloquear</span>
+              </div>
+            </div>
+
+            <div class="clase-footer">
+              <button type="button" class="btn-clase" [disabled]="clase.bloqueada" (click)="comenzarClase(clase)">
+                <i class="bi" [class.bi-play-fill]="!clase.bloqueada" [class.bi-lock-fill]="clase.bloqueada"
+                  aria-hidden="true"></i>
+                {{ clase.bloqueada ? 'Bloqueada' : (clase.completada ? 'Repasar' : 'Comenzar') }}
+              </button>
+            </div>
+
+          </article>
+        </div>
+      </div>
+
+      <div *ngIf="tabActiva === 'info'" id="panel-info" role="tabpanel" aria-labelledby="tab-info"
+        class="tab-contenido">
+        <div class="info-section">
+
+          <div class="info-card">
+            <h2><i class="bi bi-info-circle-fill" aria-hidden="true"></i> Acerca de esta lección</h2>
+            <p>{{ leccion.descripcion || 'Esta lección te ayudará a aprender nuevas señas del lenguaje de señas peruano.' }}</p>
+          </div>
+
+          <div class="info-grid">
+            <div class="info-item">
+              <div class="info-icon" aria-hidden="true"><i class="bi bi-speedometer2"></i></div>
+              <div class="info-texto">
+                <strong>Nivel de dificultad</strong>
+                <span>{{ obtenerEtiquetaNivel(leccion.nivel_dificultad) }}</span>
+              </div>
+            </div>
+
+            <div class="info-item">
+              <div class="info-icon categoria" aria-hidden="true"><i class="bi bi-folder2-open"></i></div>
+              <div class="info-texto">
+                <strong>Categoría</strong>
+                <span>{{ leccion.categoria_nombre || 'General' }}</span>
+              </div>
+            </div>
+
+            <div class="info-item">
+              <div class="info-icon" aria-hidden="true"><i class="bi bi-sort-numeric-up-alt"></i></div>
+              <div class="info-texto">
+                <strong>Orden</strong>
+                <span>Lección #{{ leccion.orden }}</span>
+              </div>
+            </div>
+
+            <div class="info-item">
+              <div class="info-icon" aria-hidden="true"><i class="bi bi-hand-index-thumb-fill"></i></div>
+              <div class="info-texto">
+                <strong>Seña</strong>
+                <span>{{ senaLeccion }}</span>
+              </div>
+            </div>
+
+            <div class="info-item">
+              <div class="info-icon" aria-hidden="true"><i class="bi bi-star-fill"></i></div>
+              <div class="info-texto">
+                <strong>Puntos base</strong>
+                <span>{{ leccion.puntos_base }} XP</span>
+              </div>
+            </div>
+
+            <div class="info-item">
+              <div class="info-icon" aria-hidden="true"><i class="bi bi-trophy-fill"></i></div>
+              <div class="info-texto">
+                <strong>Puntos perfectos</strong>
+                <span>{{ leccion.puntos_perfecto }} XP</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="requisitos-card" *ngIf="leccion.leccion_previa_id">
+            <h3><i class="bi bi-list-check" aria-hidden="true"></i> Requisitos</h3>
+            <p>Debes completar la lección anterior antes de acceder a esta.</p>
+          </div>
+
+          <div class="objetivos-card">
+            <h3><i class="bi bi-bullseye" aria-hidden="true"></i> ¿Qué aprenderás?</h3>
+            <ul>
+              <li><i class="bi bi-check-lg" aria-hidden="true"></i> <span>Reconocer y reproducir la seña correctamente</span></li>
+              <li><i class="bi bi-check-lg" aria-hidden="true"></i> <span>Comprender el contexto de uso</span></li>
+              <li><i class="bi bi-check-lg" aria-hidden="true"></i> <span>Practicar con retroalimentación en tiempo real</span></li>
+              <li><i class="bi bi-check-lg" aria-hidden="true"></i> <span>Dominar la técnica con precisión</span></li>
+            </ul>
+          </div>
+
+        </div>
+      </div>
+
+      <div *ngIf="tabActiva === 'progreso' && leccion.progreso" id="panel-progreso" role="tabpanel"
+        aria-labelledby="tab-progreso" class="tab-contenido">
+        <div class="progreso-section">
+
+          <div class="progreso-header">
+            <h2><i class="bi bi-graph-up" aria-hidden="true"></i> Tu progreso</h2>
+            <span class="badge-estado" [class.completada]="leccion.progreso.completada">
+              <i class="bi" [class.bi-check-circle-fill]="leccion.progreso.completada"
+                [class.bi-hourglass-split]="!leccion.progreso.completada" aria-hidden="true"></i>
+              {{ leccion.progreso.completada ? 'Completada' : 'En progreso' }}
+            </span>
+          </div>
+
+          <div class="stats-grid">
+            <div class="stat-card">
+              <div class="stat-icon" aria-hidden="true"><i class="bi bi-bullseye"></i></div>
+              <div class="stat-content">
+                <span class="stat-label">Mejor precisión</span>
+                <span class="stat-value">{{ (leccion.progreso.mejor_precision * 100).toFixed(1) }}%</span>
+              </div>
+            </div>
+
+            <div class="stat-card">
+              <div class="stat-icon" aria-hidden="true"><i class="bi bi-arrow-repeat"></i></div>
+              <div class="stat-content">
+                <span class="stat-label">Total de intentos</span>
+                <span class="stat-value">{{ leccion.progreso.total_intentos }}</span>
+              </div>
+            </div>
+
+            <div class="stat-card">
+              <div class="stat-icon" aria-hidden="true"><i class="bi bi-coin"></i></div>
+              <div class="stat-content">
+                <span class="stat-label">Puntos obtenidos</span>
+                <span class="stat-value">{{ leccion.progreso.total_puntos }} XP</span>
+              </div>
+            </div>
+
+            <div class="stat-card" [class.obtenida]="tieneEstrellaDorada()">
+              <div class="stat-icon estrella" [class.obtenida]="tieneEstrellaDorada()" aria-hidden="true">
+                <i class="bi" [class.bi-trophy-fill]="tieneEstrellaDorada()" [class.bi-trophy]="!tieneEstrellaDorada()"></i>
+              </div>
+              <div class="stat-content">
+                <span class="stat-label">Estrella dorada</span>
+                <span class="stat-value">{{ tieneEstrellaDorada() ? 'Obtenida' : 'No obtenida' }}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="progreso-visual">
+            <h3><i class="bi bi-arrow-up-right-circle-fill" aria-hidden="true"></i> Dominio de la seña</h3>
+            <div class="barra-progreso-grande" role="progressbar" aria-label="Dominio de la seña" aria-valuemin="0"
+              aria-valuemax="100" [attr.aria-valuenow]="obtenerPorcentajeProgreso()">
+              <div class="barra-fill-grande" [style.width.%]="obtenerPorcentajeProgreso()"></div>
+            </div>
+            <div class="progreso-labels">
+              <span>0%</span>
+              <span class="progreso-actual">{{ obtenerPorcentajeProgreso().toFixed(1) }}%</span>
+              <span>100%</span>
+            </div>
+          </div>
+
+          <div class="fechas-progreso">
+            <div class="fecha-item" *ngIf="leccion.progreso.fecha_inicio">
+              <i class="bi bi-calendar2-check-fill" aria-hidden="true"></i>
+              <div>
+                <strong>Iniciada</strong>
+                <span>{{ leccion.progreso.fecha_inicio | date:'dd/MM/yyyy HH:mm' }}</span>
+              </div>
+            </div>
+            <div class="fecha-item" *ngIf="leccion.progreso.fecha_completada">
+              <i class="bi bi-flag-fill" aria-hidden="true"></i>
+              <div>
+                <strong>Completada</strong>
+                <span>{{ leccion.progreso.fecha_completada | date:'dd/MM/yyyy HH:mm' }}</span>
+              </div>
+            </div>
+            <div class="fecha-item" *ngIf="leccion.progreso.ultima_practica">
+              <i class="bi bi-clock-history" aria-hidden="true"></i>
+              <div>
+                <strong>Última práctica</strong>
+                <span>{{ leccion.progreso.ultima_practica | date:'dd/MM/yyyy HH:mm' }}</span>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+</main>

@@ -1,0 +1,181 @@
+<main class="pagina">
+  <header class="encabezado">
+    <h1>Panel de administración</h1>
+    <p>Gestiona todos los aspectos de SignaFree</p>
+  </header>
+
+  <div *ngIf="cargando" class="vacio-cargando" role="status">
+    <span class="spinner" aria-hidden="true"></span>
+    <p>Cargando estadísticas...</p>
+  </div>
+
+  <div *ngIf="error" class="aviso aviso--error" role="alert">
+    <i class="bi bi-exclamation-triangle-fill aviso-icono" aria-hidden="true"></i>
+    <div class="aviso-cuerpo">
+      <strong>Error:</strong> {{ error }}
+    </div>
+    <button type="button" class="boton boton--secundario boton--pequeno" (click)="cargarDashboard()">
+      <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+      <span>Reintentar</span>
+    </button>
+  </div>
+
+  <div *ngIf="!cargando && !error && estadisticas" class="contenido">
+
+    <section class="seccion" aria-labelledby="titulo-resumen">
+      <h2 id="titulo-resumen" class="seccion-titulo">Resumen general</h2>
+
+      <div class="tarjetas-grid">
+        <article class="tarjeta tarjeta--resumen tarjeta--resumen-primary">
+          <div class="tarjeta-cuerpo">
+            <div class="resumen-fila">
+              <i class="bi bi-people-fill resumen-icono" aria-hidden="true"></i>
+              <h3 class="resumen-titulo">Usuarios</h3>
+            </div>
+            <p class="resumen-valor">{{ estadisticas.usuarios.total }}</p>
+            <ul class="resumen-detalles">
+              <li class="resumen-detalle resumen-detalle--ok">
+                <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+                {{ estadisticas.usuarios.activos }} activos
+              </li>
+              <li class="resumen-detalle resumen-detalle--info">
+                <i class="bi bi-star-fill" aria-hidden="true"></i>
+                {{ estadisticas.usuarios.nuevos_mes }} nuevos este mes
+              </li>
+            </ul>
+            <div class="barra" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+              [attr.aria-valuenow]="calcularPorcentajeUsuariosActivos()"
+              aria-label="Porcentaje de usuarios activos">
+              <div class="barra-relleno" [style.width.%]="calcularPorcentajeUsuariosActivos()"></div>
+            </div>
+            <small class="texto-suave">{{ calcularPorcentajeUsuariosActivos() }}% activos</small>
+          </div>
+        </article>
+
+        <article class="tarjeta tarjeta--resumen tarjeta--resumen-ok">
+          <div class="tarjeta-cuerpo">
+            <div class="resumen-fila">
+              <i class="bi bi-journal-text resumen-icono" aria-hidden="true"></i>
+              <h3 class="resumen-titulo">Lecciones</h3>
+            </div>
+            <p class="resumen-valor">{{ estadisticas.lecciones.total }}</p>
+            <ul class="resumen-detalles">
+              <li class="resumen-detalle resumen-detalle--ok">
+                <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+                {{ estadisticas.lecciones.activas }} activas
+              </li>
+            </ul>
+            <div class="barra" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+              [attr.aria-valuenow]="calcularPorcentajeLeccionesActivas()"
+              aria-label="Porcentaje de lecciones activas">
+              <div class="barra-relleno barra-relleno--ok" [style.width.%]="calcularPorcentajeLeccionesActivas()"></div>
+            </div>
+            <small class="texto-suave">{{ calcularPorcentajeLeccionesActivas() }}% activas</small>
+          </div>
+        </article>
+
+        <article class="tarjeta tarjeta--resumen tarjeta--resumen-warn">
+          <div class="tarjeta-cuerpo">
+            <div class="resumen-fila">
+              <i class="bi bi-clipboard-check resumen-icono" aria-hidden="true"></i>
+              <h3 class="resumen-titulo">Autoevaluaciones</h3>
+            </div>
+            <p class="resumen-valor">{{ estadisticas.examenes.total }}</p>
+            <ul class="resumen-detalles">
+              <li class="resumen-detalle resumen-detalle--ok">
+                <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+                {{ estadisticas.examenes.completados }} completados
+              </li>
+            </ul>
+          </div>
+        </article>
+
+        <article class="tarjeta tarjeta--resumen tarjeta--resumen-info">
+          <div class="tarjeta-cuerpo">
+            <div class="resumen-fila">
+              <i class="bi bi-graph-up resumen-icono" aria-hidden="true"></i>
+              <h3 class="resumen-titulo">Rendimiento</h3>
+            </div>
+            <p class="resumen-valor">{{ estadisticas.rendimiento.progreso_promedio | number:'1.1-1' }}%</p>
+            <p class="texto-suave">Progreso promedio</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="seccion" aria-labelledby="titulo-graficos">
+      <h2 id="titulo-graficos" class="seccion-titulo">Análisis visual</h2>
+
+      <div class="graficos-grid">
+        <article class="tarjeta">
+          <div class="tarjeta-cuerpo grafico-wrap">
+            <app-grafico-circular
+              [datos]="datosUsuarios"
+              [etiquetas]="etiquetasUsuarios"
+              [titulo]="'Distribución de usuarios'"
+              [colores]="['#0d6efd', '#6c757d']"
+              [tipo]="'doughnut'">
+            </app-grafico-circular>
+          </div>
+        </article>
+
+        <article class="tarjeta">
+          <div class="tarjeta-cuerpo grafico-wrap">
+            <app-grafico-circular
+              [datos]="datosLecciones"
+              [etiquetas]="etiquetasLecciones"
+              [titulo]="'Estado de lecciones'"
+              [colores]="['#198754', '#ffc107']"
+              [tipo]="'pie'">
+            </app-grafico-circular>
+          </div>
+        </article>
+
+        <article class="tarjeta tarjeta--ancha">
+          <div class="tarjeta-cuerpo grafico-wrap">
+            <app-grafico-progreso
+              [datos]="datosProgreso"
+              [etiquetas]="etiquetasProgreso"
+              [titulo]="'Progreso semanal'">
+            </app-grafico-progreso>
+          </div>
+        </article>
+
+        <article class="tarjeta tarjeta--estrecha">
+          <div class="tarjeta-cuerpo grafico-wrap">
+            <app-grafico-estadisticas
+              [datos]="datosExamenes"
+              [etiquetas]="etiquetasExamenes"
+              [titulo]="'Exámenes'"
+              [tipo]="'bar'"
+              [color]="'#ffc107'"
+              [label]="'Cantidad'">
+            </app-grafico-estadisticas>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="seccion" aria-labelledby="titulo-accesos">
+      <h2 id="titulo-accesos" class="seccion-titulo">Accesos rápidos</h2>
+
+      <div class="accesos-grid">
+        <button type="button" *ngFor="let opcion of opcionesMenu"
+          class="acceso-card"
+          [class.acceso-card--primary]="opcion.color === 'primary'"
+          [class.acceso-card--ok]="opcion.color === 'success'"
+          [class.acceso-card--error]="opcion.color === 'danger'"
+          [class.acceso-card--info]="opcion.color === 'info'"
+          (click)="navegarA(opcion.ruta)">
+          <i [class]="opcion.icono + ' acceso-icono'" aria-hidden="true"></i>
+          <span class="acceso-titulo">{{ opcion.titulo }}</span>
+          <span class="acceso-descripcion">{{ opcion.descripcion }}</span>
+          <span class="acceso-cta" aria-hidden="true">
+            Ir al módulo
+            <i class="bi bi-arrow-right"></i>
+          </span>
+        </button>
+      </div>
+    </section>
+  </div>
+</main>

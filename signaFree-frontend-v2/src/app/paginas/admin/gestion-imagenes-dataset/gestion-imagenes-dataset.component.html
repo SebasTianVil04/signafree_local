@@ -1,0 +1,284 @@
+<main class="pagina">
+  <header class="encabezado">
+    <h1>
+      <i class="bi bi-film" aria-hidden="true"></i>
+      <span>Gestión completa de videos del dataset</span>
+    </h1>
+    <p>Administra todos los videos: aprobados, pendientes y rechazados</p>
+  </header>
+
+  <div *ngIf="error" class="aviso aviso--error" role="alert">
+    <i class="bi bi-exclamation-triangle-fill aviso-icono" aria-hidden="true"></i>
+    <div class="aviso-cuerpo"><strong>Error:</strong> {{ error }}</div>
+    <button type="button" class="aviso-cerrar" aria-label="Cerrar alerta" (click)="error = null">
+      <i class="bi bi-x-lg" aria-hidden="true"></i>
+    </button>
+  </div>
+
+  <div *ngIf="mensaje" class="aviso aviso--ok" role="status">
+    <i class="bi bi-check-circle-fill aviso-icono" aria-hidden="true"></i>
+    <div class="aviso-cuerpo">{{ mensaje }}</div>
+    <button type="button" class="aviso-cerrar" aria-label="Cerrar mensaje" (click)="mensaje = null">
+      <i class="bi bi-x-lg" aria-hidden="true"></i>
+    </button>
+  </div>
+
+  <div class="rejilla-superior">
+    <article class="tarjeta" aria-labelledby="titulo-filtros">
+      <div class="tarjeta-cuerpo">
+        <h2 id="titulo-filtros" class="tarjeta-subtitulo">
+          <i class="bi bi-funnel-fill" aria-hidden="true"></i>
+          <span>Filtros</span>
+        </h2>
+
+        <div class="campo-grupo">
+          <label class="etiqueta" for="filtroEstado">Estado del video</label>
+          <select id="filtroEstado" class="campo" [(ngModel)]="estadoFiltro" (ngModelChange)="onEstadoChange()">
+            <option *ngFor="let opcion of opcionesEstado" [ngValue]="opcion.valor">
+              {{ opcion.etiqueta }}
+            </option>
+          </select>
+        </div>
+
+        <div class="campo-grupo">
+          <label class="etiqueta" for="filtroCategoria">Categoría</label>
+          <select id="filtroCategoria" class="campo" [(ngModel)]="categoriaFiltro" (ngModelChange)="onCategoriaChange()">
+            <option [ngValue]="null">Todas las categorías</option>
+            <option *ngFor="let categoria of categorias" [ngValue]="categoria.id">
+              {{ categoria.nombre | titlecase }}
+            </option>
+          </select>
+        </div>
+
+        <div class="acciones-filtro">
+          <button type="button" class="boton boton--secundario boton--pequeno" (click)="cargarTodosLosVideos()"
+            [disabled]="cargando">
+            <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Recargar
+          </button>
+          <button type="button" class="boton boton--secundario boton--pequeno" (click)="limpiarFiltros()">
+            <i class="bi bi-x-circle" aria-hidden="true"></i> Limpiar filtros
+          </button>
+        </div>
+      </div>
+    </article>
+
+    <article class="tarjeta" aria-labelledby="titulo-estadisticas">
+      <div class="tarjeta-cuerpo">
+        <h2 id="titulo-estadisticas" class="tarjeta-subtitulo">
+          <i class="bi bi-graph-up-arrow" aria-hidden="true"></i>
+          <span>Estadísticas del dataset</span>
+        </h2>
+
+        <div class="estadisticas-grid">
+          <div class="stat-card stat-card--primary">
+            <small class="stat-card-etiqueta">Total</small>
+            <strong class="stat-card-valor">{{ estadisticas.total }}</strong>
+          </div>
+          <div class="stat-card stat-card--ok">
+            <small class="stat-card-etiqueta">Aprobados</small>
+            <strong class="stat-card-valor">{{ estadisticas.aprobados }}</strong>
+          </div>
+          <div class="stat-card stat-card--warn">
+            <small class="stat-card-etiqueta">Pendientes</small>
+            <strong class="stat-card-valor">{{ estadisticas.pendientes }}</strong>
+          </div>
+          <div class="stat-card stat-card--error">
+            <small class="stat-card-etiqueta">Rechazados</small>
+            <strong class="stat-card-valor">{{ estadisticas.rechazados }}</strong>
+          </div>
+        </div>
+
+        <div class="stat-filtrados">
+          <small class="stat-card-etiqueta">Videos mostrados con filtros actuales</small>
+          <strong class="stat-card-valor">{{ estadisticas.filtrados }}</strong>
+        </div>
+      </div>
+    </article>
+  </div>
+
+  <div *ngIf="cargando" class="vacio-cargando" role="status">
+    <span class="spinner" aria-hidden="true"></span>
+    <p>Cargando videos...</p>
+  </div>
+
+  <div *ngIf="!cargando && videosFiltrados.length === 0" class="aviso aviso--info" role="status">
+    <i class="bi bi-inbox aviso-icono" aria-hidden="true"></i>
+    <div class="aviso-cuerpo">No hay videos que coincidan con los filtros seleccionados.</div>
+  </div>
+
+  <section *ngIf="!cargando && videosFiltrados.length > 0" class="seccion-videos" aria-labelledby="titulo-videos">
+    <div class="toolbar">
+      <h2 id="titulo-videos" class="toolbar-titulo">
+        <i class="bi bi-collection-play" aria-hidden="true"></i>
+        <span>Videos ({{ videosFiltrados.length }})</span>
+      </h2>
+
+      <div class="toolbar-acciones">
+        <div class="casilla-grupo">
+          <input class="casilla" type="checkbox" id="incluirDrive" [(ngModel)]="incluirDrive"
+            [disabled]="descargandoZip">
+          <label class="casilla-etiqueta" for="incluirDrive">Incluir videos de Drive</label>
+        </div>
+
+        <div class="grupo-masivo">
+          <button type="button" class="boton boton--secundario boton--pequeno" (click)="descargarZip()"
+            [disabled]="descargandoZip || procesandoMasivo"
+            title="Descargar en un ZIP los videos aprobados de la categoría seleccionada, con manifiesto y hashes">
+            <span *ngIf="descargandoZip" class="spinner spinner--mini" aria-hidden="true"></span>
+            <i *ngIf="!descargandoZip" class="bi bi-file-earmark-zip-fill" aria-hidden="true"></i>
+            <span>{{ descargandoZip ? 'Generando ZIP...' : 'Descargar ZIP' }}</span>
+          </button>
+          <button type="button" class="boton boton--primario boton--pequeno" (click)="aprobarTodos()"
+            [disabled]="videosFiltrados.length === 0 || procesandoMasivo || descargandoZip"
+            title="Aprobar todos los videos visibles">
+            <i class="bi bi-check-all" aria-hidden="true"></i>
+            <span>Aprobar visibles</span>
+          </button>
+          <button type="button" class="boton boton--peligro boton--pequeno" (click)="eliminarTodos()"
+            [disabled]="videosFiltrados.length === 0 || procesandoMasivo || descargandoZip"
+            title="Eliminar permanentemente todos los videos visibles">
+            <i class="bi bi-trash-fill" aria-hidden="true"></i>
+            <span>Eliminar visibles</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="tabla-contenedor">
+      <table class="tabla tabla-videos">
+        <caption class="sr-only">Videos del dataset</caption>
+        <thead>
+          <tr>
+            <th class="col-play" scope="col"><span class="sr-only">Reproducir</span></th>
+            <th class="col-sena" scope="col">Seña</th>
+            <th class="col-categoria" scope="col">Categoría</th>
+            <th class="col-duracion" scope="col">Duración</th>
+            <th class="col-fps" scope="col">FPS</th>
+            <th class="col-frames" scope="col">Frames</th>
+            <th class="col-estado" scope="col">Estado</th>
+            <th class="col-acciones texto-derecha" scope="col">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let video of videosFiltrados">
+            <td class="col-play">
+              <button type="button" class="boton-play" (click)="verVideo(video)" title="Ver video"
+                aria-label="Ver video">
+                <i class="bi bi-play-fill" aria-hidden="true"></i>
+              </button>
+            </td>
+            <td class="col-sena"><strong>{{ video.sena || 'Sin nombre' }}</strong></td>
+            <td class="col-categoria" data-label="Categoría">{{ video.categoria_nombre || 'Sin categoría' }}</td>
+            <td class="col-duracion" data-label="Duración">{{ video.duracion_segundos ? (video.duracion_segundos + 's') : 'N/A' }}</td>
+            <td class="col-fps" data-label="FPS">{{ video.fps || 'N/A' }}</td>
+            <td class="col-frames" data-label="Frames">{{ video.frames_extraidos || 0 }}</td>
+            <td class="col-estado">
+              <span [class]="obtenerClaseEstado(video)">
+                {{ obtenerEstadoVideo(video) | titlecase }}
+              </span>
+            </td>
+            <td class="col-acciones texto-derecha">
+              <div class="grupo-acciones">
+                <button *ngIf="!video.aprobado" type="button" class="boton boton--primario boton--pequeno"
+                  (click)="aprobarVideo(video)" title="Aprobar video" aria-label="Aprobar video">
+                  <i class="bi bi-check-lg" aria-hidden="true"></i>
+                  <span class="txt-accion">Aprobar</span>
+                </button>
+                <button *ngIf="!video.rechazado" type="button" class="boton boton--secundario boton--pequeno"
+                  (click)="rechazarVideo(video)" title="Rechazar video" aria-label="Rechazar video">
+                  <i class="bi bi-x-lg" aria-hidden="true"></i>
+                  <span class="txt-accion">Rechazar</span>
+                </button>
+                <button type="button" class="boton boton--peligro boton--pequeno" (click)="eliminarVideo(video)"
+                  title="Eliminar permanentemente" aria-label="Eliminar permanentemente">
+                  <i class="bi bi-trash-fill" aria-hidden="true"></i>
+                  <span class="txt-accion">Eliminar</span>
+                </button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div *ngIf="mostrarModal && videoSeleccionado" class="modal-capa" (keydown.escape)="cerrarModal()">
+    <button type="button" class="modal-fondo" tabindex="-1" aria-hidden="true" (click)="cerrarModal()"></button>
+
+    <div class="modal-dialogo" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-video">
+      <header class="modal-cabecera">
+        <div class="modal-titulo-grupo">
+          <h2 id="titulo-modal-video" class="modal-titulo">
+            <i class="bi bi-film" aria-hidden="true"></i>
+            <span>{{ videoSeleccionado.sena }}</span>
+          </h2>
+          <span [class]="obtenerClaseEstado(videoSeleccionado)">
+            {{ obtenerEstadoVideo(videoSeleccionado) | titlecase }}
+          </span>
+        </div>
+        <button type="button" class="aviso-cerrar" aria-label="Cerrar" (click)="cerrarModal()">
+          <i class="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
+      </header>
+
+      <div class="modal-cuerpo">
+        <div class="video-container">
+          <div *ngIf="esVideoDeDrive(videoSeleccionado); else playerLocal" class="video-frame">
+            <iframe [src]="obtenerUrlEmbedDriveSegura(videoSeleccionado)" title="Reproductor de video"
+              allow="autoplay"></iframe>
+          </div>
+
+          <ng-template #playerLocal>
+            <div *ngIf="cargandoVideo" class="vacio-cargando" role="status">
+              <span class="spinner" aria-hidden="true"></span>
+              <p>Cargando video...</p>
+            </div>
+
+            <ng-container *ngIf="!cargandoVideo">
+              <video *ngIf="urlVideoLocal; else sinVideoModal" [src]="urlVideoLocal" controls autoplay playsinline
+                class="video-local" (error)="manejarErrorVideo($event, videoSeleccionado)">
+                Tu navegador no soporta el elemento video.
+              </video>
+              <ng-template #sinVideoModal>
+                <div class="video-vacio">
+                  <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+                  <p>Video no disponible</p>
+                  <small>ID: {{ videoSeleccionado.id }}</small>
+                </div>
+              </ng-template>
+            </ng-container>
+          </ng-template>
+        </div>
+
+        <div class="video-details">
+          <div><strong>Seña:</strong> {{ videoSeleccionado.sena }}</div>
+          <div><strong>Categoría:</strong> {{ videoSeleccionado.categoria_nombre || 'N/A' }}</div>
+          <div><strong>Duración:</strong> {{ videoSeleccionado.duracion_segundos ? (videoSeleccionado.duracion_segundos + 's') : 'N/A' }}</div>
+          <div><strong>FPS:</strong> {{ videoSeleccionado.fps || 'N/A' }}</div>
+          <div><strong>Resolución:</strong> {{ videoSeleccionado.resolucion || 'N/A' }}</div>
+          <div><strong>Formato:</strong> {{ videoSeleccionado.formato || 'N/A' }}</div>
+          <div><strong>Frames:</strong> {{ videoSeleccionado.frames_extraidos || 0 }}</div>
+          <div><strong>Fecha:</strong> {{ videoSeleccionado.fecha_subida | date:'short' }}</div>
+          <div *ngIf="videoSeleccionado.subido_por"><strong>Subido por:</strong> {{ videoSeleccionado.subido_por }}</div>
+        </div>
+      </div>
+
+      <footer class="modal-pie">
+        <button *ngIf="!videoSeleccionado.aprobado" type="button" class="boton boton--primario"
+          (click)="aprobarVideo(videoSeleccionado)">
+          <i class="bi bi-check-lg" aria-hidden="true"></i> Aprobar
+        </button>
+        <button *ngIf="!videoSeleccionado.rechazado" type="button" class="boton boton--secundario"
+          (click)="rechazarVideo(videoSeleccionado)">
+          <i class="bi bi-x-lg" aria-hidden="true"></i> Rechazar
+        </button>
+        <button type="button" class="boton boton--peligro" (click)="eliminarVideo(videoSeleccionado)">
+          <i class="bi bi-trash-fill" aria-hidden="true"></i> Eliminar
+        </button>
+        <button type="button" class="boton boton--secundario" (click)="cerrarModal()">
+          Cerrar
+        </button>
+      </footer>
+    </div>
+  </div>
+</main>

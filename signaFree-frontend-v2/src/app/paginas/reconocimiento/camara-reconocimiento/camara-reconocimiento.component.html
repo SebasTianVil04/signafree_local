@@ -1,0 +1,299 @@
+<div class="reconocimiento-contenedor">
+  <div class="cargando-overlay" *ngIf="cargando && !error" role="status" aria-live="polite">
+    <div class="spinner" aria-hidden="true"></div>
+    <p>Iniciando cámara y modelo de reconocimiento...</p>
+    <small>Por favor, permite el acceso cuando el navegador lo solicite</small>
+  </div>
+
+  <div class="cargando-overlay" *ngIf="cargandoCategorias && !error" role="status" aria-live="polite">
+    <div class="spinner" aria-hidden="true"></div>
+    <p>Cargando categorías y modelos disponibles...</p>
+  </div>
+
+  <div class="error-overlay" *ngIf="error" role="alert">
+    <i class="fas fa-exclamation-triangle" aria-hidden="true"></i>
+    <h3>{{ error }}</h3>
+    <p class="error-detalle">{{ errorDetalle }}</p>
+    <div class="instrucciones-error">
+      <h4>Cómo habilitar la cámara:</h4>
+      <ol>
+        <li>Haz clic en el <strong>icono de candado</strong> en la barra de direcciones</li>
+        <li>Busca la opción <strong>"Cámara"</strong></li>
+        <li>Selecciona <strong>"Permitir"</strong></li>
+        <li>Recarga la página o haz clic en Reintentar</li>
+      </ol>
+    </div>
+    <button type="button" class="btn btn-primario" (click)="inicializarCamara()">
+      <i class="fas fa-redo" aria-hidden="true"></i> Reintentar
+    </button>
+  </div>
+
+  <div class="banner-configuracion" *ngIf="camaraActiva && !error && modoContinuo">
+    <div class="config-info">
+      <i class="fas fa-user-cog" aria-hidden="true"></i>
+      <div class="config-detalle">
+        <span class="config-titulo">{{ infoConfiguracion }}</span>
+        <span class="config-parametros">
+          Tiempo: {{ tiempoInicial }}s |
+          Detecciones: {{ umbralDeteccionEstable }} |
+          Confianza mín.: {{ umbralConfianzaMinima * 100 | number:'1.0-0' }}%
+        </span>
+      </div>
+    </div>
+    <div class="categoria-info">
+      <i class="fas fa-layer-group" aria-hidden="true"></i>
+      <div class="categoria-detalle">
+        <span class="categoria-titulo">{{ infoCategoria }}</span>
+        <span class="modelo-info">{{ infoModelo }}</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="contenido-principal" [class.oculto]="!camaraActiva || error || cargando">
+    <div class="columna-video">
+      <div class="video-panel">
+        <div class="video-container">
+          <video #videoElement autoplay playsinline muted class="video-feed" aria-label="Vista de tu cámara"></video>
+          <canvas #canvasElement class="canvas-overlay" aria-hidden="true"></canvas>
+
+          <div class="guia-mano" *ngIf="camaraActiva && modoContinuo && !manoDetectada">
+            <div class="guia-contenido">
+              <i class="fas fa-hand-paper" aria-hidden="true"></i>
+              <p>Coloca tus manos aquí</p>
+              <small *ngIf="requiereDosManos">(Se necesitan ambas manos)</small>
+            </div>
+          </div>
+
+          <div class="guia-overlay" *ngIf="camaraActiva && !modoContinuo && fase === 'posicionando'">
+            <svg viewBox="0 0 640 480" preserveAspectRatio="none" aria-hidden="true" focusable="false" [class.ok]="posicionOk">
+              <defs>
+                <g id="guia-mano">
+                  <rect x="-36" y="0" width="72" height="72" rx="26"/>
+                  <rect x="-36" y="-52" width="15" height="64" rx="7.5"/>
+                  <rect x="-17" y="-80" width="15" height="92" rx="7.5"/>
+                  <rect x="2" y="-90" width="15" height="102" rx="7.5"/>
+                  <rect x="21" y="-76" width="15" height="88" rx="7.5"/>
+                  <rect x="34" y="10" width="17" height="56" rx="8.5" transform="rotate(35 42.5 38)"/>
+                </g>
+              </defs>
+              <ellipse class="rostro" cx="320" cy="170" rx="68" ry="86"/>
+              <use href="#guia-mano" class="mano" transform="translate(120 265) scale(1.4)"/>
+              <use href="#guia-mano" class="mano" transform="translate(520 265) scale(-1.4 1.4)"/>
+              <line class="torso" x1="190" y1="430" x2="450" y2="430"/>
+            </svg>
+            <p class="guia-texto" role="status" aria-live="polite">
+              {{ posicionOk ? '¡Perfecto! No te muevas' : (requiereDosManos ? 'Ubica tu rostro en el óvalo y tus manos abiertas a los lados' : 'Ubica tu rostro en el óvalo y tu mano dentro del encuadre') }}
+            </p>
+          </div>
+
+          <div class="cuenta-overlay" *ngIf="!modoContinuo && fase === 'cuenta'" role="status" aria-live="polite">
+            <span>{{ cuenta }}</span>
+          </div>
+
+          <div class="rec-badge" *ngIf="!modoContinuo && fase === 'grabando'" role="status">
+            <i class="fas fa-circle" aria-hidden="true"></i> Realiza la seña ahora · {{ segundosRestantes }}s
+            <div class="barra"
+                 role="progressbar"
+                 aria-label="Progreso de la captura"
+                 aria-valuemin="0"
+                 aria-valuemax="100"
+                 [attr.aria-valuenow]="progresoCaptura">
+              <div class="barra-fill" [style.width.%]="progresoCaptura"></div>
+            </div>
+          </div>
+
+          <div class="cuenta-overlay procesando" *ngIf="!modoContinuo && fase === 'procesando'" role="status" aria-live="polite">
+            <div class="spinner-fase" aria-hidden="true"></div>
+            <p>Analizando...</p>
+          </div>
+
+          <div class="feedback-overlay" *ngIf="mostrarFeedback"
+            [attr.role]="feedbackTipo === 'error' ? 'alert' : 'status'"
+            [class.exito]="feedbackTipo === 'exito'"
+            [class.error]="feedbackTipo === 'error'">
+            <i class="fas" aria-hidden="true"
+              [class.fa-check-circle]="feedbackTipo === 'exito'"
+              [class.fa-times-circle]="feedbackTipo === 'error'"></i>
+            <p>{{ feedbackMensaje }}</p>
+          </div>
+
+          <div class="panel-flotante" *ngIf="modoContinuo && (senaDetectada || manoDetectada)">
+            <div class="flotante-item" *ngIf="senaDetectada && senaDetectada !== ''">
+              <span class="flotante-label">Detectado</span>
+              <span class="flotante-valor" [class.correcta]="senaDetectada === senaObjetivo"
+                [class.incorrecta]="senaDetectada !== senaObjetivo">
+                {{ senaDetectada }}
+                <i *ngIf="senaDetectada === senaObjetivo" class="fas fa-check-circle" aria-hidden="true"></i>
+                <i *ngIf="senaDetectada !== senaObjetivo" class="fas fa-times-circle" aria-hidden="true"></i>
+                <span class="sr-only">{{ senaDetectada === senaObjetivo ? '(correcta)' : '(incorrecta)' }}</span>
+              </span>
+            </div>
+
+            <div class="flotante-item" *ngIf="manoDetectada">
+              <span class="flotante-label">Confianza (mín. {{ umbralConfianzaMinima * 100 | number:'1.0-0' }}%)</span>
+              <div class="barra-progreso-flotante"
+                   role="progressbar"
+                   aria-label="Confianza de la detección"
+                   aria-valuemin="0"
+                   aria-valuemax="100"
+                   [attr.aria-valuenow]="porcentajeConfianza">
+                <div class="progreso" [style.width.%]="porcentajeConfianza"
+                  [ngStyle]="{'background': colorConfianza}"></div>
+              </div>
+              <span class="flotante-porcentaje">{{ porcentajeConfianza }}%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="detecciones-consecutivas" *ngIf="modoContinuo && deteccionesConsecutivas > 0">
+        <div class="consecutivas-badge">
+          <i class="fas fa-bolt" aria-hidden="true"></i>
+          <span>{{ deteccionesConsecutivas }}/{{ umbralDeteccionEstable }} detecciones consecutivas</span>
+        </div>
+      </div>
+
+      <div class="estadisticas-compactas" *ngIf="modoContinuo && intentos > 0">
+        <div class="stat-item">
+          <i class="fas fa-clipboard-list" aria-hidden="true"></i>
+          <div class="stat-content">
+            <span class="stat-label">Intentos</span>
+            <span class="stat-value">{{ intentos }}</span>
+          </div>
+        </div>
+        <div class="stat-item">
+          <i class="fas fa-check-circle" aria-hidden="true"></i>
+          <div class="stat-content">
+            <span class="stat-label">Aciertos</span>
+            <span class="stat-value">{{ aciertos }}</span>
+          </div>
+        </div>
+        <div class="stat-item">
+          <i class="fas fa-chart-line" aria-hidden="true"></i>
+          <div class="stat-content">
+            <span class="stat-label">Éxito</span>
+            <span class="stat-value">{{ (aciertos / intentos * 100) | number:'1.0-0' }}%</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="columna-info">
+      <div class="info-card-grande sena-objetivo-card">
+        <div class="card-header">
+          <i class="fas fa-hand-point-right" aria-hidden="true"></i>
+          <span>Seña a realizar</span>
+        </div>
+        <div class="card-body">
+          <span class="sena-objetivo-texto">{{ senaObjetivo }}</span>
+        </div>
+      </div>
+
+      <div class="info-card-grande categoria-card" *ngIf="categoriaSeleccionada">
+        <div class="card-header">
+          <i class="fas fa-layer-group" aria-hidden="true"></i>
+          <span>Categoría</span>
+        </div>
+        <div class="card-body">
+          <span class="categoria-nombre">{{ categoriaSeleccionada.nombre }}</span>
+          <small *ngIf="categoriaSeleccionada.modelo_accuracy" class="precision-badge">
+            <i class="fas fa-chart-bar" aria-hidden="true"></i> Precisión: {{ precisionModelo | number:'1.0-0' }}%
+          </small>
+        </div>
+      </div>
+
+      <div class="info-card-grande temporizador-card" *ngIf="modoContinuo" [class.urgente]="temporizador <= 10">
+        <div class="card-header">
+          <i class="fas fa-clock" aria-hidden="true"></i>
+          <span>Tiempo restante</span>
+        </div>
+        <div class="card-body">
+          <span class="tiempo-numero">{{ temporizador }}</span>
+          <span class="tiempo-total">/ {{ tiempoInicial }}s</span>
+          <span class="sr-only" *ngIf="temporizador <= 10">Tiempo casi agotado</span>
+        </div>
+      </div>
+
+      <div class="info-card-grande manos-card" *ngIf="modoContinuo || fase === 'posicionando'">
+        <div class="card-header">
+          <i class="fas fa-hand-paper" aria-hidden="true"></i>
+          <span>Estado de manos</span>
+        </div>
+        <div class="card-body">
+          <span class="estado-manos-texto" [class.detectada]="manoDetectada" [class.no-detectada]="!manoDetectada">
+            <i class="fas" aria-hidden="true"
+              [class.fa-check-circle]="manoDetectada"
+              [class.fa-times-circle]="!manoDetectada"></i>
+            {{ estadoMano }}
+          </span>
+          <span *ngIf="manosDetectadas === 1 && requiereDosManos" class="mano-advertencia">
+            <i class="fas fa-exclamation-triangle" aria-hidden="true"></i> Se necesitan 2 manos
+          </span>
+        </div>
+      </div>
+
+      <div class="info-card-grande estado-card" *ngIf="estaProcesando || pausado">
+        <div class="card-header">
+          <i class="fas fa-info-circle" aria-hidden="true"></i>
+          <span>Estado</span>
+        </div>
+        <div class="card-body" role="status" aria-live="polite">
+          <span class="estado-texto procesando" *ngIf="estaProcesando">
+            <i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Analizando...
+          </span>
+          <span class="estado-texto pausado" *ngIf="pausado">
+            <i class="fas fa-pause" aria-hidden="true"></i> Práctica pausada
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="controles" *ngIf="camaraActiva && !error">
+    <div class="botones-control">
+      <button type="button" class="btn btn-secundario" (click)="reiniciarIntento()"
+        [disabled]="!reconocimientoActivo || fase === 'procesando'">
+        <i class="fas fa-redo" aria-hidden="true"></i>
+        Reintentar
+      </button>
+      <button type="button" class="btn btn-info" (click)="togglePausa()" *ngIf="modoContinuo && reconocimientoActivo">
+        <i class="fas" aria-hidden="true" [class.fa-pause]="!pausado" [class.fa-play]="pausado"></i>
+        {{ pausado ? 'Reanudar' : 'Pausar' }}
+      </button>
+      <button type="button" class="btn btn-danger" (click)="cancelarPractica()">
+        <i class="fas fa-times" aria-hidden="true"></i>
+        Cancelar
+      </button>
+    </div>
+  </div>
+
+  <div class="instrucciones-colapsables" *ngIf="camaraActiva && !error">
+    <button type="button" class="btn-colapsar" (click)="toggleInstrucciones()"
+      aria-controls="instrucciones-contenido" [attr.aria-expanded]="instruccionesAbiertas">
+      <i class="fas" aria-hidden="true" [class.fa-chevron-down]="!instruccionesAbiertas" [class.fa-chevron-up]="instruccionesAbiertas"></i>
+      Instrucciones
+    </button>
+    <div class="instrucciones-contenido" id="instrucciones-contenido" *ngIf="instruccionesAbiertas">
+      <h3><i class="fas fa-info-circle" aria-hidden="true"></i> Instrucciones para la seña "{{ senaObjetivo }}":</h3>
+      <ul>
+        <li><i class="fas fa-lightbulb" aria-hidden="true"></i> <span>Asegúrate de tener buena iluminación frontal</span></li>
+        <li><i class="fas fa-user" aria-hidden="true"></i> <span>Ubícate a unos 80 cm de la cámara, con torso, manos y cabeza visibles</span></li>
+        <li *ngIf="requiereDosManos"><i class="fas fa-hands" aria-hidden="true"></i> <span>Coloca <strong>ambas manos</strong> abiertas a los lados de tu rostro</span></li>
+        <li *ngIf="!requiereDosManos"><i class="fas fa-hand-paper" aria-hidden="true"></i> <span>Mantén tu mano visible dentro del encuadre</span></li>
+        <li *ngIf="!modoContinuo"><i class="fas fa-check-circle" aria-hidden="true"></i> <span>Cuando la guía se ponga <strong>verde</strong>, no te muevas hasta que inicie la cuenta 3, 2, 1</span></li>
+        <li><i class="fas fa-hand-point-right" aria-hidden="true"></i> <span>Realiza la seña <strong>{{ senaObjetivo }}</strong> con claridad durante {{ duracionCapturaSeg }} segundos</span></li>
+        <li><i class="fas fa-chart-line" aria-hidden="true"></i> <span>La confianza mínima para validar es <strong>{{ umbralConfianzaMinima * 100 | number:'1.0-0' }}%</strong></span></li>
+      </ul>
+      <div class="consejos-adicionales" *ngIf="modoContinuo && intentos > 0 && aciertos === 0">
+        <h4><i class="fas fa-lightbulb" aria-hidden="true"></i> Consejos para mejorar:</h4>
+        <ul>
+          <li><i class="fas fa-eye" aria-hidden="true"></i> <span>Verifica que tus manos estén completamente visibles</span></li>
+          <li *ngIf="requiereDosManos"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> <span>Asegúrate de que <strong>AMBAS MANOS</strong> sean detectadas</span></li>
+          <li><i class="fas fa-sync-alt" aria-hidden="true"></i> <span>Intenta con diferentes ángulos de las manos</span></li>
+          <li><i class="fas fa-adjust" aria-hidden="true"></i> <span>Asegúrate de que no haya reflejos en las manos</span></li>
+          <li><i class="fas fa-image" aria-hidden="true"></i> <span>Mantén un fondo contrastado</span></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>

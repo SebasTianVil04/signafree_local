@@ -1,0 +1,211 @@
+<main class="contenedor-lecciones">
+  <header class="encabezado">
+    <h1>
+      <i class="bi bi-book-fill me-2" aria-hidden="true"></i>
+      Lecciones de Lenguaje de Señas
+    </h1>
+    <p class="subtitulo">Aprende a tu ritmo con nuestras lecciones interactivas</p>
+  </header>
+
+  <section class="filtros-container" aria-label="Filtros de lecciones">
+    <div class="filtro-item">
+      <label for="filtroCategoria">
+        <i class="bi bi-folder-fill me-1" aria-hidden="true"></i>
+        Categoría
+      </label>
+      <select id="filtroCategoria" [(ngModel)]="filtros.categoria_id" (change)="onFiltroChange()"
+        [disabled]="categorias.length === 0">
+        <option [ngValue]="undefined">Todas las categorías</option>
+        <option *ngFor="let cat of categorias" [ngValue]="cat.id">
+          {{ cat.nombre }}
+        </option>
+      </select>
+      <small *ngIf="categorias.length === 0" class="texto-ayuda" role="status">
+        <i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>
+        Cargando categorías...
+      </small>
+    </div>
+
+    <div class="filtro-item">
+      <label for="filtroNivel">
+        <i class="bi bi-bar-chart-fill me-1" aria-hidden="true"></i>
+        Nivel
+      </label>
+      <select id="filtroNivel" [(ngModel)]="filtros.nivel_dificultad" (change)="onFiltroChange()">
+        <option [ngValue]="undefined">Todos los niveles</option>
+        <option *ngFor="let nivel of niveles" [ngValue]="nivel.valor">
+          {{ nivel.etiqueta }}
+        </option>
+      </select>
+    </div>
+
+    <div class="filtro-item busqueda">
+      <label for="filtroBusqueda">
+        <i class="bi bi-search me-1" aria-hidden="true"></i>
+        Buscar
+      </label>
+      <input id="filtroBusqueda" type="text" autocomplete="off" [(ngModel)]="filtros.busqueda"
+        (ngModelChange)="onFiltroChange()" placeholder="Buscar por título o seña...">
+    </div>
+
+    <button type="button" class="btn-limpiar" (click)="limpiarFiltros()">
+      <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>
+      Limpiar filtros
+    </button>
+  </section>
+
+  <div class="barra-resultados" *ngIf="!cargando && !error">
+    <p class="info-resultados" role="status" aria-live="polite">
+      <i class="bi bi-info-circle-fill me-2" aria-hidden="true"></i>
+      <strong>{{ leccionesFiltradas.length }}</strong>
+      {{ leccionesFiltradas.length === 1 ? 'lección encontrada' : 'lecciones encontradas' }}
+      <span *ngIf="leccionesFiltradas.length !== totalLecciones">
+        de {{ totalLecciones }} totales
+      </span>
+    </p>
+
+    <div class="selector-vista" role="group" aria-label="Cambiar vista">
+      <button type="button" class="btn-vista" [class.activo]="vistaGrid" [attr.aria-pressed]="vistaGrid"
+        (click)="vistaGrid = true" aria-label="Vista en cuadrícula">
+        <i class="bi bi-grid-fill" aria-hidden="true"></i>
+      </button>
+      <button type="button" class="btn-vista" [class.activo]="!vistaGrid" [attr.aria-pressed]="!vistaGrid"
+        (click)="vistaGrid = false" aria-label="Vista en lista">
+        <i class="bi bi-list-ul" aria-hidden="true"></i>
+      </button>
+    </div>
+  </div>
+
+  <div *ngIf="cargando" class="lecciones-grid" aria-busy="true" aria-label="Cargando lecciones">
+    <div class="skeleton skeleton-leccion" *ngFor="let n of skeletons"></div>
+  </div>
+
+  <div *ngIf="error && !cargando" class="error-mensaje" role="alert">
+    <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+    <p>{{ error }}</p>
+    <button type="button" (click)="cargarLecciones()" class="btn-reintentar">
+      <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>
+      Reintentar
+    </button>
+  </div>
+
+  <div *ngIf="!cargando && !error && vistaGrid" class="lecciones-grid">
+    <article *ngFor="let leccion of leccionesFiltradas" class="leccion-card">
+      <div class="leccion-imagen">
+        <div class="imagen-placeholder" aria-hidden="true">
+          <i class="bi bi-book"></i>
+        </div>
+
+        <span class="badge-nivel">
+          <i class="bi bi-bar-chart-fill me-1" aria-hidden="true"></i>
+          {{ obtenerEtiquetaNivel(leccion.nivel_dificultad) }}
+        </span>
+
+        <span class="badge-bloqueada" *ngIf="leccion.bloqueada">
+          <i class="bi bi-lock-fill me-1" aria-hidden="true"></i>
+          Bloqueada
+        </span>
+      </div>
+
+      <div class="leccion-contenido">
+        <h3>
+          <button type="button" class="leccion-enlace" (click)="verDetalle(leccion)">{{ leccion.titulo }}</button>
+        </h3>
+
+        <p class="leccion-categoria">
+          <i class="bi bi-folder-fill me-1" aria-hidden="true"></i>
+          {{ obtenerNombreCategoria(leccion.categoria_id) }}
+        </p>
+
+        <p class="leccion-sena">
+          <i class="bi bi-hand-index-thumb me-1" aria-hidden="true"></i>
+          <strong>Seña:</strong> {{ leccion.sena }}
+        </p>
+
+        <p class="leccion-descripcion" *ngIf="leccion.descripcion">
+          {{ leccion.descripcion.length > 80 ? (leccion.descripcion | slice:0:80) + '...' : leccion.descripcion }}
+        </p>
+
+        <div class="leccion-meta">
+          <span class="meta-item" *ngIf="leccion.total_clases">
+            <i class="bi bi-collection-fill me-1" aria-hidden="true"></i>
+            {{ leccion.total_clases }} clases
+          </span>
+          <span class="meta-item">
+            <i class="bi bi-coin me-1" aria-hidden="true"></i>
+            {{ leccion.puntos_base }} XP
+          </span>
+        </div>
+
+        <button type="button" (click)="iniciarLeccion(leccion, $event)" class="btn-iniciar"
+          [disabled]="!leccion.activa || leccion.bloqueada">
+          <i class="bi me-1" [class.bi-play-fill]="leccion.activa && !leccion.bloqueada"
+            [class.bi-lock-fill]="leccion.bloqueada" aria-hidden="true"></i>
+          {{ leccion.activa && !leccion.bloqueada ? 'Iniciar lección' : 'No disponible' }}
+        </button>
+      </div>
+    </article>
+  </div>
+
+  <div *ngIf="!cargando && !error && !vistaGrid" class="lecciones-lista">
+    <article *ngFor="let leccion of leccionesFiltradas" class="leccion-item">
+      <div class="item-imagen" aria-hidden="true">
+        <i class="bi bi-book-fill"></i>
+      </div>
+
+      <div class="item-info">
+        <h3>
+          <button type="button" class="leccion-enlace" (click)="verDetalle(leccion)">{{ leccion.titulo }}</button>
+        </h3>
+
+        <p class="item-sena">
+          <i class="bi bi-hand-index-thumb-fill me-1" aria-hidden="true"></i>
+          {{ leccion.sena }}
+        </p>
+
+        <p class="item-descripcion" *ngIf="leccion.descripcion">
+          {{ leccion.descripcion }}
+        </p>
+
+        <div class="item-meta">
+          <span class="badge-nivel badge-inline">
+            <i class="bi bi-bar-chart-fill me-1" aria-hidden="true"></i>
+            {{ obtenerEtiquetaNivel(leccion.nivel_dificultad) }}
+          </span>
+
+          <span>
+            <i class="bi bi-folder-fill me-1" aria-hidden="true"></i>
+            {{ obtenerNombreCategoria(leccion.categoria_id) }}
+          </span>
+
+          <span *ngIf="leccion.total_clases">
+            <i class="bi bi-collection-fill me-1" aria-hidden="true"></i>
+            {{ leccion.total_clases }} clases
+          </span>
+
+          <span>
+            <i class="bi bi-coin me-1" aria-hidden="true"></i>
+            {{ leccion.puntos_base }} XP
+          </span>
+        </div>
+      </div>
+
+      <button type="button" (click)="iniciarLeccion(leccion, $event)" class="btn-iniciar-lista"
+        [disabled]="!leccion.activa || leccion.bloqueada">
+        <i class="bi me-1" [class.bi-play-fill]="leccion.activa && !leccion.bloqueada"
+          [class.bi-lock-fill]="leccion.bloqueada" aria-hidden="true"></i>
+        {{ leccion.activa && !leccion.bloqueada ? 'Iniciar' : 'Bloqueada' }}
+      </button>
+    </article>
+  </div>
+
+  <div *ngIf="!cargando && !error && leccionesFiltradas.length === 0" class="sin-resultados">
+    <i class="bi bi-inbox" aria-hidden="true"></i>
+    <h3>No se encontraron lecciones</h3>
+    <p>No se encontraron lecciones con los filtros seleccionados.</p>
+    <button type="button" (click)="limpiarFiltros()" class="btn-limpiar">
+      <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>
+      Limpiar filtros
+    </button>
+  </div>
+</main>

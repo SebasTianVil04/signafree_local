@@ -1,0 +1,376 @@
+:host {
+  --c-bg-start: #0b1f3a;
+  --c-bg-end: #1e3a8a;
+  --c-bg: #eef2f7;
+  --c-surface: #ffffff;
+  --c-surface-alt: #f1f5f9;
+  --c-text: #0f172a;
+  --c-muted: #475569;
+  --c-border: #64748b;
+  --c-line: #cbd5e1;
+  --c-track: #e2e8f0;
+  --c-navy: #1e3a8a;
+  --c-primary: #1d4ed8;
+  --c-primary-hover: #1e40af;
+  --c-accent: #0072b2;
+  --c-ok: #00775a;
+  --c-ok-bg: #e6f4f0;
+  --c-ok-text: #00362a;
+  --c-error: #b42318;
+  --c-error-bg: #fef3f2;
+  --c-error-text: #7a1a12;
+  --c-warn: #8a5a00;
+  --c-warn-bg: #fff7e0;
+  --c-warn-text: #5c3a00;
+  --c-focus-ring: rgba(29, 78, 216, 0.3);
+
+  display: block;
+  min-height: calc(100vh - 140px);
+  min-height: calc(100dvh - 140px);
+  background: var(--c-bg);
+  color: var(--c-text);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+h1, h2, h3, h4, p, ul, li { margin: 0; padding: 0; list-style: none; }
+
+.pagina {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 2rem 1.5rem;
+
+  @media (max-width: 991.98px) { padding: 1.5rem 1rem; }
+  @media (max-width: 575.98px) { padding: 1rem 0.75rem; }
+}
+
+.encabezado {
+  margin-bottom: 1.5rem;
+
+  h1 {
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--c-text);
+    margin-bottom: 0.35rem;
+
+    @media (max-width: 991.98px) { font-size: 1.5rem; }
+    @media (max-width: 575.98px) { font-size: 1.25rem; }
+  }
+
+  p { color: var(--c-muted); font-size: 1rem; }
+}
+
+.vacio-cargando {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 3rem 1rem;
+  color: var(--c-muted);
+}
+
+.spinner {
+  display: inline-block;
+  width: 32px;
+  height: 32px;
+  border: 3px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  color: var(--c-primary);
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.aviso {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  padding: 0.75rem 1rem;
+  border-radius: 10px;
+  border: 1px solid var(--c-line);
+  background: var(--c-surface);
+  margin-bottom: 1rem;
+
+  &--error {
+    background: var(--c-error-bg);
+    border-color: var(--c-error);
+    border-left-width: 5px;
+    color: var(--c-error-text);
+  }
+}
+
+.aviso-icono { flex-shrink: 0; font-size: 1.15rem; }
+.aviso-cuerpo { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+
+.boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 46px;
+  padding: 0.55rem 1rem;
+  border-radius: 8px;
+  border: 2px solid transparent;
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+
+  &:focus-visible {
+    outline: 3px solid var(--c-primary);
+    outline-offset: 3px;
+  }
+
+  &--secundario {
+    background: var(--c-surface);
+    border-color: var(--c-border);
+    color: var(--c-text);
+
+    @media (hover: hover) {
+      &:hover:not(:disabled) {
+        background: var(--c-surface-alt);
+        border-color: var(--c-primary);
+      }
+    }
+  }
+
+  &--pequeno {
+    min-height: 38px;
+    padding: 0.35rem 0.75rem;
+    font-size: 0.85rem;
+  }
+}
+
+.seccion { margin-bottom: 2rem; }
+
+.seccion-titulo {
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: var(--c-text);
+  margin-bottom: 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid var(--c-line);
+
+  @media (max-width: 575.98px) { font-size: 1.05rem; }
+}
+
+.tarjetas-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 1rem;
+}
+
+.tarjeta {
+  background: var(--c-surface);
+  border: 1px solid var(--c-line);
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+
+.tarjeta-cuerpo { padding: 1.25rem; }
+
+.tarjeta--resumen {
+  border-left: 4px solid var(--c-line);
+
+  &-primary { border-left-color: var(--c-primary); }
+  &-ok { border-left-color: var(--c-ok); }
+  &-warn { border-left-color: var(--c-warn); }
+  &-info { border-left-color: var(--c-accent); }
+}
+
+.resumen-fila {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-bottom: 0.65rem;
+}
+
+.resumen-icono {
+  font-size: 1.5rem;
+  flex-shrink: 0;
+
+  .tarjeta--resumen-primary & { color: var(--c-primary); }
+  .tarjeta--resumen-ok & { color: var(--c-ok); }
+  .tarjeta--resumen-warn & { color: var(--c-warn); }
+  .tarjeta--resumen-info & { color: var(--c-accent); }
+}
+
+.resumen-titulo {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+.resumen-valor {
+  font-size: 2.25rem;
+  font-weight: 700;
+  color: var(--c-text);
+  line-height: 1.1;
+  margin-bottom: 0.5rem;
+
+  @media (max-width: 575.98px) { font-size: 1.85rem; }
+}
+
+.resumen-detalles {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-bottom: 0.65rem;
+}
+
+.resumen-detalle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+
+  &--ok { color: var(--c-ok); }
+  &--info { color: var(--c-accent); }
+
+  i { font-size: 0.85rem; }
+}
+
+.barra {
+  position: relative;
+  height: 8px;
+  background: var(--c-track);
+  border: 1px solid #94a3b8;
+  border-radius: 6px;
+  overflow: hidden;
+  margin-bottom: 0.35rem;
+}
+
+.barra-relleno {
+  height: 100%;
+  background: var(--c-accent);
+  transition: width 0.5s ease;
+
+  &--ok { background: var(--c-ok); }
+}
+
+.texto-suave { color: var(--c-muted); font-size: 0.82rem; }
+
+.graficos-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+
+  @media (min-width: 992px) {
+    grid-template-columns: 1fr 1fr;
+
+    .tarjeta--ancha { grid-column: span 1; }
+    .tarjeta--estrecha { grid-column: span 1; }
+  }
+
+  @media (min-width: 1200px) {
+    grid-template-columns: 1fr 1fr 1fr 1fr;
+    grid-template-rows: auto auto;
+
+    .tarjeta--ancha { grid-column: span 3; grid-row: 2; }
+    .tarjeta--estrecha { grid-column: span 1; grid-row: 2; }
+  }
+}
+
+.grafico-wrap {
+  min-height: 300px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  app-grafico-circular,
+  app-grafico-progreso,
+  app-grafico-estadisticas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+}
+
+.accesos-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 1rem;
+}
+
+.acceso-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 1.25rem 1rem;
+  border: 1.5px solid var(--c-line);
+  border-radius: 12px;
+  background: var(--c-surface);
+  color: var(--c-text);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+
+  &:focus-visible {
+    outline: 3px solid var(--c-primary);
+    outline-offset: 3px;
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.12);
+    }
+  }
+
+  &--primary { border-color: rgba(29, 78, 216, 0.4); }
+  &--ok { border-color: var(--c-ok); }
+  &--error { border-color: var(--c-error); }
+  &--info { border-color: var(--c-accent); }
+}
+
+.acceso-icono {
+  font-size: 2rem;
+
+  .acceso-card--primary & { color: var(--c-primary); }
+  .acceso-card--ok & { color: var(--c-ok); }
+  .acceso-card--error & { color: var(--c-error); }
+  .acceso-card--info & { color: var(--c-accent); }
+}
+
+.acceso-titulo {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+.acceso-descripcion {
+  font-size: 0.85rem;
+  color: var(--c-muted);
+  line-height: 1.4;
+}
+
+.acceso-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-top: 0.35rem;
+  padding: 0.35rem 0.8rem;
+  border-radius: 6px;
+  font-size: 0.82rem;
+  font-weight: 600;
+
+  .acceso-card--primary & { background: var(--c-primary); color: #ffffff; }
+  .acceso-card--ok & { background: var(--c-ok); color: #ffffff; }
+  .acceso-card--error & { background: var(--c-error); color: #ffffff; }
+  .acceso-card--info & { background: var(--c-accent); color: #ffffff; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

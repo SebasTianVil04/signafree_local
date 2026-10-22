@@ -1,0 +1,106 @@
+<main class="olvidaste-contrasena-container">
+  <section class="auth-card" [attr.aria-labelledby]="enviado ? 'titulo-enviado' : 'titulo-solicitud'">
+    <header class="auth-header">
+      <p class="logo-text">SignaFree</p>
+
+      <div class="header-content" *ngIf="!enviado">
+        <h1 id="titulo-solicitud">¿Olvidaste tu contraseña?</h1>
+        <p>Te enviaremos un enlace para restablecerla</p>
+      </div>
+
+      <div class="header-content" *ngIf="enviado">
+        <svg class="success-icon" viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="currentColor"
+          stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <rect x="3" y="5" width="18" height="14" rx="2"></rect>
+          <polyline points="3 7 12 13 21 7"></polyline>
+        </svg>
+        <h1 id="titulo-enviado">Revisa tu correo</h1>
+        <p>Si el correo está registrado, recibirás un enlace de recuperación</p>
+      </div>
+    </header>
+
+    <div class="auth-content" *ngIf="!enviado">
+      <div class="alert alert-error" *ngIf="error" role="alert">
+        <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false" class="alert-icon">
+          <circle cx="10" cy="10" r="9" fill="none" stroke="currentColor" stroke-width="2" />
+          <rect x="9" y="5" width="2" height="6" fill="currentColor" />
+          <rect x="9" y="13" width="2" height="2" fill="currentColor" />
+        </svg>
+        <span>{{ error }}</span>
+      </div>
+
+      <form [formGroup]="formularioRecuperacion" (ngSubmit)="onSubmit()" class="auth-form" novalidate>
+        <div class="form-group">
+          <label for="email" class="form-label">Correo electrónico <span class="required">*</span></label>
+          <input type="email" id="email" formControlName="email" class="form-input" autocomplete="email"
+            [class.error]="tieneErrorCampo('email')"
+            [attr.aria-invalid]="tieneErrorCampo('email') ? 'true' : null"
+            [attr.aria-describedby]="tieneErrorCampo('email') ? 'email-error' : null"
+            placeholder="ejemplo@correo.com" (input)="onEmailInput()" />
+          <div id="email-error" class="error-message" *ngIf="tieneErrorCampo('email')">
+            <span>{{ obtenerErrorCampo('email') }}</span>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block" [disabled]="cargando || formularioRecuperacion.invalid"
+          [attr.aria-busy]="cargando">
+          <span *ngIf="!cargando">Enviar enlace de recuperación</span>
+          <span *ngIf="cargando" class="loading-content">
+            <span class="spinner" aria-hidden="true"></span>
+            Enviando...
+          </span>
+        </button>
+      </form>
+
+      <div class="auth-footer">
+        <button type="button" class="link-button" (click)="volverAlLogin()">Volver al inicio de sesión</button>
+      </div>
+    </div>
+
+    <div class="auth-content" *ngIf="enviado">
+      <div class="success-message">
+        <div class="success-details" role="status">
+          <p><strong>Solicitud enviada para:</strong></p>
+          <p class="email-sent">{{ emailEnviado }}</p>
+        </div>
+
+        <div class="instructions">
+          <h2>¿Qué hacer ahora?</h2>
+          <ol>
+            <li>Revisa tu bandeja de entrada</li>
+            <li>Busca el correo de SignaFree</li>
+            <li>Haz clic en "Cambiar contraseña"</li>
+            <li>Ingresa tu nueva contraseña</li>
+          </ol>
+        </div>
+
+        <div class="help-note">
+          <p><strong>Importante</strong></p>
+          <ul>
+            <li>El enlace expira en <strong>30 minutos</strong></li>
+            <li>Por seguridad, no revelamos si el correo está registrado</li>
+            <li>Revisa tu carpeta de spam si no lo encuentras</li>
+            <li>Puedes solicitar un nuevo enlace si es necesario</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="action-buttons">
+        <button type="button" class="btn btn-outline" (click)="reintentarEnvio()">Enviar a otro correo</button>
+        <button type="button" class="btn btn-primary" (click)="volverAlLogin()">Volver al login</button>
+      </div>
+    </div>
+  </section>
+
+  <aside class="additional-info" *ngIf="!enviado">
+    <div class="info-card">
+      <h2>¿Necesitas ayuda?</h2>
+      <p>Si tienes problemas para recuperar tu cuenta:</p>
+      <ul>
+        <li>Verifica que el correo esté escrito correctamente</li>
+        <li>Asegúrate de tener acceso a tu correo</li>
+        <li>Contacta a soporte si persisten los problemas</li>
+      </ul>
+    </div>
+  </aside>
+</main>

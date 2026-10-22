@@ -1,0 +1,209 @@
+<main class="progreso-container">
+  <section class="progreso-card" aria-labelledby="progreso-titulo">
+    <header class="page-header">
+      <h1 id="progreso-titulo">Mi progreso</h1>
+      <p>Monitorea tu avance en el aprendizaje de LSP</p>
+      <button type="button" class="btn-actualizar" (click)="recargarDatos()" [disabled]="cargando || actualizando">
+        <i class="bi bi-arrow-clockwise" [class.spinning]="cargando || actualizando" aria-hidden="true"></i>
+        {{ actualizando ? 'Actualizando...' : 'Actualizar' }}
+      </button>
+    </header>
+
+    <div *ngIf="cargando" class="stats-container" aria-busy="true" aria-label="Cargando estadísticas">
+      <div class="skeleton skeleton-nivel"></div>
+      <div class="stats-grid">
+        <div class="skeleton skeleton-stat" *ngFor="let n of [1, 2, 3, 4]"></div>
+      </div>
+    </div>
+
+    <div *ngIf="error && !cargando" class="error-message" role="alert">
+      <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+      <span>{{ error }}</span>
+      <button type="button" (click)="recargarDatos()" class="btn-reintentar">Reintentar</button>
+    </div>
+
+    <div *ngIf="mostrarDatos" class="stats-container">
+      <div class="nivel-card">
+        <div class="nivel-header">
+          <div class="nivel-badge" [ngClass]="obtenerColorNivel(estadisticas.nivel_actual)">
+            Nivel {{ estadisticas.nivel_actual }}
+          </div>
+          <div class="nivel-texto">{{ obtenerNivelTexto(estadisticas.nivel_actual) }}</div>
+        </div>
+        <div class="exp-bar" role="progressbar" aria-label="Progreso hacia el siguiente nivel" aria-valuemin="0"
+          aria-valuemax="100" [attr.aria-valuenow]="estadisticas.progreso_nivel">
+          <div class="exp-progress" [style.width.%]="estadisticas.progreso_nivel"></div>
+        </div>
+        <div class="exp-text">
+          {{ estadisticas.xp_total }} XP · {{ estadisticas.exp_restante }} XP para nivel {{ estadisticas.nivel_actual + 1 }}
+        </div>
+      </div>
+
+      <div class="stats-grid">
+        <article class="stat-card">
+          <div class="stat-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" focusable="false">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"></path>
+              <path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"></path>
+            </svg>
+          </div>
+          <div class="stat-content">
+            <h2>Progreso general</h2>
+            <div class="stat-value">{{ estadisticas.porcentaje_completado }}%</div>
+            <p>{{ estadisticas.clases_completadas }} de {{ estadisticas.total_clases }} clases</p>
+            <div class="progress-bar" role="progressbar" aria-label="Progreso general" aria-valuemin="0"
+              aria-valuemax="100" [attr.aria-valuenow]="estadisticas.porcentaje_completado">
+              <div class="progress-fill" [style.width.%]="estadisticas.porcentaje_completado"></div>
+            </div>
+            <small>{{ estadisticas.lecciones_completadas }} de {{ estadisticas.total_lecciones }} lecciones completadas</small>
+          </div>
+        </article>
+
+        <article class="stat-card highlight">
+          <div class="stat-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" focusable="false">
+              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+            </svg>
+          </div>
+          <div class="stat-content">
+            <h2>Puntos totales</h2>
+            <div class="stat-value">{{ estadisticas.total_puntos }}</div>
+            <p>Puntos acumulados</p>
+            <div class="stars-container" role="img" [attr.aria-label]="estadisticas.total_estrellas + ' de 3 estrellas'">
+              <span class="star" *ngFor="let star of [1,2,3]" [class.active]="star <= estadisticas.total_estrellas"
+                aria-hidden="true">★</span>
+            </div>
+            <small>{{ estadisticas.total_estrellas }} estrellas obtenidas</small>
+          </div>
+        </article>
+
+        <article class="stat-card">
+          <div class="stat-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" focusable="false">
+              <circle cx="12" cy="12" r="10"></circle>
+              <circle cx="12" cy="12" r="6"></circle>
+              <circle cx="12" cy="12" r="2"></circle>
+            </svg>
+          </div>
+          <div class="stat-content">
+            <h2>Precisión global</h2>
+            <div class="stat-value">{{ estadisticas.precision_global }}%</div>
+            <p>En todas las prácticas</p>
+            <div class="nivel-dominio" [ngClass]="obtenerClaseDominio(estadisticas.precision_global)">
+              {{ obtenerNivelDominio(estadisticas.precision_global) }}
+            </div>
+          </div>
+        </article>
+
+        <article class="stat-card">
+          <div class="stat-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" focusable="false">
+              <path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-4-1-6 1-10z"></path>
+            </svg>
+          </div>
+          <div class="stat-content">
+            <h2>Racha actual</h2>
+            <div class="stat-value">{{ estadisticas.racha_actual }} días</div>
+            <p>Días consecutivos practicando</p>
+            <div class="racha-info">
+              <small>Mejor racha: {{ estadisticas.mejor_racha }} días</small>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <section class="lecciones-progress" *ngIf="progresosLecciones.length > 0" aria-labelledby="lecciones-titulo">
+        <h2 id="lecciones-titulo">Progreso por lecciones</h2>
+        <div class="lecciones-list">
+          <div *ngFor="let progreso of progresosLecciones" class="leccion-progress-item">
+            <div class="leccion-info">
+              <div class="leccion-titulo">{{ progreso.leccion_titulo }}</div>
+              <div class="leccion-stats">
+                <span class="clases-count">{{ progreso.clases_completadas }}/{{ progreso.total_clases }} clases</span>
+                <span class="precision">Precisión: {{ (progreso.mejor_precision * 100).toFixed(1) }}%</span>
+              </div>
+            </div>
+            <div class="leccion-progress">
+              <div class="progress-bar" role="progressbar" [attr.aria-label]="'Progreso de ' + progreso.leccion_titulo"
+                aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="progreso.porcentaje_completado">
+                <div class="progress-fill" [style.width.%]="progreso.porcentaje_completado"></div>
+              </div>
+              <div class="estrellas" role="img"
+                [attr.aria-label]="progreso.estrellas + ' de 3 estrellas' + (progreso.estrella_dorada ? ', estrella dorada' : '')">
+                <span class="star" *ngFor="let star of [1,2,3]" [class.active]="star <= progreso.estrellas"
+                  aria-hidden="true">★</span>
+                <span *ngIf="progreso.estrella_dorada" class="estrella-dorada">Dorada</span>
+              </div>
+            </div>
+            <div class="leccion-status" [ngClass]="obtenerClaseEstadoLeccion(progreso)">
+              {{ obtenerTextoEstadoLeccion(progreso) }}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="logros-section" *ngIf="estadisticas.logros_desbloqueados > 0" aria-labelledby="logros-titulo">
+        <h2 id="logros-titulo">Logros desbloqueados</h2>
+        <div class="logros-grid">
+          <article class="logro-card" *ngFor="let logro of logrosDesbloqueados">
+            <div class="logro-icon" aria-hidden="true">{{ logro.emoji }}</div>
+            <div class="logro-content">
+              <h3>{{ logro.titulo }}</h3>
+              <p>{{ logro.descripcion }}</p>
+              <small>Desbloqueado: {{ logro.fecha_desbloqueo | date:'shortDate' }}</small>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="ranking-section" *ngIf="cargandoRanking" aria-busy="true" aria-labelledby="ranking-cargando">
+        <h2 id="ranking-cargando">Ranking global</h2>
+        <div class="skeleton skeleton-ranking" *ngFor="let n of [1, 2, 3]"></div>
+      </section>
+
+      <section class="ranking-section" *ngIf="!cargandoRanking && ranking.length > 0"
+        aria-labelledby="ranking-titulo">
+        <h2 id="ranking-titulo">Ranking global</h2>
+        <div class="ranking-list">
+          <div *ngFor="let usuario of ranking; let i = index" class="ranking-item"
+            [class.current-user]="usuario.es_actual">
+            <div class="ranking-pos">{{ i + 1 }}</div>
+            <div class="ranking-avatar">
+              <div class="avatar-iniciales" aria-hidden="true">{{ obtenerIniciales(usuario.nombre_usuario) }}</div>
+            </div>
+            <div class="ranking-info">
+              <div class="ranking-nombre">{{ usuario.nombre_usuario }}</div>
+              <div class="ranking-stats">
+                <span>Nivel {{ usuario.nivel }}</span>
+                <span>{{ usuario.puntos_totales }} puntos</span>
+                <span>{{ usuario.lecciones_completadas }} lecciones</span>
+              </div>
+            </div>
+            <div class="ranking-badge" *ngIf="i < 3" [ngClass]="i === 0 ? 'medalla-oro' : i === 1 ? 'medalla-plata' : 'medalla-bronce'">
+              {{ i === 0 ? 'Oro' : i === 1 ? 'Plata' : 'Bronce' }}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="action-buttons">
+        <button type="button" class="btn-primary" routerLink="/lecciones">
+          <i class="bi bi-play-circle" aria-hidden="true"></i>
+          Continuar aprendiendo
+        </button>
+        <button type="button" class="btn-secondary" (click)="recargarDatos()">
+          <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+          Actualizar progreso
+        </button>
+        <button type="button" class="btn-tertiary" routerLink="/examenes">
+          <i class="bi bi-mortarboard" aria-hidden="true"></i>
+          Realizar exámenes
+        </button>
+      </div>
+    </div>
+  </section>
+</main>

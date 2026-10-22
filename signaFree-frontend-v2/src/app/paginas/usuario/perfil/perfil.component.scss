@@ -1,0 +1,450 @@
+:host {
+  --c-bg: #eef2f7;
+  --c-surface: #ffffff;
+  --c-surface-alt: #f1f5f9;
+  --c-text: #0f172a;
+  --c-muted: #475569;
+  --c-border: #64748b;
+  --c-line: #cbd5e1;
+  --c-navy: #1e3a8a;
+  --c-primary: #1d4ed8;
+  --c-primary-hover: #1e40af;
+  --c-error: #b42318;
+  --c-error-bg: #fef3f2;
+  --c-focus-ring: rgba(29, 78, 216, 0.3);
+  display: block;
+}
+
+.perfil-container {
+  min-height: calc(100vh - 140px);
+  background: var(--c-bg);
+  padding: 40px 20px;
+  box-sizing: border-box;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+
+  @media (max-width: 768px) {
+    padding: 20px 12px;
+  }
+}
+
+.perfil-card {
+  max-width: 900px;
+  margin: 0 auto;
+  background: var(--c-surface);
+  border: 1px solid var(--c-line);
+  border-radius: 12px;
+  padding: 40px;
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.08);
+  box-sizing: border-box;
+
+  @media (max-width: 768px) {
+    padding: 24px 18px;
+  }
+}
+
+.perfil-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+
+  @media (max-width: 640px) {
+    flex-direction: column;
+    align-items: stretch;
+    text-align: center;
+  }
+}
+
+.avatar-section {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  min-width: 0;
+
+  @media (max-width: 640px) {
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .avatar-large {
+    flex: 0 0 auto;
+    width: 96px;
+    height: 96px;
+    border-radius: 50%;
+    background: var(--c-navy);
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 34px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.2);
+
+    @media (max-width: 480px) {
+      width: 80px;
+      height: 80px;
+      font-size: 28px;
+    }
+  }
+
+  .usuario-info {
+    min-width: 0;
+
+    @media (max-width: 640px) {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .usuario-nombre {
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--c-text);
+      margin: 0 0 4px;
+      overflow-wrap: anywhere;
+
+      @media (max-width: 480px) {
+        font-size: 23px;
+      }
+    }
+
+    .usuario-email {
+      color: var(--c-muted);
+      margin: 0 0 10px;
+      overflow-wrap: anywhere;
+    }
+
+    .usuario-badge {
+      display: inline-block;
+      padding: 4px 12px;
+      background: var(--c-navy);
+      color: #ffffff;
+      border: 1px solid var(--c-navy);
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+
+      &.admin-badge {
+        background: #fde68a;
+        border-color: #8a5a00;
+        color: #5c3a00;
+      }
+    }
+  }
+}
+
+.btn-editar {
+  flex: 0 0 auto;
+  padding: 12px 24px;
+  min-height: 46px;
+  background: var(--c-primary);
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s;
+
+  &:hover {
+    background: var(--c-primary-hover);
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--c-primary);
+    outline-offset: 3px;
+  }
+}
+
+.perfil-divider {
+  height: 1px;
+  background: var(--c-line);
+  margin: 28px 0;
+}
+
+.perfil-section {
+  .section-title {
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--c-text);
+    margin: 0 0 20px;
+  }
+
+  .section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+
+    .section-title {
+      margin: 0;
+    }
+
+    @media (max-width: 576px) {
+      flex-direction: column;
+      align-items: stretch;
+    }
+  }
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin-bottom: 20px;
+
+  @media (max-width: 640px) {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+}
+
+.form-group {
+  margin-bottom: 20px;
+
+  .form-label {
+    display: block;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--c-text);
+    margin-bottom: 6px;
+  }
+
+  .form-input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px 14px;
+    min-height: 46px;
+    border: 1.5px solid var(--c-border);
+    border-radius: 8px;
+    font-size: 16px;
+    font-family: inherit;
+    color: var(--c-text);
+    background: var(--c-surface);
+    transition: border-color 0.2s, box-shadow 0.2s;
+
+    &:focus {
+      outline: none;
+      border-color: var(--c-primary);
+      box-shadow: 0 0 0 3px var(--c-focus-ring);
+    }
+
+    &:disabled,
+    &[readonly] {
+      background: var(--c-surface-alt);
+      border-style: dashed;
+      border-color: var(--c-border);
+      color: var(--c-text);
+      cursor: default;
+    }
+
+    &.input-error {
+      border-color: var(--c-error);
+      border-width: 2px;
+      background: var(--c-error-bg);
+    }
+
+    &.has-toggle {
+      padding-right: 92px;
+    }
+  }
+
+  .help-text {
+    font-size: 13px;
+    color: var(--c-muted);
+    margin: 6px 0 0;
+  }
+
+  .error-message {
+    margin-top: 6px;
+
+    span,
+    .password-requirements li {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      color: var(--c-error);
+      font-size: 13px;
+      font-weight: 500;
+
+      &::before {
+        content: '!';
+        flex: 0 0 auto;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 16px;
+        height: 16px;
+        margin-top: 1px;
+        border-radius: 50%;
+        background: var(--c-error);
+        color: #ffffff;
+        font-size: 11px;
+        font-weight: 700;
+        line-height: 1;
+      }
+    }
+
+    .password-requirements {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+  }
+
+  .password-wrapper {
+    position: relative;
+
+    .password-toggle {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--c-primary);
+      padding: 6px 10px;
+      min-height: 34px;
+
+      &:hover {
+        text-decoration: underline;
+      }
+
+      &:focus-visible {
+        outline: 3px solid var(--c-primary);
+        outline-offset: 1px;
+      }
+    }
+  }
+}
+
+.form-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--c-line);
+
+  @media (max-width: 640px) {
+    flex-direction: column-reverse;
+  }
+}
+
+.btn-cancelar,
+.btn-guardar,
+.btn-cambiar-password {
+  padding: 12px 24px;
+  min-height: 46px;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s;
+  box-sizing: border-box;
+
+  &:focus-visible {
+    outline: 3px solid var(--c-primary);
+    outline-offset: 3px;
+  }
+
+  &:disabled {
+    background: #94a3b8;
+    border-color: #94a3b8;
+    color: #0f172a;
+    cursor: not-allowed;
+  }
+
+  @media (max-width: 640px) {
+    width: 100%;
+  }
+}
+
+.btn-cancelar {
+  background: var(--c-surface);
+  color: var(--c-text);
+  border: 2px solid var(--c-border);
+
+  &:hover:not(:disabled) {
+    background: var(--c-surface-alt);
+  }
+}
+
+.btn-guardar {
+  background: var(--c-primary);
+  color: #ffffff;
+  border: 2px solid var(--c-primary);
+
+  &:hover:not(:disabled) {
+    background: var(--c-primary-hover);
+    border-color: var(--c-primary-hover);
+  }
+
+  &.btn-block {
+    width: 100%;
+    margin-top: 8px;
+  }
+}
+
+.btn-cambiar-password {
+  background: var(--c-surface);
+  color: var(--c-primary);
+  border: 2px solid var(--c-primary);
+
+  &:hover {
+    background: var(--c-primary);
+    color: #ffffff;
+  }
+}
+
+.password-section {
+  background: var(--c-surface-alt);
+  border: 1px solid var(--c-line);
+  padding: 24px;
+  border-radius: 12px;
+  margin-top: 8px;
+  animation: slideDown 0.3s ease-out;
+
+  @media (max-width: 480px) {
+    padding: 18px 14px;
+  }
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .password-section {
+    animation: none;
+  }
+
+  .form-input,
+  .btn-editar,
+  .btn-cancelar,
+  .btn-guardar,
+  .btn-cambiar-password {
+    transition: none;
+  }
+}

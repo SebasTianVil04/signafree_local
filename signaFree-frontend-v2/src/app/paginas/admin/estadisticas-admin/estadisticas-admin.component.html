@@ -1,0 +1,208 @@
+<main class="pagina">
+  <header class="encabezado">
+    <div class="encabezado-texto">
+      <h1>
+        <i class="bi bi-bar-chart-line-fill" aria-hidden="true"></i>
+        <span>Estadísticas y reportes</span>
+      </h1>
+      <p>Análisis de uso y rendimiento del sistema</p>
+    </div>
+
+    <div class="acciones-exportar" *ngIf="reporte && tieneDatos">
+      <button type="button" class="boton boton--secundario" (click)="exportarExcel()">
+        <i class="bi bi-file-earmark-excel" aria-hidden="true"></i>
+        <span>Exportar Excel</span>
+      </button>
+      <button type="button" class="boton boton--secundario" (click)="exportarPDF()">
+        <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>
+        <span>Exportar PDF</span>
+      </button>
+    </div>
+  </header>
+
+  <section class="tarjeta" aria-labelledby="titulo-filtros">
+    <div class="tarjeta-cuerpo">
+      <h2 id="titulo-filtros" class="sr-only">Filtros de fecha</h2>
+
+      <div class="rejilla-filtros">
+        <div class="campo-grupo">
+          <label class="etiqueta" for="fecha-inicio">Fecha inicio</label>
+          <input type="date" id="fecha-inicio" class="campo" [(ngModel)]="fechaInicio"
+            [max]="fechaFin || null">
+        </div>
+
+        <div class="campo-grupo">
+          <label class="etiqueta" for="fecha-fin">Fecha fin</label>
+          <input type="date" id="fecha-fin" class="campo" [(ngModel)]="fechaFin"
+            [min]="fechaInicio || null">
+        </div>
+
+        <div class="acciones-filtro">
+          <button type="button" class="boton boton--primario" (click)="aplicarFiltros()" [disabled]="cargando">
+            <i class="bi bi-funnel" aria-hidden="true"></i>
+            <span>{{ cargando ? 'Cargando...' : 'Aplicar filtros' }}</span>
+          </button>
+          <button type="button" class="boton boton--secundario" (click)="limpiarFiltros()" [disabled]="cargando">
+            <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+            <span>Limpiar</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div *ngIf="cargando" class="vacio-cargando" role="status">
+    <span class="spinner" aria-hidden="true"></span>
+    <p>Cargando estadísticas...</p>
+  </div>
+
+  <div *ngIf="error" class="aviso aviso--error" role="alert">
+    <i class="bi bi-exclamation-triangle aviso-icono" aria-hidden="true"></i>
+    <div class="aviso-cuerpo">{{ error }}</div>
+    <button type="button" class="aviso-cerrar" aria-label="Reintentar" (click)="cargarEstadisticas()">
+      <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+    </button>
+  </div>
+
+  <div *ngIf="!cargando && !error && reporte">
+
+    <section class="tarjetas-resumen" aria-label="Resumen de estadísticas">
+      <article class="tarjeta tarjeta-resumen tarjeta-resumen--primary">
+        <div class="tarjeta-cuerpo">
+          <div class="resumen-fila">
+            <i class="bi bi-activity resumen-icono" aria-hidden="true"></i>
+            <div>
+              <p class="resumen-etiqueta">Total sesiones</p>
+              <p class="resumen-valor">{{ reporte.total_sesiones }}</p>
+            </div>
+          </div>
+          <div class="barra" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+            [attr.aria-valuenow]="calcularPorcentajeCompletadas()"
+            aria-label="Porcentaje de sesiones completadas">
+            <div class="barra-relleno" [style.width.%]="calcularPorcentajeCompletadas()"></div>
+          </div>
+          <small class="resumen-detalle">
+            {{ reporte.sesiones_completadas }} completadas ({{ calcularPorcentajeCompletadas() }}%)
+          </small>
+        </div>
+      </article>
+
+      <article class="tarjeta tarjeta-resumen tarjeta-resumen--ok">
+        <div class="tarjeta-cuerpo">
+          <div class="resumen-fila">
+            <i class="bi bi-people-fill resumen-icono" aria-hidden="true"></i>
+            <div>
+              <p class="resumen-etiqueta">Usuarios activos</p>
+              <p class="resumen-valor">{{ reporte.usuarios_activos }}</p>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="tarjeta tarjeta-resumen tarjeta-resumen--info">
+        <div class="tarjeta-cuerpo">
+          <div class="resumen-fila">
+            <i class="bi bi-stopwatch resumen-icono" aria-hidden="true"></i>
+            <div>
+              <p class="resumen-etiqueta">Tiempo promedio</p>
+              <p class="resumen-valor">{{ tiempoPromedioFormateado }}</p>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="tarjeta tarjeta-resumen tarjeta-resumen--warn">
+        <div class="tarjeta-cuerpo">
+          <div class="resumen-fila">
+            <i class="bi bi-hourglass-split resumen-icono" aria-hidden="true"></i>
+            <div>
+              <p class="resumen-etiqueta">Tiempo total</p>
+              <p class="resumen-valor">{{ tiempoTotalFormateado }}</p>
+            </div>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <section class="tarjeta" aria-labelledby="titulo-populares">
+      <header class="tarjeta-cabecera">
+        <h2 id="titulo-populares" class="tarjeta-subtitulo">
+          <i class="bi bi-fire" aria-hidden="true"></i>
+          <span>Lecciones más populares</span>
+        </h2>
+        <span class="insignia insignia--primaria">{{ reporte.lecciones_mas_populares.length }} lecciones</span>
+      </header>
+
+      <div class="tarjeta-cuerpo">
+        <div class="tabla-contenedor">
+          <table class="tabla tabla-populares">
+            <caption class="sr-only">Ranking de lecciones más populares</caption>
+            <thead>
+              <tr>
+                <th scope="col">Ranking</th>
+                <th scope="col">Lección</th>
+                <th scope="col" class="oculta-md">Categoría</th>
+                <th scope="col">Completadas</th>
+                <th scope="col" class="oculta-md">Tiempo promedio</th>
+                <th scope="col" class="oculta-lg">Popularidad</th>
+                <th scope="col" class="oculta-lg">Uso</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let leccion of reporte.lecciones_mas_populares; let i = index">
+                <td>
+                  <span class="insignia" [class.insignia--warn]="i === 0" [class.insignia--primaria]="i === 1"
+                    [class.insignia--info]="i === 2" [class.insignia--neutra]="i > 2">
+                    #{{ i + 1 }}
+                  </span>
+                </td>
+                <td class="col-titulo">
+                  <strong>{{ obtenerTituloLeccion(leccion) }}</strong>
+                  <small class="texto-suave solo-movil">
+                    {{ leccion.categoria }} · {{ formatearTiempo(leccion.tiempo_promedio) }}
+                  </small>
+                </td>
+                <td class="oculta-md">
+                  <span class="insignia insignia--neutra">{{ leccion.categoria }}</span>
+                </td>
+                <td>
+                  {{ leccion.completadas }}<span class="texto-suave"> veces</span>
+                </td>
+                <td class="oculta-md">{{ formatearTiempo(leccion.tiempo_promedio) }}</td>
+                <td class="oculta-lg">
+                  <span class="insignia" [ngClass]="obtenerColorPopularidad(leccion.popularidad)">
+                    {{ leccion.popularidad }}
+                  </span>
+                </td>
+                <td class="oculta-lg">
+                  <div class="barra barra--compacta" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+                    [attr.aria-valuenow]="obtenerPorcentajePopularidad(leccion)"
+                    aria-label="Porcentaje de uso">
+                    <div class="barra-relleno" [style.width.%]="obtenerPorcentajePopularidad(leccion)"></div>
+                  </div>
+                </td>
+              </tr>
+
+              <tr *ngIf="reporte.lecciones_mas_populares.length === 0">
+                <td colspan="7" class="celda-vacia">
+                  <i class="bi bi-graph-up" aria-hidden="true"></i>
+                  No hay datos de lecciones disponibles para el período seleccionado
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <div *ngIf="!cargando && !error && reporte && !tieneDatos" class="vacio">
+    <i class="bi bi-inbox" aria-hidden="true"></i>
+    <p>No hay estadísticas disponibles para el período seleccionado</p>
+    <button type="button" class="boton boton--primario" (click)="limpiarFiltros()">
+      <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+      <span>Ver últimos 30 días</span>
+    </button>
+  </div>
+</main>

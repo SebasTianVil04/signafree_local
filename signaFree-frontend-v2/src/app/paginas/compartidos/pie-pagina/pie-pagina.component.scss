@@ -1,0 +1,58 @@
+:host {
+  display: block;
+  margin-top: auto;
+}
+
+.footer {
+  background: #0b1f3a;
+  color: #e2e8f0;
+  padding: 16px 16px;
+  padding-bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  border-top: 1px solid rgba(255, 255, 255, 0.15);
+
+  .footer-container {
+    max-width: 1100px;
+    margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 20px;
+  }
+
+  .footer-brand {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    color: #ffffff;
+  }
+
+  .footer-text {
+    margin: 0;
+    flex: 1 1 260px;
+    font-size: 13px;
+    line-height: 1.4;
+    color: #e2e8f0;
+  }
+
+  .footer-credit {
+    margin: 0;
+    font-size: 13px;
+    color: #cbd5e1;
+  }
+
+  @media (max-width: 575.98px) {
+    padding: 14px 16px;
+
+    .footer-container {
+      flex-direction: column;
+      text-align: center;
+      gap: 2px;
+    }
+
+    .footer-text {
+      flex: 0 0 auto;
+    }
+  }
+}

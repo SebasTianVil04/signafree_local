@@ -1,0 +1,340 @@
+<main class="pagina">
+  <header class="encabezado">
+    <button type="button" class="boton boton--secundario boton--pequeno" (click)="volverALista()">
+      <i class="bi bi-arrow-left" aria-hidden="true"></i>
+      <span>Volver a autoevaluaciones</span>
+    </button>
+
+    <div class="encabezado-titulo">
+      <h1>
+        <i class="bi bi-clipboard-check" aria-hidden="true"></i>
+        <span>Detalles de la autoevaluación</span>
+      </h1>
+      <p>Información completa y estadísticas de la autoevaluación</p>
+    </div>
+
+    <div class="acciones-header" *ngIf="examen">
+      <button type="button" class="boton boton--secundario" (click)="editarExamen()">
+        <i class="bi bi-pencil" aria-hidden="true"></i>
+        <span>Editar</span>
+      </button>
+      <button type="button" class="boton boton--primario" (click)="gestionarPreguntas()">
+        <i class="bi bi-list-check" aria-hidden="true"></i>
+        <span>Gestionar preguntas</span>
+      </button>
+    </div>
+  </header>
+
+  <div *ngIf="cargando" class="vacio-cargando" role="status">
+    <span class="spinner" aria-hidden="true"></span>
+    <p>Cargando autoevaluación...</p>
+  </div>
+
+  <div *ngIf="!cargando && examen" class="contenido">
+
+    <section class="tarjeta" aria-labelledby="titulo-info">
+      <header class="tarjeta-cabecera">
+        <h2 id="titulo-info" class="tarjeta-subtitulo">
+          <i class="bi bi-info-circle" aria-hidden="true"></i>
+          <span>Información de la autoevaluación</span>
+        </h2>
+        <span class="insignia" [class]="'insignia ' + getEstadoClass(examen.activo)">
+          <i class="bi" aria-hidden="true"
+            [class.bi-check-circle-fill]="examen.activo"
+            [class.bi-x-circle-fill]="!examen.activo"></i>
+          <span>{{ getEstadoLabel(examen.activo) }}</span>
+        </span>
+      </header>
+
+      <div class="tarjeta-cuerpo">
+        <dl class="info-grid">
+          <div class="info-item info-item--full">
+            <dt class="etiqueta">Título</dt>
+            <dd class="valor">{{ examen.titulo }}</dd>
+          </div>
+
+          <div class="info-item info-item--full" *ngIf="examen.descripcion">
+            <dt class="etiqueta">Descripción</dt>
+            <dd class="valor">{{ examen.descripcion }}</dd>
+          </div>
+
+          <div class="info-item">
+            <dt class="etiqueta">Tipo</dt>
+            <dd>
+              <span class="insignia" [class.insignia--primaria]="examen.tipo === 'nivel'"
+                [class.insignia--neutra]="examen.tipo === 'final'">
+                <i class="bi" aria-hidden="true"
+                  [class.bi-graph-up]="examen.tipo === 'nivel'"
+                  [class.bi-flag-fill]="examen.tipo === 'final'"></i>
+                <span>{{ getTipoLabel(examen.tipo) }}</span>
+              </span>
+            </dd>
+          </div>
+
+          <div class="info-item" *ngIf="examen.nivel">
+            <dt class="etiqueta">Nivel</dt>
+            <dd>
+              <span class="insignia insignia--warn">
+                <i class="bi bi-layers" aria-hidden="true"></i>
+                <span>Nivel {{ examen.nivel }}</span>
+              </span>
+            </dd>
+          </div>
+
+          <div class="info-item">
+            <dt class="etiqueta">Lección</dt>
+            <dd class="valor">ID: {{ examen.leccion_id }}</dd>
+          </div>
+
+          <div class="info-item">
+            <dt class="etiqueta">Orden</dt>
+            <dd class="valor">{{ examen.orden }}</dd>
+          </div>
+
+          <div class="info-item">
+            <dt class="etiqueta">Puntuación mínima</dt>
+            <dd class="valor">{{ examen.puntuacion_minima }}%</dd>
+          </div>
+
+          <div class="info-item">
+            <dt class="etiqueta">Tiempo límite</dt>
+            <dd class="valor">{{ examen.tiempo_limite ? examen.tiempo_limite + ' minutos' : 'Sin límite' }}</dd>
+          </div>
+
+          <div class="info-item">
+            <dt class="etiqueta">Total preguntas</dt>
+            <dd class="valor">{{ examen.total_preguntas || 0 }}</dd>
+          </div>
+
+          <div class="info-item">
+            <dt class="etiqueta">Puntos totales</dt>
+            <dd class="valor">{{ examen.puntos_totales || 0 }}</dd>
+          </div>
+
+          <div class="info-item">
+            <dt class="etiqueta">Clases requeridas</dt>
+            <dd class="valor">{{ examen.clases_requeridas }}</dd>
+          </div>
+
+          <div class="info-item">
+            <dt class="etiqueta">Requiere todas las clases</dt>
+            <dd class="valor">{{ examen.requiere_todas_clases ? 'Sí' : 'No' }}</dd>
+          </div>
+
+          <div class="info-item">
+            <dt class="etiqueta">Fecha de creación</dt>
+            <dd class="valor">{{ examen.fecha_creacion | date:'dd/MM/yyyy HH:mm' }}</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="tarjeta" aria-labelledby="titulo-estadisticas">
+      <header class="tarjeta-cabecera">
+        <h2 id="titulo-estadisticas" class="tarjeta-subtitulo">
+          <i class="bi bi-graph-up" aria-hidden="true"></i>
+          <span>Estadísticas</span>
+        </h2>
+        <span class="cargando-etiqueta" *ngIf="cargandoEstadisticas" role="status">
+          <span class="spinner spinner--mini" aria-hidden="true"></span>
+          <span>Cargando...</span>
+        </span>
+      </header>
+
+      <div class="tarjeta-cuerpo">
+        <div class="vacio" *ngIf="!estadisticas && !cargandoEstadisticas">
+          <i class="bi bi-bar-chart" aria-hidden="true"></i>
+          <p>No hay estadísticas disponibles</p>
+        </div>
+
+        <div *ngIf="estadisticas && !cargandoEstadisticas">
+          <div class="vacio" *ngIf="estadisticas.total_intentos === 0">
+            <i class="bi bi-people" aria-hidden="true"></i>
+            <h3>No hay intentos registrados</h3>
+            <p>Aún no hay usuarios que hayan realizado esta autoevaluación</p>
+          </div>
+
+          <div *ngIf="estadisticas.total_intentos > 0">
+
+            <div class="stats-grid">
+              <div class="stat-item">
+                <span class="stat-icono stat-icono--primary" aria-hidden="true">
+                  <i class="bi bi-people"></i>
+                </span>
+                <div class="stat-info">
+                  <span class="stat-valor">{{ estadisticas.total_intentos }}</span>
+                  <span class="stat-etiqueta">Total intentos</span>
+                </div>
+              </div>
+
+              <div class="stat-item">
+                <span class="stat-icono stat-icono--ok" aria-hidden="true">
+                  <i class="bi bi-speedometer2"></i>
+                </span>
+                <div class="stat-info">
+                  <span class="stat-valor">{{ estadisticas.promedio_puntuacion }}%</span>
+                  <span class="stat-etiqueta">Promedio</span>
+                </div>
+              </div>
+
+              <div class="stat-item">
+                <span class="stat-icono stat-icono--info" aria-hidden="true">
+                  <i class="bi bi-check-circle"></i>
+                </span>
+                <div class="stat-info">
+                  <span class="stat-valor">{{ estadisticas.tasa_aprobacion }}%</span>
+                  <span class="stat-etiqueta">Tasa de aprobación</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="distribucion" *ngIf="estadisticas.distribucion_puntuaciones?.length">
+              <h3 class="subtitulo-bloque">Distribución de puntuaciones</h3>
+
+              <div class="distribucion-lista">
+                <div *ngFor="let dist of estadisticas.distribucion_puntuaciones" class="distribucion-item">
+                  <div class="distribucion-header">
+                    <span class="distribucion-rango">{{ dist.rango }}%</span>
+                    <span class="distribucion-cantidad">{{ dist.cantidad }} intentos</span>
+                  </div>
+                  <div class="barra" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+                    [attr.aria-valuenow]="(dist.cantidad / estadisticas.total_intentos) * 100"
+                    [attr.aria-label]="'Distribución ' + dist.rango + '%'">
+                    <div class="barra-relleno"
+                      [class.barra-relleno--error]="dist.rango === '0-20'"
+                      [class.barra-relleno--warn]="dist.rango === '21-40'"
+                      [class.barra-relleno--info]="dist.rango === '41-60'"
+                      [class.barra-relleno--primary]="dist.rango === '61-80'"
+                      [class.barra-relleno--ok]="dist.rango === '81-100' || dist.rango === 'Aprobados'"
+                      [class.barra-relleno--neutra]="dist.rango === 'Reprobados'"
+                      [style.width.%]="(dist.cantidad / estadisticas.total_intentos) * 100">
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="intentos-recientes" *ngIf="estadisticas.intentos_recientes?.length">
+              <h3 class="subtitulo-bloque">Últimos intentos</h3>
+
+              <div class="tabla-contenedor">
+                <table class="tabla">
+                  <caption class="sr-only">Últimos intentos registrados</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Usuario</th>
+                      <th scope="col">Puntuación</th>
+                      <th scope="col">Detalle</th>
+                      <th scope="col">Estado</th>
+                      <th scope="col">Fecha</th>
+                      <th scope="col">Duración</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr *ngFor="let intento of estadisticas.intentos_recientes">
+                      <td>
+                        <div class="usuario-info">
+                          <strong>{{ intento.usuario_nombre }}</strong>
+                          <small class="texto-suave">{{ intento.usuario_email }}</small>
+                        </div>
+                      </td>
+                      <td>
+                        <span class="puntuacion"
+                          [class.puntuacion--ok]="intento.puntuacion >= examen.puntuacion_minima"
+                          [class.puntuacion--error]="intento.puntuacion < examen.puntuacion_minima">
+                          <i class="bi" aria-hidden="true"
+                            [class.bi-check-circle-fill]="intento.puntuacion >= examen.puntuacion_minima"
+                            [class.bi-x-circle-fill]="intento.puntuacion < examen.puntuacion_minima"></i>
+                          <span>{{ intento.puntuacion }}%</span>
+                        </span>
+                      </td>
+                      <td>
+                        <small class="texto-suave">{{ intento.puntuacion_obtenida }}/{{ intento.puntuacion_maxima }}</small>
+                      </td>
+                      <td>
+                        <span class="insignia" [class.insignia--ok]="intento.aprobado"
+                          [class.insignia--error]="!intento.aprobado">
+                          <i class="bi" aria-hidden="true"
+                            [class.bi-check-circle-fill]="intento.aprobado"
+                            [class.bi-x-circle-fill]="!intento.aprobado"></i>
+                          <span>{{ intento.aprobado ? 'Aprobado' : 'Reprobado' }}</span>
+                        </span>
+                      </td>
+                      <td>
+                        <small>{{ intento.fecha_intento | date:'dd/MM/yy HH:mm' }}</small>
+                      </td>
+                      <td>
+                        <small>{{ intento.duracion_segundos }}s</small>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="progreso-tiempo" *ngIf="estadisticas.progreso_tiempo?.length">
+              <h3 class="subtitulo-bloque">Evolución en el tiempo</h3>
+
+              <div class="progreso-lista">
+                <div class="progreso-item" *ngFor="let progreso of estadisticas.progreso_tiempo">
+                  <p class="progreso-fecha">{{ progreso.fecha | date:'dd/MM' }}</p>
+                  <p class="progreso-intentos">{{ progreso.intentos }} intentos</p>
+                  <p class="progreso-promedio">{{ progreso.promedio_puntuacion }}% promedio</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="tarjeta" aria-labelledby="titulo-acciones">
+      <header class="tarjeta-cabecera">
+        <h2 id="titulo-acciones" class="tarjeta-subtitulo">
+          <i class="bi bi-lightning" aria-hidden="true"></i>
+          <span>Acciones rápidas</span>
+        </h2>
+      </header>
+
+      <div class="tarjeta-cuerpo">
+        <div class="acciones-grid">
+          <button type="button" class="boton boton--secundario" (click)="editarExamen()">
+            <i class="bi bi-pencil" aria-hidden="true"></i>
+            <span>Editar autoevaluación</span>
+          </button>
+
+          <button type="button" class="boton boton--secundario" (click)="gestionarPreguntas()">
+            <i class="bi bi-list-check" aria-hidden="true"></i>
+            <span>Gestionar preguntas</span>
+            <small class="texto-suave" *ngIf="examen.total_preguntas > 0">({{ examen.total_preguntas }})</small>
+          </button>
+
+          <button type="button" class="boton"
+            [class.boton--primario]="!examen.activo"
+            [class.boton--secundario]="examen.activo"
+            (click)="toggleActivo()">
+            <i class="bi" aria-hidden="true"
+              [class.bi-toggle-on]="examen.activo"
+              [class.bi-toggle-off]="!examen.activo"></i>
+            <span>{{ examen.activo ? 'Desactivar' : 'Activar' }} autoevaluación</span>
+          </button>
+
+          <button type="button" class="boton boton--secundario" (click)="cargarEstadisticas(examen.id!)">
+            <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+            <span>Actualizar estadísticas</span>
+          </button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div *ngIf="!cargando && !examen" class="vacio">
+    <i class="bi bi-clipboard-x" aria-hidden="true"></i>
+    <h3>No se encontró la autoevaluación</h3>
+    <p>La autoevaluación que buscas no existe o no tienes permisos para verla</p>
+    <button type="button" class="boton boton--primario" (click)="volverALista()">
+      <i class="bi bi-arrow-left" aria-hidden="true"></i>
+      <span>Volver a autoevaluaciones</span>
+    </button>
+  </div>
+</main>

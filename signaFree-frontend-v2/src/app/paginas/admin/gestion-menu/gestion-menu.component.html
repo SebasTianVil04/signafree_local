@@ -1,0 +1,247 @@
+<main class="pagina">
+    <header class="encabezado">
+        <div class="encabezado-info">
+            <i class="bi bi-list-nested encabezado-icono" aria-hidden="true"></i>
+            <div class="encabezado-texto">
+                <h1>Gestión de menú</h1>
+                <p>Define las vistas visibles en la barra de navegación y qué permiso requiere cada una</p>
+            </div>
+        </div>
+        <button type="button" class="boton boton--primario" (click)="abrirModalNuevoRaiz()">
+            <i class="bi bi-plus-circle" aria-hidden="true"></i>
+            <span>Ítem raíz</span>
+        </button>
+    </header>
+
+    <section class="tarjeta" aria-labelledby="titulo-filtros">
+        <div class="tarjeta-cuerpo">
+            <h2 id="titulo-filtros" class="sr-only">Filtros</h2>
+            <div class="rejilla-filtros">
+                <div class="campo-grupo campo-grupo--amplio">
+                    <label class="etiqueta sr-only" for="menu-filtro-texto">Buscar por nombre o ruta</label>
+                    <div class="campo-con-icono">
+                        <i class="bi bi-search" aria-hidden="true"></i>
+                        <input id="menu-filtro-texto" type="search" class="campo" placeholder="Buscar por nombre o ruta"
+                            [(ngModel)]="filtroTexto" name="filtroTexto">
+                    </div>
+                </div>
+
+                <div class="campo-grupo">
+                    <label class="etiqueta" for="menu-filtro-visibilidad">Visibilidad</label>
+                    <select id="menu-filtro-visibilidad" class="campo" [(ngModel)]="filtroVisibilidad"
+                        name="filtroVisibilidad">
+                        <option value="todos">Todas las visibilidades</option>
+                        <option value="publico">Público</option>
+                        <option value="permiso">Con permiso</option>
+                    </select>
+                </div>
+
+                <div class="campo-grupo">
+                    <label class="etiqueta" for="menu-filtro-estado">Estado</label>
+                    <select id="menu-filtro-estado" class="campo" [(ngModel)]="filtroEstado" name="filtroEstado">
+                        <option value="todos">Todos los estados</option>
+                        <option value="activo">Activo</option>
+                        <option value="inactivo">Inactivo</option>
+                    </select>
+                </div>
+
+                <div class="campo-grupo campo-grupo--boton">
+                    <span class="sr-only">Acciones de filtro</span>
+                    <button type="button" class="boton boton--secundario" [disabled]="!hayFiltrosActivos"
+                        (click)="limpiarFiltros()">
+                        <i class="bi bi-x-circle" aria-hidden="true"></i>
+                        <span>Limpiar</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div *ngIf="cargando" class="vacio-cargando" role="status">
+        <span class="spinner" aria-hidden="true"></span>
+        <p>Cargando menú...</p>
+    </div>
+
+    <div *ngIf="!cargando" class="tarjeta">
+        <div class="tabla-contenedor">
+            <table class="tabla tabla-menu">
+                <caption class="sr-only">Ítems del menú de navegación</caption>
+                <thead>
+                    <tr>
+                        <th scope="col" class="col-orden">#</th>
+                        <th scope="col">Ítem</th>
+                        <th scope="col">Visibilidad</th>
+                        <th scope="col">Estado</th>
+                        <th scope="col" class="texto-derecha">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <ng-container
+                        *ngTemplateOutlet="nodoTpl; context: { items: itemsFiltrados, nivel: 0 }"></ng-container>
+                </tbody>
+            </table>
+        </div>
+
+        <div *ngIf="items.length === 0" class="vacio">
+            <i class="bi bi-inbox" aria-hidden="true"></i>
+            <p>No hay ítems en el menú. Crea el primero.</p>
+        </div>
+
+        <div *ngIf="items.length > 0 && itemsFiltrados.length === 0" class="vacio">
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <p>Ningún ítem coincide con los filtros aplicados.</p>
+        </div>
+    </div>
+
+    <ng-template #nodoTpl let-items="items" let-nivel="nivel">
+        <ng-container *ngFor="let item of items; trackBy: trackByItem">
+            <tr class="fila-menu" [class.fila-menu--hijo]="nivel > 0">
+                <td class="col-orden" data-label="Orden">
+                    <span class="texto-suave">#{{ item.orden }}</span>
+                </td>
+                <td class="col-item" data-label="Ítem">
+                    <div class="menu-item" [style.--nivel]="nivel">
+                        <span class="icono-badge">{{ item.icon || '•' }}</span>
+                        <div class="menu-item-texto">
+                            <span class="item-label">{{ item.label }}</span>
+                            <code *ngIf="item.ruta" class="item-ruta">{{ item.ruta }}</code>
+                        </div>
+                    </div>
+                </td>
+                <td class="col-visibilidad" data-label="Visibilidad">
+                    <span *ngIf="item.permiso_codigo" class="insignia insignia--warn">
+                        <i class="bi bi-lock-fill" aria-hidden="true"></i>
+                        <span>{{ item.permiso_codigo }}</span>
+                    </span>
+                    <span *ngIf="!item.permiso_codigo" class="insignia insignia--ok">
+                        <i class="bi bi-globe" aria-hidden="true"></i>
+                        <span>Público</span>
+                    </span>
+                </td>
+                <td class="col-estado" data-label="Estado">
+                    <span class="insignia" [class.insignia--ok]="item.activo" [class.insignia--error]="!item.activo">
+                        <i class="bi" aria-hidden="true" [class.bi-check-circle-fill]="item.activo"
+                            [class.bi-x-circle-fill]="!item.activo"></i>
+                        <span>{{ item.activo ? 'Activo' : 'Inactivo' }}</span>
+                    </span>
+                </td>
+                <td class="col-acciones texto-derecha">
+                    <div class="acciones-grupo">
+                        <button type="button" class="boton-accion boton-accion--primario"
+                            (click)="abrirModalNuevoHijo(item)" title="Agregar hijo" aria-label="Agregar hijo">
+                            <i class="bi bi-plus" aria-hidden="true"></i>
+                        </button>
+                        <button type="button" class="boton-accion boton-accion--info" (click)="abrirModalEditar(item)"
+                            title="Editar" aria-label="Editar">
+                            <i class="bi bi-pencil" aria-hidden="true"></i>
+                        </button>
+                        <button type="button" class="boton-accion boton-accion--peligro"
+                            [disabled]="eliminandoId === item.id" (click)="eliminar(item)" title="Eliminar"
+                            aria-label="Eliminar">
+                            <span *ngIf="eliminandoId === item.id" class="spinner spinner--mini"
+                                aria-hidden="true"></span>
+                            <i *ngIf="eliminandoId !== item.id" class="bi bi-trash" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                </td>
+            </tr>
+            <ng-container *ngIf="item.hijos && item.hijos.length">
+                <ng-container
+                    *ngTemplateOutlet="nodoTpl; context: { items: item.hijos, nivel: nivel + 1 }"></ng-container>
+            </ng-container>
+        </ng-container>
+    </ng-template>
+
+    <div *ngIf="mostrarModal" class="modal-capa" (keydown.escape)="!guardando && cerrarModal()">
+        <button type="button" class="modal-fondo" tabindex="-1" aria-hidden="true"
+            (click)="!guardando && cerrarModal()"></button>
+
+        <div class="modal-dialogo" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-item">
+            <header class="modal-cabecera">
+                <h2 id="titulo-modal-item" class="modal-titulo">
+                    <i class="bi" aria-hidden="true" [class.bi-plus-circle]="!modoEdicion"
+                        [class.bi-pencil-square]="modoEdicion"></i>
+                    <span>{{ modoEdicion ? 'Editar ítem' : 'Nuevo ítem' }}</span>
+                </h2>
+                <button type="button" class="aviso-cerrar" aria-label="Cerrar ventana" (click)="cerrarModal()"
+                    [disabled]="guardando">
+                    <i class="bi bi-x-lg" aria-hidden="true"></i>
+                </button>
+            </header>
+
+            <div class="modal-cuerpo">
+                <form novalidate>
+                    <div class="campo-grupo">
+                        <label class="etiqueta" for="item-label">Label *</label>
+                        <input id="item-label" type="text" class="campo" [(ngModel)]="itemActual.label" name="label"
+                            placeholder="Ej: Estadísticas">
+                    </div>
+
+                    <div class="rejilla-2-1">
+                        <div class="campo-grupo">
+                            <label class="etiqueta" for="item-ruta">Ruta</label>
+                            <input id="item-ruta" type="text" class="campo" [(ngModel)]="itemActual.ruta" name="ruta"
+                                placeholder="/admin/estadisticas">
+                            <small class="ayuda-texto">
+                                <i class="bi bi-info-circle" aria-hidden="true"></i>
+                                Déjalo vacío para ítems que solo son contenedores (con hijos)
+                            </small>
+                        </div>
+                        <div class="campo-grupo">
+                            <label class="etiqueta" for="item-icon">Icono</label>
+                            <input id="item-icon" type="text" class="campo" [(ngModel)]="itemActual.icon" name="icon"
+                                placeholder="Icono corto" maxlength="4">
+                        </div>
+                    </div>
+
+                    <div class="rejilla-doble">
+                        <div class="campo-grupo">
+                            <label class="etiqueta" for="item-orden">Orden</label>
+                            <input id="item-orden" type="number" class="campo" [(ngModel)]="itemActual.orden"
+                                name="orden">
+                        </div>
+                        <div class="campo-grupo campo-grupo--centrado">
+                            <label class="casilla-label" for="item-activo">
+                                <input id="item-activo" type="checkbox" class="casilla" [(ngModel)]="itemActual.activo"
+                                    name="activo">
+                                <span>Activo</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="campo-grupo">
+                        <label class="etiqueta" for="item-permiso">Permiso requerido</label>
+                        <select id="item-permiso" class="campo" [(ngModel)]="itemActual.permiso_codigo" name="permiso">
+                            <option [ngValue]="null">Sin permiso (visible para todos los autenticados)</option>
+                            <option *ngFor="let p of permisos; trackBy: trackByPermiso" [ngValue]="p.codigo">
+                                {{ p.codigo }} — {{ p.descripcion }}
+                            </option>
+                        </select>
+                    </div>
+
+                    <div *ngIf="itemActual.padre_id" class="aviso aviso--info aviso--sin-margen" role="status">
+                        <i class="bi bi-info-circle aviso-icono" aria-hidden="true"></i>
+                        <div class="aviso-cuerpo">
+                            Este ítem será hijo de otro ítem del menú.
+                        </div>
+                    </div>
+                </form>
+            </div>
+
+            <footer class="modal-pie">
+                <button type="button" class="boton boton--secundario" (click)="cerrarModal()"
+                    [disabled]="guardando">Cancelar</button>
+                <button type="button" class="boton boton--primario" (click)="guardar()" [disabled]="guardando">
+                    <span *ngIf="!guardando" class="boton-contenido">
+                        <i class="bi bi-check-lg" aria-hidden="true"></i>
+                        <span>{{ modoEdicion ? 'Guardar cambios' : 'Crear ítem' }}</span>
+                    </span>
+                    <span *ngIf="guardando" class="boton-contenido" role="status">
+                        <span class="spinner spinner--mini" aria-hidden="true"></span>
+                        <span>Guardando...</span>
+                    </span>
+                </button>
+            </footer>
+        </div>
+    </div>
+</main>

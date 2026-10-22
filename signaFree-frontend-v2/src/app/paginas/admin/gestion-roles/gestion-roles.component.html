@@ -1,0 +1,181 @@
+<main class="pagina">
+    <header class="encabezado">
+        <h1>
+            <i class="bi bi-shield-lock-fill" aria-hidden="true"></i>
+            <span>Gestión de roles y permisos</span>
+        </h1>
+        <button type="button" class="boton boton--primario" (click)="abrirModalNuevo()">
+            <i class="bi bi-plus-circle" aria-hidden="true"></i>
+            <span>Nuevo rol</span>
+        </button>
+    </header>
+
+    <div *ngIf="cargando()" class="vacio-cargando" role="status">
+        <span class="spinner" aria-hidden="true"></span>
+        <p>Cargando roles...</p>
+    </div>
+
+    <div *ngIf="!cargando()" class="tarjeta">
+        <div class="tabla-contenedor">
+            <table class="tabla tabla-roles">
+                <caption class="sr-only">Roles del sistema</caption>
+                <thead>
+                    <tr>
+                        <th scope="col" class="oculta-md">Código</th>
+                        <th scope="col">Nombre</th>
+                        <th scope="col" class="oculta-lg">Descripción</th>
+                        <th scope="col">Permisos</th>
+                        <th scope="col">Estado</th>
+                        <th scope="col" class="texto-derecha">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr *ngFor="let rol of roles(); trackBy: trackByRolId">
+                        <td class="oculta-md" data-label="Código"><code class="codigo">{{ rol.codigo }}</code></td>
+                        <td class="col-nombre" data-label="Nombre">
+                            <strong class="rol-nombre">{{ rol.nombre }}</strong>
+                            <code class="codigo codigo--movil">{{ rol.codigo }}</code>
+                        </td>
+                        <td class="oculta-lg" data-label="Descripción">
+                            <span class="rol-descripcion">{{ rol.descripcion || '—' }}</span>
+                        </td>
+                        <td data-label="Permisos">
+                            <span class="insignia insignia--neutra">
+                                <i class="bi bi-key-fill" aria-hidden="true"></i>
+                                <span>{{ rol.permisos?.length || 0 }} permisos</span>
+                            </span>
+                        </td>
+                        <td data-label="Estado">
+                            <span class="insignia" [class.insignia--ok]="rol.activo"
+                                [class.insignia--error]="!rol.activo">
+                                <i class="bi" aria-hidden="true" [class.bi-check-circle-fill]="rol.activo"
+                                    [class.bi-x-circle-fill]="!rol.activo"></i>
+                                <span>{{ rol.activo ? 'Activo' : 'Inactivo' }}</span>
+                            </span>
+                        </td>
+                        <td class="texto-derecha">
+                            <div class="acciones-grupo">
+                                <button type="button" class="boton-accion boton-accion--info"
+                                    (click)="abrirModalEditar(rol)" [disabled]="hayMutacionEnVuelo()" title="Editar"
+                                    aria-label="Editar rol">
+                                    <i class="bi bi-pencil" aria-hidden="true"></i>
+                                </button>
+
+                                <button type="button" class="boton-accion" [class.boton-accion--peligro]="rol.activo"
+                                    [class.boton-accion--ok]="!rol.activo" (click)="cambiarEstado(rol)"
+                                    [disabled]="rol.es_sistema || hayMutacionEnVuelo()"
+                                    [attr.title]="rol.activo ? 'Desactivar' : 'Activar'"
+                                    [attr.aria-label]="rol.activo ? 'Desactivar rol' : 'Activar rol'">
+                                    <span *ngIf="estaCambiandoEstado(rol)" class="spinner spinner--mini"
+                                        aria-hidden="true"></span>
+                                    <i *ngIf="!estaCambiandoEstado(rol)" class="bi" aria-hidden="true"
+                                        [class.bi-x-circle]="rol.activo" [class.bi-check-circle]="!rol.activo"></i>
+                                </button>
+
+                                <button type="button" class="boton-accion boton-accion--peligro"
+                                    (click)="eliminarRol(rol)" [disabled]="rol.es_sistema || hayMutacionEnVuelo()"
+                                    title="Eliminar" aria-label="Eliminar rol">
+                                    <span *ngIf="estaEliminando(rol)" class="spinner spinner--mini"
+                                        aria-hidden="true"></span>
+                                    <i *ngIf="!estaEliminando(rol)" class="bi bi-trash" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+
+                    <tr *ngIf="roles().length === 0">
+                        <td colspan="6" class="celda-vacia">
+                            <i class="bi bi-inbox" aria-hidden="true"></i>
+                            <p>No hay roles registrados</p>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div *ngIf="mostrarModalRol()" class="modal-capa" (keydown.escape)="!guardando() && cerrarModal()">
+        <button type="button" class="modal-fondo" tabindex="-1" aria-hidden="true"
+            (click)="!guardando() && cerrarModal()"></button>
+
+        <div class="modal-dialogo" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-rol">
+            <header class="modal-cabecera">
+                <h2 id="titulo-modal-rol" class="modal-titulo">
+                    <i class="bi bi-shield-lock" aria-hidden="true"></i>
+                    <span>{{ rolEditando() ? 'Editar rol' : 'Nuevo rol' }}</span>
+                </h2>
+                <button type="button" class="aviso-cerrar" aria-label="Cerrar ventana" (click)="cerrarModal()"
+                    [disabled]="guardando()">
+                    <i class="bi bi-x-lg" aria-hidden="true"></i>
+                </button>
+            </header>
+
+            <div class="modal-cuerpo">
+                <form (ngSubmit)="guardar()" novalidate>
+                    <div class="rejilla-doble">
+                        <div class="campo-grupo">
+                            <label class="etiqueta" for="rol-codigo">Código</label>
+                            <input id="rol-codigo" type="text" class="campo" [(ngModel)]="formRol.codigo" name="codigo"
+                                [disabled]="!!rolEditando() || guardando()">
+                        </div>
+                        <div class="campo-grupo">
+                            <label class="etiqueta" for="rol-nombre">Nombre</label>
+                            <input id="rol-nombre" type="text" class="campo" [(ngModel)]="formRol.nombre" name="nombre"
+                                [disabled]="guardando()">
+                        </div>
+                    </div>
+
+                    <div class="campo-grupo">
+                        <label class="etiqueta" for="rol-descripcion">Descripción</label>
+                        <textarea id="rol-descripcion" class="campo" rows="2" [(ngModel)]="formRol.descripcion"
+                            name="descripcion" [disabled]="guardando()"></textarea>
+                    </div>
+
+                    <div class="permisos-cabecera">
+                        <span class="etiqueta">Permisos</span>
+                        <span class="insignia insignia--neutra">{{ permisosSeleccionados().size }} seleccionados</span>
+                    </div>
+
+                    <div *ngIf="esRolAdminEditando()" class="aviso aviso--info aviso--sin-margen" role="status">
+                        <i class="bi bi-info-circle aviso-icono" aria-hidden="true"></i>
+                        <div class="aviso-cuerpo">
+                            El rol administrador siempre tiene todos los permisos y no se pueden modificar.
+                        </div>
+                    </div>
+
+                    <div class="grupo-permisos" *ngFor="let grupo of permisosPorModulo()">
+                        <p class="grupo-titulo">{{ grupo.modulo }}</p>
+                        <div class="permisos-lista">
+                            <button type="button" class="permiso-item"
+                                *ngFor="let permiso of grupo.permisos; trackBy: trackByPermisoId" role="checkbox"
+                                [attr.aria-checked]="tienePermisoSeleccionado(permiso.id)"
+                                [disabled]="permisosBloqueados()" (click)="alternarPermiso(permiso.id)">
+                                <input type="checkbox" class="permiso-casilla" tabindex="-1" aria-hidden="true"
+                                    [checked]="tienePermisoSeleccionado(permiso.id)">
+                                <span class="permiso-texto">
+                                    {{ permiso.descripcion }}
+                                    <code class="codigo codigo--inline">({{ permiso.codigo }})</code>
+                                </span>
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+
+            <footer class="modal-pie">
+                <button type="button" class="boton boton--secundario" (click)="cerrarModal()"
+                    [disabled]="guardando()">Cancelar</button>
+                <button type="button" class="boton boton--primario" (click)="guardar()" [disabled]="guardando()">
+                    <span *ngIf="!guardando()" class="boton-contenido">
+                        <i class="bi bi-check-lg" aria-hidden="true"></i>
+                        <span>Guardar</span>
+                    </span>
+                    <span *ngIf="guardando()" class="boton-contenido" role="status">
+                        <span class="spinner spinner--mini" aria-hidden="true"></span>
+                        <span>Guardando...</span>
+                    </span>
+                </button>
+            </footer>
+        </div>
+    </div>
+</main>

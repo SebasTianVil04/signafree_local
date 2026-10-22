@@ -1,0 +1,235 @@
+<main class="examenes-usuario-container">
+  <header class="header-examenes">
+    <div class="titulo-seccion">
+      <i class="bi bi-clipboard-check" aria-hidden="true"></i>
+      <div>
+        <h1>Mis autoevaluaciones</h1>
+        <p>Evalúa tu conocimiento y desbloquea nuevas lecciones</p>
+      </div>
+    </div>
+  </header>
+
+  <section class="filtros-card" aria-labelledby="titulo-filtros">
+    <h2 id="titulo-filtros" class="sr-only">Filtros</h2>
+    <div class="filtros-grid">
+      <div class="filtro-item">
+        <label for="filtroTipo"><i class="bi bi-layers" aria-hidden="true"></i> Tipo</label>
+        <select id="filtroTipo" [(ngModel)]="filtros.tipo" (change)="aplicarFiltros()" class="form-control">
+          <option value="">Todos los tipos</option>
+          <option value="nivel">Autoevaluaciones de nivel</option>
+          <option value="final">Autoevaluaciones finales</option>
+        </select>
+      </div>
+
+      <div class="filtro-item">
+        <label for="filtroNivel"><i class="bi bi-graph-up" aria-hidden="true"></i> Nivel</label>
+        <select id="filtroNivel" [(ngModel)]="filtros.nivel" (change)="aplicarFiltros()" class="form-control">
+          <option [ngValue]="null">Todos los niveles</option>
+          <option *ngFor="let n of [1,2,3,4,5]" [ngValue]="n">Nivel {{ n }}</option>
+        </select>
+      </div>
+
+      <div class="filtro-item">
+        <label for="filtroEstado"><i class="bi bi-check-circle" aria-hidden="true"></i> Estado</label>
+        <select id="filtroEstado" [(ngModel)]="filtros.estado" (change)="aplicarFiltros()" class="form-control">
+          <option value="">Todos</option>
+          <option value="pendiente">Pendientes</option>
+          <option value="aprobado">Aprobados</option>
+          <option value="reprobado">No aprobados</option>
+        </select>
+      </div>
+
+      <div class="filtro-item">
+        <button type="button" class="btn-limpiar" (click)="limpiarFiltros()">
+          <i class="bi bi-x-lg" aria-hidden="true"></i> Limpiar
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <div class="stats-grid" *ngIf="cargando" role="status" aria-busy="true" aria-label="Cargando estadísticas">
+    <div class="skeleton skeleton-stat" *ngFor="let n of [1, 2, 3, 4]"></div>
+  </div>
+
+  <section class="stats-grid" *ngIf="!cargando && examenes.length > 0" aria-labelledby="titulo-resumen">
+    <h2 id="titulo-resumen" class="sr-only">Resumen</h2>
+
+    <div class="stat-card">
+      <div class="stat-icono total" aria-hidden="true"><i class="bi bi-clipboard-check"></i></div>
+      <div class="stat-info">
+        <span class="stat-valor">{{ examenes.length }}</span>
+        <span class="stat-label">Total autoevaluaciones</span>
+      </div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-icono aprobados" aria-hidden="true"><i class="bi bi-check-circle-fill"></i></div>
+      <div class="stat-info">
+        <span class="stat-valor">{{ contarAprobados() }}</span>
+        <span class="stat-label">Aprobados</span>
+      </div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-icono pendientes" aria-hidden="true"><i class="bi bi-clock"></i></div>
+      <div class="stat-info">
+        <span class="stat-valor">{{ contarPendientes() }}</span>
+        <span class="stat-label">Pendientes</span>
+      </div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-icono promedio" aria-hidden="true"><i class="bi bi-graph-up"></i></div>
+      <div class="stat-info">
+        <span class="stat-valor">{{ calcularPromedio() }}%</span>
+        <span class="stat-label">Promedio</span>
+      </div>
+    </div>
+  </section>
+
+  <div class="examenes-grid" *ngIf="cargando" role="status" aria-busy="true" aria-label="Cargando autoevaluaciones">
+    <div class="skeleton skeleton-leccion" *ngFor="let n of skeletons"></div>
+  </div>
+
+  <div class="sin-resultados error" *ngIf="!cargando && errorExamenes" role="alert">
+    <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+    <h2>No se pudieron cargar las autoevaluaciones</h2>
+    <p>Revisa tu conexión e inténtalo de nuevo.</p>
+    <button type="button" class="btn-primario" (click)="cargarExamenes()">
+      <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Reintentar
+    </button>
+  </div>
+
+  <div class="examenes-grid" *ngIf="!cargando && !errorExamenes && examenesFiltrados.length > 0">
+    <h2 class="sr-only">Lista de autoevaluaciones</h2>
+
+    <article
+      *ngFor="let examen of examenesFiltrados"
+      class="examen-card"
+      [class.completado]="examen.ultimo_resultado?.aprobado"
+      [class.reprobado]="examen.ultimo_resultado?.realizado && !examen.ultimo_resultado?.aprobado"
+      [class.pendiente]="!examen.ultimo_resultado?.realizado"
+      [class.bloqueado]="!verificandoProgreso && !examen.disponible && !examen.ultimo_resultado?.realizado">
+
+      <div class="examen-header">
+        <div class="tipo-badge" [class.tipo-nivel]="examen.tipo === 'nivel'" [class.tipo-final]="examen.tipo === 'final'">
+          {{ examen.tipo === 'nivel' ? 'Nivel ' + examen.nivel : 'Final' }}
+        </div>
+
+        <div class="estado-badge pendiente" *ngIf="verificandoProgreso && !examen.ultimo_resultado?.realizado">
+          <i class="bi bi-hourglass-split" aria-hidden="true"></i> Verificando...
+        </div>
+
+        <div class="estado-badge bloqueado" *ngIf="!verificandoProgreso && !examen.disponible && !examen.ultimo_resultado?.realizado">
+          <i class="bi bi-lock-fill" aria-hidden="true"></i> Bloqueado
+        </div>
+
+        <div
+          class="estado-badge"
+          *ngIf="examen.ultimo_resultado?.realizado"
+          [class.aprobado]="examen.ultimo_resultado?.aprobado"
+          [class.reprobado]="!examen.ultimo_resultado?.aprobado">
+          <i class="bi" aria-hidden="true" [class.bi-check-circle-fill]="examen.ultimo_resultado?.aprobado" [class.bi-x-circle-fill]="!examen.ultimo_resultado?.aprobado"></i>
+          {{ examen.ultimo_resultado?.aprobado ? 'Aprobado' : 'No aprobado' }}
+        </div>
+
+        <div class="estado-badge disponible" *ngIf="!verificandoProgreso && examen.disponible && !examen.ultimo_resultado?.realizado">
+          <i class="bi bi-clock" aria-hidden="true"></i> Disponible
+        </div>
+      </div>
+
+      <div class="examen-contenido">
+        <h3>{{ examen.titulo }}</h3>
+        <p class="descripcion">{{ examen.descripcion }}</p>
+
+        <div class="requisitos-info" *ngIf="!verificandoProgreso && !examen.disponible && !examen.ultimo_resultado?.realizado">
+          <i class="bi bi-info-circle" aria-hidden="true"></i>
+          <span>{{ obtenerMensajeRequisitos(examen) }}</span>
+        </div>
+
+        <div class="detalles-examen">
+          <div class="detalle-item">
+            <i class="bi bi-question-circle" aria-hidden="true"></i>
+            <span>{{ examen.total_preguntas }} preguntas</span>
+          </div>
+          <div class="detalle-item" *ngIf="examen.tiempo_limite">
+            <i class="bi bi-clock" aria-hidden="true"></i>
+            <span>{{ examen.tiempo_limite }} min</span>
+          </div>
+          <div class="detalle-item">
+            <i class="bi bi-star-fill" aria-hidden="true"></i>
+            <span>Mín. {{ examen.puntuacion_minima }}%</span>
+          </div>
+        </div>
+
+        <div class="ultimo-resultado" *ngIf="examen.ultimo_resultado?.realizado">
+          <div
+            class="resultado-barra"
+            role="progressbar"
+            aria-label="Resultado de la última autoevaluación"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            [attr.aria-valuenow]="examen.ultimo_resultado?.porcentaje">
+            <div class="resultado-fill" [style.width.%]="examen.ultimo_resultado?.porcentaje"></div>
+          </div>
+          <div class="resultado-info">
+            <span class="porcentaje">{{ examen.ultimo_resultado?.porcentaje }}%</span>
+            <span class="fecha">{{ examen.ultimo_resultado?.fecha | date:'dd/MM/yyyy HH:mm' }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="examen-footer">
+        <button
+          type="button"
+          class="btn btn-secundario"
+          disabled
+          *ngIf="verificandoProgreso && !examen.ultimo_resultado?.realizado">
+          <i class="bi bi-hourglass-split" aria-hidden="true"></i> Verificando requisitos...
+        </button>
+
+        <button
+          type="button"
+          class="btn btn-primario"
+          (click)="iniciarExamen(examen)"
+          *ngIf="!verificandoProgreso && examen.disponible && !examen.ultimo_resultado?.realizado">
+          <i class="bi bi-play-fill" aria-hidden="true"></i> Iniciar autoevaluación
+        </button>
+
+        <button
+          type="button"
+          class="btn btn-bloqueado"
+          (click)="mostrarMensajeRequisitosNoCumplidos(examen)"
+          *ngIf="!verificandoProgreso && !examen.disponible && !examen.ultimo_resultado?.realizado">
+          <i class="bi bi-lock-fill" aria-hidden="true"></i> Autoevaluación bloqueada
+        </button>
+
+        <button
+          type="button"
+          class="btn btn-secundario"
+          (click)="verResultados(examen)"
+          *ngIf="examen.ultimo_resultado?.realizado">
+          <i class="bi bi-bar-chart-fill" aria-hidden="true"></i> Ver resultados
+        </button>
+
+        <button
+          type="button"
+          class="btn btn-warning"
+          (click)="reintentar(examen)"
+          *ngIf="examen.ultimo_resultado?.realizado && !examen.ultimo_resultado?.aprobado">
+          <i class="bi bi-arrow-repeat" aria-hidden="true"></i> Reintentar
+        </button>
+      </div>
+    </article>
+  </div>
+
+  <div class="sin-resultados" *ngIf="!cargando && !errorExamenes && examenesFiltrados.length === 0" role="status">
+    <i class="bi bi-clipboard-x" aria-hidden="true"></i>
+    <h2>No hay autoevaluaciones disponibles</h2>
+    <p *ngIf="examenes.length === 0">Completa las lecciones para desbloquear autoevaluaciones</p>
+    <p *ngIf="examenes.length > 0">No se encontraron autoevaluaciones con los filtros aplicados</p>
+    <button type="button" class="btn-primario" *ngIf="examenes.length > 0" (click)="limpiarFiltros()">
+      <i class="bi bi-x-lg" aria-hidden="true"></i> Limpiar filtros
+    </button>
+  </div>
+</main>

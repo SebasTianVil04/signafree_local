@@ -1,0 +1,28 @@
+{
+    auto_https off
+    servers {
+        trusted_proxies static private_ranges
+    }
+}
+
+:80 {
+    encode gzip zstd
+    request_body {
+        max_size 200MB
+    }
+
+    @backend path /api/* /health /archivos/*
+    handle @backend {
+        reverse_proxy backend:8001 {
+            transport http {
+                read_timeout 300s
+            }
+        }
+    }
+
+    handle {
+        root * /srv
+        try_files {path} /index.html
+        file_server
+    }
+}

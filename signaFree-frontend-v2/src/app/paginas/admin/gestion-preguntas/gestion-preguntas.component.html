@@ -1,0 +1,308 @@
+<main class="pagina">
+  <header class="encabezado">
+    <button type="button" class="boton boton--secundario boton--pequeno" (click)="volver()">
+      <i class="bi bi-arrow-left" aria-hidden="true"></i>
+      <span>Volver</span>
+    </button>
+
+    <div class="encabezado-titulo">
+      <h1>
+        <i class="bi bi-question-circle" aria-hidden="true"></i>
+        <span>Preguntas de la autoevaluación</span>
+      </h1>
+      <p *ngIf="examen">{{ examen.titulo }}</p>
+    </div>
+
+    <button type="button" class="boton boton--primario" (click)="abrirModalCrear()">
+      <i class="bi bi-plus-lg" aria-hidden="true"></i>
+      <span>Nueva pregunta</span>
+    </button>
+  </header>
+
+  <section *ngIf="examen" class="tarjeta" aria-labelledby="titulo-info">
+    <div class="tarjeta-cuerpo">
+      <h2 id="titulo-info" class="sr-only">Información de la autoevaluación</h2>
+      <div class="info-grid">
+        <div class="info-item">
+          <i class="bi bi-list-ol info-icono" aria-hidden="true"></i>
+          <div>
+            <p class="info-etiqueta">Total preguntas</p>
+            <p class="info-valor">{{ preguntas.length }}</p>
+          </div>
+        </div>
+        <div class="info-item">
+          <i class="bi bi-star-fill info-icono" aria-hidden="true"></i>
+          <div>
+            <p class="info-etiqueta">Puntos totales</p>
+            <p class="info-valor">{{ calcularPuntosTotales() }}</p>
+          </div>
+        </div>
+        <div class="info-item">
+          <i class="bi bi-clock info-icono" aria-hidden="true"></i>
+          <div>
+            <p class="info-etiqueta">Tiempo límite</p>
+            <p class="info-valor">{{ examen.tiempo_limite || 'Sin límite' }} min</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div *ngIf="cargando" class="vacio-cargando" role="status">
+    <span class="spinner" aria-hidden="true"></span>
+    <p>Cargando preguntas...</p>
+  </div>
+
+  <div *ngIf="!cargando && preguntas.length > 0" class="preguntas-lista">
+    <article *ngFor="let pregunta of preguntas; let i = index" class="tarjeta pregunta-card">
+      <header class="pregunta-cabecera">
+        <div class="pregunta-badges">
+          <span class="insignia insignia--primaria">
+            <i class="bi bi-hash" aria-hidden="true"></i>
+            <span>{{ pregunta.orden }}</span>
+          </span>
+          <span class="insignia" [class]="'tipo-badge tipo-' + pregunta.tipo_pregunta">
+            {{ getTipoLabel(pregunta.tipo_pregunta) }}
+          </span>
+          <span class="insignia insignia--warn">
+            <i class="bi bi-star-fill" aria-hidden="true"></i>
+            <span>{{ pregunta.puntos }} pts</span>
+          </span>
+        </div>
+      </header>
+
+      <div class="pregunta-contenido">
+        <h3 class="pregunta-enunciado">{{ pregunta.pregunta }}</h3>
+
+        <div class="detalles-pregunta" *ngIf="pregunta.tipo_pregunta === 'reconocimiento'">
+          <div class="detalle-item">
+            <strong>Seña esperada:</strong>
+            <span class="insignia insignia--info">{{ pregunta.sena_esperada }}</span>
+          </div>
+          <div class="detalle-item" *ngIf="pregunta.imagen_sena">
+            <strong>Imagen:</strong>
+            <img [src]="pregunta.imagen_sena" alt="Seña de la pregunta" class="img-preview">
+          </div>
+        </div>
+
+        <div class="opciones-preview" *ngIf="pregunta.tipo_pregunta === 'multiple' && pregunta.opciones">
+          <div class="opcion-item" *ngFor="let opcion of getOpcionesArray(pregunta.opciones)">
+            <span class="opcion-key">{{ opcion.key }})</span>
+            <span class="opcion-texto" [class.opcion-texto--correcta]="opcion.key === pregunta.respuesta_correcta">
+              {{ opcion.value }}
+              <i class="bi bi-check-circle-fill" aria-hidden="true" *ngIf="opcion.key === pregunta.respuesta_correcta"></i>
+            </span>
+          </div>
+          <div class="detalle-item" *ngIf="pregunta.imagen_sena">
+            <strong>Imagen:</strong>
+            <img [src]="pregunta.imagen_sena" alt="Imagen de la pregunta" class="img-preview">
+          </div>
+        </div>
+
+        <div class="respuesta-preview" *ngIf="pregunta.tipo_pregunta === 'verdadero_falso'">
+          <div class="detalle-item">
+            <strong>Respuesta correcta:</strong>
+            <span class="insignia" [class.insignia--ok]="pregunta.respuesta_correcta === 'verdadero'"
+              [class.insignia--error]="pregunta.respuesta_correcta === 'falso'">
+              <i class="bi" aria-hidden="true"
+                [class.bi-check-circle-fill]="pregunta.respuesta_correcta === 'verdadero'"
+                [class.bi-x-circle-fill]="pregunta.respuesta_correcta === 'falso'"></i>
+              <span>{{ pregunta.respuesta_correcta === 'verdadero' ? 'Verdadero' : 'Falso' }}</span>
+            </span>
+          </div>
+          <div class="detalle-item" *ngIf="pregunta.imagen_sena">
+            <strong>Imagen:</strong>
+            <img [src]="pregunta.imagen_sena" alt="Imagen de la pregunta" class="img-preview">
+          </div>
+        </div>
+      </div>
+
+      <footer class="pregunta-acciones">
+        <button type="button" class="boton-accion boton-accion--warn"
+          (click)="editarPregunta(pregunta)" title="Editar" aria-label="Editar pregunta">
+          <i class="bi bi-pencil" aria-hidden="true"></i>
+        </button>
+        <button type="button" class="boton-accion boton-accion--info"
+          (click)="moverPregunta(pregunta, 'arriba')" [disabled]="i === 0"
+          title="Subir" aria-label="Subir pregunta">
+          <i class="bi bi-arrow-up" aria-hidden="true"></i>
+        </button>
+        <button type="button" class="boton-accion boton-accion--info"
+          (click)="moverPregunta(pregunta, 'abajo')" [disabled]="i === preguntas.length - 1"
+          title="Bajar" aria-label="Bajar pregunta">
+          <i class="bi bi-arrow-down" aria-hidden="true"></i>
+        </button>
+        <button type="button" class="boton-accion boton-accion--peligro"
+          (click)="eliminarPregunta(pregunta)" title="Eliminar" aria-label="Eliminar pregunta">
+          <i class="bi bi-trash" aria-hidden="true"></i>
+        </button>
+      </footer>
+    </article>
+  </div>
+
+  <div *ngIf="!cargando && preguntas.length === 0" class="vacio">
+    <i class="bi bi-question-circle" aria-hidden="true"></i>
+    <h3>No hay preguntas</h3>
+    <p>Agrega preguntas para esta autoevaluación</p>
+    <button type="button" class="boton boton--primario" (click)="abrirModalCrear()">
+      <i class="bi bi-plus-lg" aria-hidden="true"></i>
+      <span>Crear primera pregunta</span>
+    </button>
+  </div>
+
+  <div *ngIf="mostrarModal" class="modal-capa" (keydown.escape)="cerrarModal()">
+    <button type="button" class="modal-fondo" tabindex="-1" aria-hidden="true"
+      (click)="cerrarModal()"></button>
+
+    <div class="modal-dialogo" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-pregunta">
+      <header class="modal-cabecera">
+        <h2 id="titulo-modal-pregunta" class="modal-titulo">
+          <i class="bi bi-question-circle" aria-hidden="true"></i>
+          <span>{{ modoEdicion ? 'Editar pregunta' : 'Nueva pregunta' }}</span>
+        </h2>
+        <button type="button" class="aviso-cerrar" aria-label="Cerrar ventana" (click)="cerrarModal()">
+          <i class="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
+      </header>
+
+      <div class="modal-cuerpo">
+        <form [formGroup]="formularioPregunta" novalidate>
+          <div class="rejilla-2-1">
+            <div class="campo-grupo">
+              <label class="etiqueta" for="pregunta-enunciado">Enunciado de la pregunta *</label>
+              <textarea id="pregunta-enunciado" class="campo" formControlName="pregunta" rows="3"
+                placeholder="Ej: Realiza la seña de la letra A"></textarea>
+              <small class="error"
+                *ngIf="formularioPregunta.get('pregunta')?.touched && formularioPregunta.get('pregunta')?.invalid">
+                El enunciado es obligatorio
+              </small>
+            </div>
+
+            <div class="campo-grupo">
+              <label class="etiqueta" for="pregunta-tipo">Tipo de pregunta *</label>
+              <select id="pregunta-tipo" class="campo" formControlName="tipo_pregunta">
+                <option value="reconocimiento">Reconocimiento de seña</option>
+                <option value="multiple">Opción múltiple</option>
+                <option value="verdadero_falso">Verdadero / falso</option>
+              </select>
+            </div>
+          </div>
+
+          <div *ngIf="formularioPregunta.get('tipo_pregunta')?.value === 'reconocimiento'">
+            <div class="campo-grupo">
+              <label class="etiqueta" for="pregunta-sena">Seña esperada *</label>
+              <input id="pregunta-sena" type="text" class="campo" formControlName="sena_esperada"
+                placeholder="Ej: A, B, C...">
+              <small class="error"
+                *ngIf="formularioPregunta.get('sena_esperada')?.touched && formularioPregunta.get('sena_esperada')?.invalid">
+                La seña esperada es obligatoria
+              </small>
+            </div>
+          </div>
+
+          <div *ngIf="formularioPregunta.get('tipo_pregunta')?.value === 'multiple'">
+            <fieldset class="opciones-editor">
+              <legend class="opciones-titulo">
+                <i class="bi bi-list-check" aria-hidden="true"></i>
+                <span>Opciones de respuesta</span>
+              </legend>
+
+              <div class="campo-grupo" *ngFor="let key of ['a', 'b', 'c', 'd']">
+                <label class="etiqueta" [for]="'pregunta-opcion-' + key">Opción {{ key.toUpperCase() }}</label>
+                <input [id]="'pregunta-opcion-' + key" type="text" class="campo"
+                  [(ngModel)]="opcionesMultiple[key]" [ngModelOptions]="{standalone: true}"
+                  [placeholder]="'Texto de la opción ' + key.toUpperCase()">
+              </div>
+
+              <div class="campo-grupo">
+                <label class="etiqueta" for="pregunta-respuesta-multiple">Respuesta correcta *</label>
+                <select id="pregunta-respuesta-multiple" class="campo" formControlName="respuesta_correcta">
+                  <option value="">Seleccionar...</option>
+                  <option value="a">A</option>
+                  <option value="b">B</option>
+                  <option value="c">C</option>
+                  <option value="d">D</option>
+                </select>
+                <small class="error"
+                  *ngIf="formularioPregunta.get('respuesta_correcta')?.touched && formularioPregunta.get('respuesta_correcta')?.invalid">
+                  Debe seleccionar una respuesta correcta
+                </small>
+              </div>
+
+              <div class="campo-grupo">
+                <label class="etiqueta" for="pregunta-imagen-multiple">URL de imagen (opcional)</label>
+                <input id="pregunta-imagen-multiple" type="text" class="campo" formControlName="imagen_sena"
+                  placeholder="/assets/imagenes/pregunta.png">
+                <small class="ayuda-texto">
+                  <i class="bi bi-info-circle" aria-hidden="true"></i>
+                  Imagen de apoyo visual para la pregunta
+                </small>
+              </div>
+            </fieldset>
+          </div>
+
+          <div *ngIf="formularioPregunta.get('tipo_pregunta')?.value === 'verdadero_falso'">
+            <div class="campo-grupo">
+              <label class="etiqueta" for="pregunta-respuesta-vf">Respuesta correcta *</label>
+              <select id="pregunta-respuesta-vf" class="campo" formControlName="respuesta_correcta">
+                <option value="">Seleccionar...</option>
+                <option value="verdadero">Verdadero</option>
+                <option value="falso">Falso</option>
+              </select>
+              <small class="error"
+                *ngIf="formularioPregunta.get('respuesta_correcta')?.touched && formularioPregunta.get('respuesta_correcta')?.invalid">
+                Debe seleccionar una respuesta correcta
+              </small>
+            </div>
+
+            <div class="campo-grupo">
+              <label class="etiqueta" for="pregunta-imagen-vf">URL de imagen (opcional)</label>
+              <input id="pregunta-imagen-vf" type="text" class="campo" formControlName="imagen_sena"
+                placeholder="/assets/imagenes/pregunta.png">
+              <small class="ayuda-texto">
+                <i class="bi bi-info-circle" aria-hidden="true"></i>
+                Imagen de apoyo visual para la pregunta
+              </small>
+            </div>
+          </div>
+
+          <div class="rejilla-doble">
+            <div class="campo-grupo">
+              <label class="etiqueta" for="pregunta-puntos">Puntos *</label>
+              <input id="pregunta-puntos" type="number" class="campo" formControlName="puntos" min="1" placeholder="10">
+              <small class="error"
+                *ngIf="formularioPregunta.get('puntos')?.touched && formularioPregunta.get('puntos')?.invalid">
+                Los puntos son obligatorios y deben ser mayor a 0
+              </small>
+            </div>
+
+            <div class="campo-grupo">
+              <label class="etiqueta" for="pregunta-orden">Orden *</label>
+              <input id="pregunta-orden" type="number" class="campo" formControlName="orden" min="1"
+                [placeholder]="preguntas.length + 1">
+              <small class="error"
+                *ngIf="formularioPregunta.get('orden')?.touched && formularioPregunta.get('orden')?.invalid">
+                El orden es obligatorio
+              </small>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <footer class="modal-pie">
+        <button type="button" class="boton boton--secundario" (click)="cerrarModal()">
+          <i class="bi bi-x-lg" aria-hidden="true"></i> Cancelar
+        </button>
+        <button type="button" class="boton boton--primario" (click)="guardarPregunta()"
+          [disabled]="formularioPregunta.invalid || guardando">
+          <i class="bi" aria-hidden="true"
+            [class.bi-arrow-repeat]="guardando"
+            [class.bi-spin]="guardando"
+            [class.bi-check-lg]="!guardando && !modoEdicion"
+            [class.bi-arrow-clockwise]="!guardando && modoEdicion"></i>
+          <span>{{ guardando ? 'Guardando...' : (modoEdicion ? 'Actualizar' : 'Crear') }}</span>
+        </button>
+      </footer>
+    </div>
+  </div>
+</main>

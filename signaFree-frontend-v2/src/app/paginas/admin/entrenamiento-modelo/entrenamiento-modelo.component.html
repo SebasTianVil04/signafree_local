@@ -1,0 +1,927 @@
+<main class="pagina">
+  <header class="encabezado">
+    <h1>
+      <i class="bi bi-brain" aria-hidden="true"></i>
+      <span>Entrenamiento del modelo IA (video LSTM)</span>
+    </h1>
+    <p>Gestiona el dataset de videos, selecciona categorías y entrena modelos de reconocimiento de señas</p>
+  </header>
+
+  <div *ngIf="error" class="aviso aviso--error" role="alert">
+    <i class="bi bi-exclamation-circle aviso-icono" aria-hidden="true"></i>
+    <div class="aviso-cuerpo"><strong>Error:</strong> {{ error }}</div>
+    <button type="button" class="aviso-cerrar" aria-label="Cerrar alerta" (click)="error = null">
+      <i class="bi bi-x-lg" aria-hidden="true"></i>
+    </button>
+  </div>
+
+  <div *ngIf="mensaje && !entrenando" class="aviso aviso--ok" role="status">
+    <i class="bi bi-check-circle aviso-icono" aria-hidden="true"></i>
+    <div class="aviso-cuerpo">
+      <strong>Éxito:</strong>
+      <pre class="aviso-pre">{{ mensaje }}</pre>
+    </div>
+    <button type="button" class="aviso-cerrar" aria-label="Cerrar mensaje" (click)="mensaje = null">
+      <i class="bi bi-x-lg" aria-hidden="true"></i>
+    </button>
+  </div>
+
+  <section *ngIf="entrenando" class="tarjeta tarjeta--entrenando" aria-labelledby="titulo-entrenando">
+    <header class="tarjeta-cabecera">
+      <h2 id="titulo-entrenando" class="tarjeta-titulo">
+        <i class="bi bi-rocket-takeoff" aria-hidden="true"></i>
+        <span>Entrenamiento en progreso</span>
+      </h2>
+    </header>
+
+    <div class="tarjeta-cuerpo">
+      <div class="progreso-bloque">
+        <div class="progreso-cabecera">
+          <strong id="etiqueta-progreso">Progreso general</strong>
+          <span class="insignia insignia--primaria">{{ progresoActual.toFixed(1) }}%</span>
+        </div>
+        <div class="barra" role="progressbar" aria-labelledby="etiqueta-progreso" aria-valuemin="0"
+          aria-valuemax="100" [attr.aria-valuenow]="progresoActual.toFixed(1)">
+          <div class="barra-relleno" [class.barra-relleno--completo]="progresoActual === 100"
+            [style.width.%]="progresoActual">
+            {{ progresoActual.toFixed(1) }}%
+          </div>
+        </div>
+      </div>
+
+      <div class="metricas">
+        <div class="metrica">
+          <p class="metrica-etiqueta"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Época</p>
+          <p class="metrica-valor">{{ epochActual }} / {{ totalEpochs }}</p>
+        </div>
+
+        <div class="metrica" [class.metrica--ok]="accuracyActual > 0.9"
+          [class.metrica--warn]="accuracyActual > 0.7 && accuracyActual <= 0.9"
+          [class.metrica--baja]="accuracyActual <= 0.7">
+          <p class="metrica-etiqueta"><i class="bi bi-graph-up" aria-hidden="true"></i> Val Acc</p>
+          <p class="metrica-valor">{{ accuracyPorcentaje }}</p>
+          <p class="metrica-nivel">
+            <i class="bi" aria-hidden="true" [class.bi-check-circle-fill]="accuracyActual > 0.9"
+              [class.bi-exclamation-triangle-fill]="accuracyActual > 0.7 && accuracyActual <= 0.9"
+              [class.bi-dash-circle]="accuracyActual <= 0.7"></i>
+            <span class="sr-only">{{ accuracyActual > 0.9 ? 'Nivel alto' : (accuracyActual > 0.7 ? 'Nivel medio' : 'Nivel bajo') }}</span>
+          </p>
+        </div>
+
+        <div class="metrica" [class.metrica--ok]="trainAccuracyActual > 0.9"
+          [class.metrica--warn]="trainAccuracyActual > 0.7 && trainAccuracyActual <= 0.9"
+          [class.metrica--baja]="trainAccuracyActual <= 0.7">
+          <p class="metrica-etiqueta"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i> Train Acc</p>
+          <p class="metrica-valor">{{ trainAccuracyPorcentaje }}</p>
+          <p class="metrica-nivel">
+            <i class="bi" aria-hidden="true" [class.bi-check-circle-fill]="trainAccuracyActual > 0.9"
+              [class.bi-exclamation-triangle-fill]="trainAccuracyActual > 0.7 && trainAccuracyActual <= 0.9"
+              [class.bi-dash-circle]="trainAccuracyActual <= 0.7"></i>
+            <span class="sr-only">{{ trainAccuracyActual > 0.9 ? 'Nivel alto' : (trainAccuracyActual > 0.7 ? 'Nivel medio' : 'Nivel bajo') }}</span>
+          </p>
+        </div>
+
+        <div class="metrica">
+          <p class="metrica-etiqueta"><i class="bi bi-activity" aria-hidden="true"></i> Val Loss</p>
+          <p class="metrica-valor">{{ lossFormateado }}</p>
+        </div>
+
+        <div class="metrica">
+          <p class="metrica-etiqueta"><i class="bi bi-activity" aria-hidden="true"></i> Train Loss</p>
+          <p class="metrica-valor">{{ trainLossFormateado }}</p>
+        </div>
+
+        <div class="metrica">
+          <p class="metrica-etiqueta"><i class="bi bi-film" aria-hidden="true"></i> Frames</p>
+          <p class="metrica-valor">{{ framesProcesados }} / {{ totalFrames }}</p>
+        </div>
+      </div>
+
+      <div class="metricas metricas--secundarias">
+        <div class="metrica">
+          <p class="metrica-etiqueta"><i class="bi bi-layers" aria-hidden="true"></i> Clases</p>
+          <p class="metrica-valor">{{ numClases }}</p>
+        </div>
+
+        <div class="metrica">
+          <p class="metrica-etiqueta"><i class="bi bi-clock" aria-hidden="true"></i> Tiempo</p>
+          <p class="metrica-valor">{{ tiempoTranscurrido }}</p>
+        </div>
+
+        <div class="metrica metrica--ancha">
+          <p class="metrica-etiqueta"><i class="bi bi-list-ul" aria-hidden="true"></i> Lista clases</p>
+          <p class="metrica-texto">{{ clasesTexto }}</p>
+        </div>
+      </div>
+
+      <div class="aviso aviso--info aviso--sin-margen" role="status">
+        <span class="spinner" aria-hidden="true"></span>
+        <div class="aviso-cuerpo">
+          <span class="sr-only">Procesando...</span>
+          <strong>Estado:</strong> {{ estadoEntrenamiento }}<br>
+          <small>{{ mensajeProgreso }}</small>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="contenido">
+    <aside class="tarjeta menu">
+      <div class="pestanas" role="tablist" aria-label="Secciones de entrenamiento">
+        <button type="button" role="tab" id="pestana-resumen" class="pestana" aria-controls="panel-resumen"
+          [attr.aria-selected]="seccionActiva === 'resumen'" (click)="cambiarSeccion('resumen')">
+          <i class="bi bi-bar-chart-line" aria-hidden="true"></i>
+          <span>Resumen del dataset</span>
+        </button>
+
+        <button type="button" role="tab" id="pestana-subir" class="pestana" aria-controls="panel-subir"
+          [attr.aria-selected]="seccionActiva === 'subir'" (click)="cambiarSeccion('subir')">
+          <i class="bi bi-cloud-arrow-up" aria-hidden="true"></i>
+          <span>Subir videos</span>
+        </button>
+
+        <button type="button" role="tab" id="pestana-cargar-modelo" class="pestana" aria-controls="panel-cargar-modelo"
+          [attr.aria-selected]="seccionActiva === 'cargar-modelo'" (click)="cambiarSeccion('cargar-modelo')">
+          <i class="bi bi-file-earmark-arrow-up" aria-hidden="true"></i>
+          <span>Cargar modelo preentrenado</span>
+        </button>
+
+        <button type="button" role="tab" id="pestana-entrenar" class="pestana" aria-controls="panel-entrenar"
+          [attr.aria-selected]="seccionActiva === 'entrenar'" (click)="cambiarSeccion('entrenar')">
+          <i class="bi bi-gear" aria-hidden="true"></i>
+          <span>Configurar entrenamiento</span>
+        </button>
+
+        <button type="button" role="tab" id="pestana-asignaciones" class="pestana" aria-controls="panel-asignaciones"
+          [attr.aria-selected]="seccionActiva === 'asignaciones'" (click)="cambiarSeccion('asignaciones')">
+          <i class="bi bi-link-45deg" aria-hidden="true"></i>
+          <span>Modelos por categoría</span>
+        </button>
+
+        <button type="button" role="tab" id="pestana-modelos" class="pestana" aria-controls="panel-modelos"
+          [attr.aria-selected]="seccionActiva === 'modelos'" (click)="cambiarSeccion('modelos')">
+          <i class="bi bi-boxes" aria-hidden="true"></i>
+          <span>Modelos entrenados</span>
+        </button>
+      </div>
+    </aside>
+
+    <div class="paneles">
+
+      <section *ngIf="seccionActiva === 'resumen'" role="tabpanel" id="panel-resumen"
+        aria-labelledby="pestana-resumen" class="panel">
+        <h2 class="sr-only">Resumen del dataset</h2>
+
+        <div class="rejilla-resumen">
+          <article class="tarjeta tarjeta--estado" [class.tarjeta--estado-ok]="obtenerColorEstado() === 'success'"
+            [class.tarjeta--estado-warn]="obtenerColorEstado() === 'warning'"
+            [class.tarjeta--estado-error]="obtenerColorEstado() === 'danger'">
+            <div class="tarjeta-cuerpo">
+              <div class="estado-titulo">
+                <i class="bi bi-bar-chart-line" aria-hidden="true"></i>
+                <h3>Estado del dataset</h3>
+              </div>
+
+              <p class="estado-mensaje">
+                <i class="bi" aria-hidden="true" [class.bi-check-circle-fill]="obtenerColorEstado() === 'success'"
+                  [class.bi-exclamation-triangle-fill]="obtenerColorEstado() === 'warning'"
+                  [class.bi-x-octagon-fill]="obtenerColorEstado() === 'danger'"></i>
+                <span>{{ obtenerMensajeEstado() }}</span>
+              </p>
+
+              <dl class="datos">
+                <div class="dato">
+                  <dt>Total de videos:</dt>
+                  <dd><span class="insignia insignia--primaria">{{ estadisticas?.total_videos || 0 }}</span></dd>
+                </div>
+                <div class="dato">
+                  <dt>Videos aprobados:</dt>
+                  <dd><span class="insignia insignia--ok">{{ estadisticas?.videos_aprobados || 0 }}</span></dd>
+                </div>
+                <div class="dato">
+                  <dt>Frames extraídos:</dt>
+                  <dd><span class="insignia insignia--info">{{ estadisticas?.total_frames || 0 }}</span></dd>
+                </div>
+                <div class="dato">
+                  <dt>Señas únicas:</dt>
+                  <dd><span class="insignia insignia--neutra">{{ estadisticas?.por_sena?.length || 0 }}</span></dd>
+                </div>
+              </dl>
+            </div>
+          </article>
+
+          <article class="tarjeta">
+            <div class="tarjeta-cuerpo">
+              <h3 class="tarjeta-subtitulo">
+                <i class="bi bi-pie-chart" aria-hidden="true"></i>
+                <span>Distribución de videos por seña</span>
+              </h3>
+              <div *ngIf="datosClases.length > 0" class="grafico-contenedor">
+                <app-grafico-estadisticas [datos]="datosClases" [etiquetas]="etiquetasClases"
+                  [titulo]="'Videos por Seña'" [tipo]="'bar'" [color]="'#0072b2'">
+                </app-grafico-estadisticas>
+              </div>
+              <div *ngIf="datosClases.length === 0" class="vacio">
+                <p>No hay datos para mostrar</p>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section *ngIf="seccionActiva === 'subir'" role="tabpanel" id="panel-subir" aria-labelledby="pestana-subir"
+        class="panel">
+        <h2 class="sr-only">Subir videos</h2>
+
+        <article class="tarjeta">
+          <div class="tarjeta-cuerpo">
+            <h3 class="tarjeta-subtitulo">
+              <i class="bi bi-cloud-arrow-up" aria-hidden="true"></i>
+              <span>Subir videos de entrenamiento</span>
+            </h3>
+
+            <div class="rejilla-campos">
+              <div class="campo-grupo">
+                <label class="etiqueta" for="campo-categoria-subida">Categoría</label>
+                <select id="campo-categoria-subida" class="campo" [(ngModel)]="categoriaSeleccionada" required>
+                  <option [value]="null" disabled selected>Selecciona una categoría</option>
+                  <option *ngFor="let categoria of categorias" [value]="categoria.id">
+                    {{ categoria.nombre | titlecase }}<ng-container *ngIf="categoria.descripcion"> - {{ categoria.descripcion }}</ng-container>
+                  </option>
+                </select>
+              </div>
+
+              <div class="campo-grupo">
+                <label class="etiqueta" for="campo-sena-subida">Seña / letra / número</label>
+                <input id="campo-sena-subida" type="text" class="campo campo--mayusculas"
+                  [(ngModel)]="senaSeleccionada" placeholder="Ej: A, HOLA, 1" maxlength="50" autocomplete="off">
+              </div>
+
+              <div class="campo-grupo">
+                <label class="etiqueta" for="campo-videos-subida">Seleccionar videos</label>
+                <input id="campo-videos-subida" type="file" class="campo" (change)="onFileSelect($event)"
+                  accept="video/mp4,video/webm,video/avi" multiple>
+              </div>
+
+              <div class="ancho-completo" *ngIf="archivosSeleccionados.length > 0">
+                <div class="aviso aviso--info aviso--sin-margen" role="status">
+                  <i class="bi bi-info-circle aviso-icono" aria-hidden="true"></i>
+                  <div class="aviso-cuerpo">
+                    <strong>{{ archivosSeleccionados.length }}</strong> video(s) seleccionado(s)
+                  </div>
+                </div>
+              </div>
+
+              <div class="ancho-completo">
+                <button type="button" class="boton boton--primario boton--bloque" (click)="subirVideos()"
+                  [disabled]="!categoriaSeleccionada || !senaSeleccionada || archivosSeleccionados.length === 0 || cargando">
+                  <span *ngIf="!cargando" class="boton-contenido">
+                    <i class="bi bi-cloud-arrow-up" aria-hidden="true"></i> Subir videos
+                  </span>
+                  <span *ngIf="cargando" class="boton-contenido" role="status">
+                    <span class="spinner spinner--mini" aria-hidden="true"></span>
+                    Subiendo...
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <section *ngIf="seccionActiva === 'cargar-modelo'" role="tabpanel" id="panel-cargar-modelo"
+        aria-labelledby="pestana-cargar-modelo" class="panel">
+        <h2 class="sr-only">Cargar modelo preentrenado</h2>
+
+        <article class="tarjeta">
+          <header class="tarjeta-cabecera">
+            <h3 class="tarjeta-titulo">
+              <i class="bi bi-file-earmark-arrow-up" aria-hidden="true"></i>
+              <span>Cargar modelo preentrenado (.pth / .pt)</span>
+            </h3>
+          </header>
+
+          <div class="tarjeta-cuerpo">
+            <div class="rejilla-campos">
+              <div class="campo-grupo ancho-completo">
+                <label class="etiqueta" for="archivoModelo">Archivo del modelo (.pth o .pt)</label>
+                <input type="file" class="campo" id="archivoModelo" (change)="onModeloFileSelect($event)"
+                  accept=".pth,.pt" aria-describedby="ayuda-archivo-modelo">
+                <small id="ayuda-archivo-modelo" class="ayuda-texto">Selecciona un archivo de modelo PyTorch entrenado</small>
+              </div>
+
+              <div class="campo-grupo">
+                <label class="etiqueta" for="campo-nombre-modelo-carga">Nombre del modelo</label>
+                <input id="campo-nombre-modelo-carga" type="text" class="campo" [(ngModel)]="nombreModeloCarga"
+                  placeholder="modelo_senas_v1" autocomplete="off" [disabled]="!archivoModeloSeleccionado">
+              </div>
+
+              <div class="campo-grupo">
+                <label class="etiqueta" for="campo-descripcion-modelo-carga">Descripción (opcional)</label>
+                <input id="campo-descripcion-modelo-carga" type="text" class="campo"
+                  [(ngModel)]="descripcionModeloCarga" placeholder="Modelo entrenado externamente"
+                  autocomplete="off" [disabled]="!archivoModeloSeleccionado">
+              </div>
+
+              <div class="ancho-completo" *ngIf="tieneClasesDetectadas">
+                <div class="aviso aviso--warn aviso--sin-margen" role="status">
+                  <i class="bi bi-lightbulb aviso-icono" aria-hidden="true"></i>
+                  <div class="aviso-cuerpo aviso-cuerpo--fila">
+                    <div class="aviso-texto">
+                      <h4 class="aviso-titulo">¡Clases detectadas automáticamente!</h4>
+                      <p><strong>Clases encontradas:</strong> {{ textoClasesDetectadas }}</p>
+                      <small>Total: {{ clasesDetectadas.length }} clases detectadas</small>
+                    </div>
+                    <button type="button" class="boton boton--secundario boton--pequeno" (click)="usarClasesDetectadas()">
+                      <i class="bi bi-check-lg" aria-hidden="true"></i> Usar clases detectadas
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="campo-grupo ancho-completo">
+                <label class="etiqueta" for="campo-clases-modelo-carga">Clases (JSON array)</label>
+                <textarea id="campo-clases-modelo-carga" class="campo campo--mono" rows="4"
+                  [(ngModel)]="clasesModeloCarga" (blur)="formatearClases()"
+                  placeholder='["hola", "gracias", "adios", "por_favor", "ayuda"]'
+                  aria-describedby="ayuda-clases-modelo-carga" [disabled]="!archivoModeloSeleccionado"></textarea>
+                <div id="ayuda-clases-modelo-carga" class="ayuda-grupo">
+                  <small class="ayuda-texto">
+                    <i class="bi bi-info-circle" aria-hidden="true"></i> Formato: Array JSON de strings. Ejemplo:
+                    <code>["hola", "gracias", "adios"]</code>
+                  </small>
+                  <small class="ayuda-texto">
+                    <i class="bi bi-lightning" aria-hidden="true"></i> <strong>Tip:</strong> Las clases se detectarán
+                    automáticamente después de validar el modelo
+                  </small>
+                </div>
+              </div>
+
+              <div class="ancho-completo acciones">
+                <button type="button" class="boton boton--secundario" (click)="validarModelo()"
+                  [disabled]="!archivoModeloSeleccionado || validandoModelo">
+                  <span *ngIf="!validandoModelo" class="boton-contenido">
+                    <i class="bi bi-check-circle" aria-hidden="true"></i> Validar modelo
+                  </span>
+                  <span *ngIf="validandoModelo" class="boton-contenido" role="status">
+                    <span class="spinner spinner--mini" aria-hidden="true"></span>
+                    Validando...
+                  </span>
+                </button>
+
+                <button type="button" class="boton boton--secundario" (click)="formatearClases()"
+                  [disabled]="!clasesModeloCarga">
+                  <i class="bi bi-code-slash" aria-hidden="true"></i> Formatear JSON
+                </button>
+
+                <button type="button" class="boton boton--primario" (click)="cargarModelo()"
+                  [disabled]="!archivoModeloSeleccionado || !nombreModeloCarga || !clasesModeloCarga || cargandoModelo">
+                  <span *ngIf="!cargandoModelo" class="boton-contenido">
+                    <i class="bi bi-upload" aria-hidden="true"></i> Cargar modelo
+                  </span>
+                  <span *ngIf="cargandoModelo" class="boton-contenido" role="status">
+                    <span class="spinner spinner--mini" aria-hidden="true"></span>
+                    Cargando...
+                  </span>
+                </button>
+              </div>
+
+              <div class="ancho-completo" *ngIf="resultadoValidacion">
+                <div class="aviso aviso--sin-margen" [class.aviso--ok]="resultadoValidacion.valido"
+                  [class.aviso--error]="!resultadoValidacion.valido"
+                  [attr.role]="resultadoValidacion.valido ? 'status' : 'alert'">
+                  <i class="bi aviso-icono" aria-hidden="true" [class.bi-check-circle-fill]="resultadoValidacion.valido"
+                    [class.bi-x-circle-fill]="!resultadoValidacion.valido"></i>
+                  <div class="aviso-cuerpo">
+                    <h4 class="aviso-titulo">{{ resultadoValidacion.valido ? 'Modelo válido' : 'Modelo inválido' }}</h4>
+                    <hr class="aviso-separador">
+                    <div *ngIf="resultadoValidacion.valido" class="rejilla-doble">
+                      <div>
+                        <p><strong>Tipo:</strong> {{ resultadoValidacion.tipo || 'No especificado' }}</p>
+                        <p><strong>Tamaño:</strong> {{ resultadoValidacion.tamano_mb || 'N/A' }} MB</p>
+                        <p><strong>Estructura:</strong> {{ resultadoValidacion.estructura || 'No especificada' }}</p>
+                      </div>
+                      <div>
+                        <p *ngIf="resultadoValidacion.num_parametros">
+                          <strong>Parámetros:</strong> {{ resultadoValidacion.num_parametros }}
+                        </p>
+                        <p *ngIf="tieneClasesDetectadas">
+                          <strong>Clases detectadas:</strong> {{ clasesDetectadas.length }}
+                        </p>
+                        <p>
+                          <i class="bi bi-check-lg" aria-hidden="true"></i> El modelo es compatible con el sistema
+                        </p>
+                      </div>
+                    </div>
+                    <div *ngIf="!resultadoValidacion.valido">
+                      <p><strong>Error:</strong> {{ resultadoValidacion.error }}</p>
+                      <p>Por favor, verifica que el archivo sea un modelo PyTorch válido.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <section *ngIf="seccionActiva === 'entrenar'" role="tabpanel" id="panel-entrenar"
+        aria-labelledby="pestana-entrenar" class="panel">
+        <h2 class="sr-only">Configurar entrenamiento</h2>
+
+        <article class="tarjeta">
+          <div class="tarjeta-cuerpo">
+            <h3 class="tarjeta-subtitulo">
+              <i class="bi bi-gear" aria-hidden="true"></i>
+              <span>Configuración de entrenamiento</span>
+            </h3>
+
+            <div class="rejilla-campos bloque-separado">
+              <div class="campo-grupo">
+                <label class="etiqueta" for="campo-nombre-modelo">Nombre del modelo (obligatorio)</label>
+                <input id="campo-nombre-modelo" type="text" class="campo" [(ngModel)]="configuracion.nombre_modelo"
+                  placeholder="modelo_video_custom" autocomplete="off">
+              </div>
+
+              <div class="campo-grupo">
+                <label class="etiqueta" for="campo-epocas">Épocas de entrenamiento</label>
+                <input id="campo-epocas" type="number" class="campo" [(ngModel)]="configuracion.epochs" min="10"
+                  max="200" aria-describedby="ayuda-epocas">
+                <small id="ayuda-epocas" class="ayuda-texto">Recomendado: 50-100 épocas</small>
+              </div>
+            </div>
+
+            <div class="bloque-separado">
+              <p class="etiqueta" id="etiqueta-categorias-entrenar">Seleccionar categorías para entrenar</p>
+
+              <div class="acciones acciones--izquierda">
+                <button type="button" class="boton boton--secundario boton--pequeno"
+                  (click)="seleccionarTodasCategorias()">
+                  <i class="bi bi-check-all" aria-hidden="true"></i> Seleccionar todas
+                </button>
+                <button type="button" class="boton boton--secundario boton--pequeno"
+                  (click)="deseleccionarTodasCategorias()">
+                  <i class="bi bi-x-circle" aria-hidden="true"></i> Deseleccionar todas
+                </button>
+              </div>
+
+              <div *ngIf="categorias.length === 0" class="aviso aviso--warn" role="status">
+                <i class="bi bi-exclamation-triangle aviso-icono" aria-hidden="true"></i>
+                <div class="aviso-cuerpo">No hay categorías disponibles</div>
+              </div>
+
+              <div *ngIf="categorias.length > 0" class="rejilla-opciones" role="group"
+                aria-labelledby="etiqueta-categorias-entrenar">
+                <div *ngFor="let categoria of categorias" class="opcion"
+                  [class.opcion--marcada]="estaCategoriaSeleccionada(categoria.id)">
+                  <input class="interruptor" type="checkbox" role="switch" [id]="'categoria-' + categoria.id"
+                    [checked]="estaCategoriaSeleccionada(categoria.id)"
+                    (click)="toggleCategoriaParaEntrenamiento(categoria.id)">
+                  <label class="opcion-etiqueta" [for]="'categoria-' + categoria.id">
+                    <strong>{{ categoria.nombre | titlecase }}</strong>
+                    <span class="ayuda-texto">{{ categoria.total_videos }} videos</span>
+                  </label>
+                </div>
+              </div>
+
+              <div *ngIf="configuracion.categoria_ids.length > 0" class="aviso aviso--info" role="status">
+                <i class="bi bi-info-circle aviso-icono" aria-hidden="true"></i>
+                <div class="aviso-cuerpo">
+                  <strong>{{ configuracion.categoria_ids.length }}</strong> categoría(s) seleccionada(s)
+                </div>
+              </div>
+            </div>
+
+            <div class="bloque-accion">
+              <button type="button" class="boton boton--primario boton--bloque" (click)="iniciarEntrenamiento()"
+                [disabled]="entrenando || configuracion.categoria_ids.length === 0 || totalVideosAprobados < 5">
+                <i class="bi bi-play-circle" aria-hidden="true"></i> Iniciar entrenamiento
+              </button>
+              <small class="ayuda-texto ayuda-texto--centro">El entrenamiento puede tardar varios minutos</small>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <section *ngIf="seccionActiva === 'asignaciones'" role="tabpanel" id="panel-asignaciones"
+        aria-labelledby="pestana-asignaciones" class="panel">
+        <h2 class="sr-only">Modelos por categoría</h2>
+
+        <article class="tarjeta tarjeta--separada">
+          <div class="tarjeta-cuerpo">
+            <div class="cabecera-accion">
+              <div class="cabecera-accion-texto">
+                <h3 class="tarjeta-subtitulo">
+                  <i class="bi bi-link-45deg" aria-hidden="true"></i>
+                  <span>Gestión de modelos por categoría</span>
+                </h3>
+                <p class="texto-suave">
+                  Asigna modelos específicos a cada categoría para mejorar la precisión del reconocimiento
+                </p>
+              </div>
+              <button type="button" class="boton boton--primario" (click)="abrirModalAsignacion()">
+                <i class="bi bi-gear" aria-hidden="true"></i> Configurar asignaciones
+              </button>
+            </div>
+          </div>
+        </article>
+
+        <article class="tarjeta">
+          <div class="tarjeta-cuerpo">
+            <h3 class="tarjeta-subtitulo">
+              <i class="bi bi-list-check" aria-hidden="true"></i>
+              <span>Estado de asignaciones</span>
+            </h3>
+
+            <div class="tabla-contenedor">
+              <table class="tabla">
+                <caption class="sr-only">Estado de asignación de modelos por categoría</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Categoría</th>
+                    <th scope="col">Modelo asignado</th>
+                    <th scope="col">Estado</th>
+                    <th scope="col">Accuracy</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let categoria of categoriasConModelos">
+                    <td><strong>{{ categoria.nombre }}</strong></td>
+                    <td>
+                      <span *ngIf="categoria.tiene_modelo" class="insignia insignia--primaria">
+                        {{ categoria.modelo_nombre }}
+                      </span>
+                      <span *ngIf="!categoria.tiene_modelo" class="texto-suave">
+                        <i class="bi bi-dash-circle" aria-hidden="true"></i> Sin asignar
+                      </span>
+                    </td>
+                    <td>
+                      <span *ngIf="categoria.tiene_modelo && categoria.modelo_activo" class="estado-icono estado-icono--ok">
+                        <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+                        <span class="sr-only">Modelo activo</span>
+                      </span>
+                      <span *ngIf="categoria.tiene_modelo && !categoria.modelo_activo"
+                        class="estado-icono estado-icono--warn">
+                        <i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i>
+                        <span class="sr-only">Modelo inactivo</span>
+                      </span>
+                      <span *ngIf="!categoria.tiene_modelo" class="estado-icono estado-icono--neutro">
+                        <i class="bi bi-x-circle" aria-hidden="true"></i>
+                        <span class="sr-only">Sin modelo</span>
+                      </span>
+                    </td>
+                    <td>
+                      <span *ngIf="categoria.modelo_accuracy">
+                        {{ (categoria.modelo_accuracy * 100).toFixed(2) }}%
+                      </span>
+                      <span *ngIf="!categoria.modelo_accuracy" class="texto-suave">N/A</span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <section *ngIf="seccionActiva === 'modelos'" role="tabpanel" id="panel-modelos" aria-labelledby="pestana-modelos"
+        class="panel">
+        <h2 class="sr-only">Modelos entrenados</h2>
+
+        <article class="tarjeta">
+          <div class="tarjeta-cuerpo">
+            <div class="cabecera-accion cabecera-accion--centro">
+              <h3 class="tarjeta-subtitulo tarjeta-subtitulo--sin-margen">
+                <i class="bi bi-boxes" aria-hidden="true"></i>
+                <span>Modelos entrenados</span>
+              </h3>
+
+              <div class="interruptor-grupo">
+                <input class="interruptor" type="checkbox" role="switch" id="modoEnsemble" [checked]="modoEnsemble"
+                  (click)="toggleModoEnsemble()">
+                <label class="etiqueta etiqueta--en-linea" for="modoEnsemble">
+                  <i class="bi bi-diagram-3" aria-hidden="true"></i> Modo ensemble
+                </label>
+              </div>
+            </div>
+
+            <section *ngIf="modoEnsemble" class="panel-ensemble" aria-labelledby="titulo-ensemble">
+              <header class="tarjeta-cabecera tarjeta-cabecera--warn">
+                <h4 id="titulo-ensemble" class="tarjeta-titulo">
+                  <i class="bi bi-gear" aria-hidden="true"></i>
+                  <span>Configuración ensemble</span>
+                </h4>
+              </header>
+              <div class="tarjeta-cuerpo">
+                <p class="texto-suave">
+                  Selecciona al menos 2 modelos y asigna pesos para crear un ensemble.
+                  Los modelos se combinarán para mejorar la precisión.
+                </p>
+
+                <div class="rejilla-opciones" *ngIf="modelos.length > 0">
+                  <div *ngFor="let modelo of modelos" class="opcion opcion--modelo"
+                    [class.opcion--marcada]="estaModeloSeleccionadoEnsemble(modelo.nombre)">
+                    <div class="opcion-contenido">
+                      <div class="opcion-fila">
+                        <input class="casilla" type="checkbox" [id]="'ensemble-' + modelo.nombre"
+                          [checked]="estaModeloSeleccionadoEnsemble(modelo.nombre)"
+                          (change)="toggleModeloEnsemble(modelo.nombre)">
+                        <label class="opcion-etiqueta opcion-etiqueta--negrita" [for]="'ensemble-' + modelo.nombre">
+                          {{ modelo.nombre }}
+                        </label>
+                      </div>
+
+                      <div class="insignias">
+                        <span class="insignia insignia--primaria">{{ modelo.accuracy_porcentaje }}</span>
+                        <span class="insignia insignia--neutra">{{ modelo.num_clases }} clases</span>
+                      </div>
+
+                      <div *ngIf="estaModeloSeleccionadoEnsemble(modelo.nombre)" class="campo-grupo">
+                        <label class="etiqueta etiqueta--pequena" [for]="'peso-' + modelo.nombre">Peso:</label>
+                        <input [id]="'peso-' + modelo.nombre" type="number" class="campo" min="0.1" max="10"
+                          step="0.1" [(ngModel)]="pesosEnsemble[modelo.nombre]"
+                          (change)="actualizarPesoEnsemble(modelo.nombre, $event)" placeholder="1.0">
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div *ngIf="modelos.length === 0" class="aviso aviso--info" role="status">
+                  <i class="bi bi-info-circle aviso-icono" aria-hidden="true"></i>
+                  <div class="aviso-cuerpo">No hay modelos disponibles para ensemble</div>
+                </div>
+
+                <div *ngIf="modelosSeleccionadosEnsemble.length > 0">
+                  <div class="aviso aviso--info" role="status">
+                    <i class="bi bi-list-check aviso-icono" aria-hidden="true"></i>
+                    <div class="aviso-cuerpo">
+                      <h4 class="aviso-titulo">Resumen del ensemble</h4>
+                      <p>
+                        <strong>{{ modelosSeleccionadosEnsemble.length }}</strong> modelo(s) seleccionado(s):
+                      </p>
+                      <ul class="lista">
+                        <li *ngFor="let nombre of modelosSeleccionadosEnsemble">
+                          {{ nombre }}: peso {{ (pesosEnsemble[nombre] || 1.0).toFixed(1) }}
+                        </li>
+                      </ul>
+                      <small>Los pesos se normalizarán automáticamente para sumar 1.0</small>
+                    </div>
+                  </div>
+
+                  <div class="acciones acciones--izquierda">
+                    <button type="button" class="boton boton--primario" (click)="aplicarEnsemble()"
+                      [disabled]="modelosSeleccionadosEnsemble.length < 2 || configurandoEnsemble">
+                      <span *ngIf="!configurandoEnsemble" class="boton-contenido">
+                        <i class="bi bi-check-lg" aria-hidden="true"></i> Aplicar ensemble
+                      </span>
+                      <span *ngIf="configurandoEnsemble" class="boton-contenido" role="status">
+                        <span class="spinner spinner--mini" aria-hidden="true"></span>
+                        Configurando...
+                      </span>
+                    </button>
+
+                    <button type="button" class="boton boton--secundario" (click)="limpiarSeleccionEnsemble()">
+                      <i class="bi bi-x-circle" aria-hidden="true"></i> Limpiar
+                    </button>
+
+                    <button type="button" class="boton boton--peligro" (click)="desactivarTodosModelos()">
+                      <i class="bi bi-power" aria-hidden="true"></i> Desactivar todos
+                    </button>
+                  </div>
+                </div>
+
+                <div *ngIf="modelosSeleccionadosEnsemble.length === 0 && modoEnsemble" class="aviso aviso--warn"
+                  role="status">
+                  <i class="bi bi-exclamation-triangle aviso-icono" aria-hidden="true"></i>
+                  <div class="aviso-cuerpo">Selecciona al menos 2 modelos para crear un ensemble</div>
+                </div>
+              </div>
+            </section>
+
+            <div *ngIf="modelos.length === 0" class="vacio">
+              <p><i class="bi bi-inbox" aria-hidden="true"></i> No hay modelos disponibles</p>
+            </div>
+
+            <div *ngIf="modelos.length > 0" class="tabla-contenedor">
+              <table class="tabla tabla--modelos">
+                <caption class="sr-only">Modelos entrenados disponibles</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Nombre</th>
+                    <th scope="col" class="oculta-md">Origen</th>
+                    <th scope="col" class="oculta-lg">Fecha</th>
+                    <th scope="col">Accuracy</th>
+                    <th scope="col" class="oculta-sm">Clases</th>
+                    <th scope="col">Estado</th>
+                    <th scope="col" class="texto-derecha">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let modelo of modelos" [class.fila-activa]="modelo.activo"
+                    [class.fila-ensemble]="modoEnsemble && estaModeloSeleccionadoEnsemble(modelo.nombre)">
+                    <td class="celda-nombre">
+                      <strong>{{ modelo.nombre }}</strong>
+                      <br>
+                      <small class="texto-suave" *ngIf="modelo.descripcion">{{ modelo.descripcion }}</small>
+                    </td>
+                    <td class="oculta-md">
+                      <span class="insignia insignia--info">{{ etiquetaOrigen(modelo.origen) }}</span>
+                    </td>
+                    <td class="oculta-lg">
+                      <small>{{ modelo.fecha_entrenamiento | date:'short' }}</small>
+                    </td>
+                    <td>
+                      <span class="insignia insignia--primaria">{{ modelo.accuracy_porcentaje }}</span>
+                    </td>
+                    <td class="oculta-sm">
+                      <span class="insignia insignia--neutra">{{ modelo.num_clases || 'N/A' }}</span>
+                    </td>
+                    <td>
+                      <span class="insignia" [class.insignia--ok]="modelo.activo"
+                        [class.insignia--neutra]="!modelo.activo">
+                        <i class="bi" aria-hidden="true" [class.bi-check-circle-fill]="modelo.activo"
+                          [class.bi-pause-circle]="!modelo.activo"></i>
+                        {{ modelo.estado_texto }}
+                      </span>
+                      <span *ngIf="modoEnsemble && estaModeloSeleccionadoEnsemble(modelo.nombre)"
+                        class="insignia insignia--warn">
+                        <i class="bi bi-diagram-3" aria-hidden="true"></i>
+                        <span class="sr-only">Seleccionado para ensemble</span>
+                      </span>
+                    </td>
+                    <td>
+                      <div class="acciones-modelo">
+                        <button type="button" class="boton boton--secundario boton--pequeno"
+                          (click)="alternarEstado(modelo)" [disabled]="modoEnsemble"
+                          [attr.aria-label]="modelo.activo ? 'Desactivar' : 'Activar'"
+                          [title]="modelo.activo ? 'Desactivar' : 'Activar'">
+                          <i class="bi" aria-hidden="true" [class.bi-play-fill]="!modelo.activo"
+                            [class.bi-pause-fill]="modelo.activo"></i>
+                          <span class="texto-xl">{{ modelo.activo ? 'Desactivar' : 'Activar' }}</span>
+                        </button>
+
+                        <button type="button" class="boton boton--peligro boton--pequeno"
+                          (click)="eliminarModelo(modelo, false)"
+                          [disabled]="modoEnsemble && estaModeloSeleccionadoEnsemble(modelo.nombre)"
+                          aria-label="Eliminar" title="Eliminar">
+                          <i class="bi bi-trash" aria-hidden="true"></i>
+                          <span class="texto-xl">Eliminar</span>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div *ngIf="ensembleActivo.length > 1" class="bloque-superior">
+              <div class="aviso aviso--info aviso--sin-margen" role="status">
+                <i class="bi bi-diagram-3 aviso-icono" aria-hidden="true"></i>
+                <div class="aviso-cuerpo">
+                  <h4 class="aviso-titulo">Ensemble activo</h4>
+                  <p>
+                    <strong>{{ ensembleActivo.length }}</strong> modelo(s) activo(s) en ensemble:
+                  </p>
+                  <ul class="lista">
+                    <li *ngFor="let modelo of ensembleActivo">
+                      {{ modelo.nombre }} (peso: {{ modelo.peso.toFixed(2) }}, accuracy:
+                      {{ (modelo.accuracy * 100).toFixed(1) }}%)
+                    </li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+      </section>
+
+    </div>
+  </div>
+
+  <div *ngIf="mostrarModalAsignacion" class="modal-capa" (keydown.escape)="cerrarModalAsignacion()">
+    <button type="button" class="modal-fondo" tabindex="-1" aria-hidden="true"
+      (click)="cerrarModalAsignacion()"></button>
+
+    <div class="modal-dialogo" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-asignacion">
+      <header class="modal-cabecera">
+        <h2 id="titulo-modal-asignacion" class="modal-titulo">
+          <i class="bi bi-link-45deg" aria-hidden="true"></i>
+          <span>Asignar modelos a categorías</span>
+        </h2>
+        <button type="button" class="aviso-cerrar" aria-label="Cerrar ventana" (click)="cerrarModalAsignacion()">
+          <i class="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
+      </header>
+
+      <div class="modal-cuerpo">
+        <div class="aviso aviso--info">
+          <i class="bi bi-info-circle aviso-icono" aria-hidden="true"></i>
+          <div class="aviso-cuerpo">
+            <h3 class="aviso-titulo">¿Por qué asignar modelos específicos?</h3>
+            <p>Cada categoría puede usar un modelo especializado para mejorar la precisión:</p>
+            <ul class="lista">
+              <li><strong>Abecedario</strong> → Modelo entrenado solo con letras</li>
+              <li><strong>Números</strong> → Modelo entrenado solo con dígitos</li>
+              <li><strong>Saludos</strong> → Modelo entrenado con palabras completas</li>
+            </ul>
+          </div>
+        </div>
+
+        <div *ngIf="cargando" class="vacio" role="status">
+          <span class="spinner" aria-hidden="true"></span>
+          <p>Cargando datos...</p>
+        </div>
+
+        <div *ngIf="!cargando">
+          <div class="tabla-contenedor">
+            <table class="tabla tabla--asignacion">
+              <caption class="sr-only">Asignación de modelos por categoría</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Categoría</th>
+                  <th scope="col" class="oculta-md">Modelo actual</th>
+                  <th scope="col">Nuevo modelo</th>
+                  <th scope="col" class="texto-derecha">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let categoria of categoriasConModelos">
+                  <td>
+                    <div class="categoria-celda">
+                      <i [class]="'bi ' + (categoria.icono || 'bi-folder') + ' icono-categoria'" aria-hidden="true"></i>
+                      <div>
+                        <strong>{{ categoria.nombre }}</strong>
+                        <br>
+                        <small class="texto-suave">{{ categoria.total_lecciones }} lecciones</small>
+                        <div class="solo-movil" *ngIf="categoria.tiene_modelo">
+                          <span class="insignia insignia--ok">{{ categoria.modelo_nombre }}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </td>
+
+                  <td class="oculta-md">
+                    <div *ngIf="categoria.tiene_modelo">
+                      <span class="insignia insignia--ok">{{ categoria.modelo_nombre }}</span>
+                      <br>
+                      <small class="texto-suave">
+                        Accuracy: {{ (categoria.modelo_accuracy * 100).toFixed(1) }}%
+                      </small>
+                    </div>
+                    <div *ngIf="!categoria.tiene_modelo">
+                      <span class="insignia insignia--neutra">Sin modelo asignado</span>
+                    </div>
+                  </td>
+
+                  <td>
+                    <label class="sr-only" [for]="'modelo-categoria-' + categoria.id">
+                      Nuevo modelo para {{ categoria.nombre }}
+                    </label>
+                    <select class="campo" [id]="'modelo-categoria-' + categoria.id"
+                      [value]="obtenerModeloSeleccionado(categoria.id) || ''"
+                      (change)="seleccionarModeloParaCategoria(categoria.id, $any($event.target).value)">
+                      <option value="">Sin cambios</option>
+                      <option value="null">Desasignar modelo</option>
+                      <option *ngFor="let modelo of modelosDisponibles" [value]="modelo.id"
+                        [disabled]="!modelo.activo">
+                        {{ modelo.nombre }}
+                        ({{ modelo.num_clases }} clases, {{ (modelo.accuracy * 100).toFixed(1) }}%)<ng-container *ngIf="!modelo.activo"> - Inactivo</ng-container>
+                      </option>
+                    </select>
+                  </td>
+
+                  <td class="texto-derecha">
+                    <button type="button" class="boton boton--peligro boton--pequeno boton--icono"
+                      *ngIf="categoria.tiene_modelo" (click)="desasignarModeloDeCategoria(categoria.id)"
+                      title="Desasignar modelo actual" aria-label="Desasignar modelo actual">
+                      <i class="bi bi-x-lg" aria-hidden="true"></i>
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="aviso aviso--warn bloque-superior" *ngIf="asignacionesModelo.size > 0" role="status">
+            <i class="bi bi-exclamation-triangle aviso-icono" aria-hidden="true"></i>
+            <div class="aviso-cuerpo">
+              <strong>{{ asignacionesModelo.size }}</strong> cambio(s) pendiente(s)
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <footer class="modal-pie">
+        <button type="button" class="boton boton--secundario" (click)="cerrarModalAsignacion()">
+          Cancelar
+        </button>
+
+        <button type="button" class="boton boton--primario" (click)="aplicarAsignacionesModelos()"
+          [disabled]="asignacionesModelo.size === 0 || cargando">
+          <i class="bi bi-check-lg" aria-hidden="true"></i>
+          Aplicar cambios ({{ asignacionesModelo.size }})
+        </button>
+      </footer>
+    </div>
+  </div>
+</main>

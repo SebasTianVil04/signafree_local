@@ -1,0 +1,167 @@
+<main class="perfil-container">
+  <section class="perfil-card" aria-labelledby="perfil-titulo">
+    <header class="perfil-header">
+      <div class="avatar-section">
+        <div class="avatar-large" aria-hidden="true">{{ iniciales }}</div>
+        <div class="usuario-info">
+          <h1 id="perfil-titulo" class="usuario-nombre">{{ usuario()?.nombre_usuario }}</h1>
+          <p class="usuario-email">{{ usuario()?.email }}</p>
+          <span class="usuario-badge" [class.admin-badge]="usuario()?.es_admin">{{ nombreRol }}</span>
+        </div>
+      </div>
+      <button *ngIf="!editando" type="button" class="btn-editar" (click)="toggleEditar()">Editar perfil</button>
+    </header>
+
+    <div class="perfil-divider"></div>
+
+    <section class="perfil-section" aria-labelledby="cuenta-titulo">
+      <h2 id="cuenta-titulo" class="section-title">Información de la cuenta</h2>
+
+      <form [formGroup]="perfilForm" novalidate>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="estado-cuenta" class="form-label">Estado de la cuenta</label>
+            <input type="text" id="estado-cuenta" [value]="estadoCuenta" class="form-input" readonly />
+          </div>
+
+          <div class="form-group">
+            <label for="estado-verificacion" class="form-label">Verificación</label>
+            <input type="text" id="estado-verificacion" [value]="estadoVerificacion" class="form-input" readonly />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="perfil-email" class="form-label">Correo electrónico</label>
+          <input type="email" id="perfil-email" [value]="usuario()?.email" class="form-input" readonly
+            aria-describedby="email-help" />
+          <p id="email-help" class="help-text">No se puede modificar</p>
+        </div>
+
+        <div class="form-group">
+          <label for="nombre_usuario" class="form-label">Nombre de usuario *</label>
+          <input type="text" id="nombre_usuario" formControlName="nombre_usuario" class="form-input"
+            autocomplete="username"
+            [class.input-error]="perfilForm.get('nombre_usuario')?.invalid && perfilForm.get('nombre_usuario')?.touched"
+            [attr.aria-invalid]="perfilForm.get('nombre_usuario')?.invalid && perfilForm.get('nombre_usuario')?.touched ? 'true' : null"
+            [attr.aria-describedby]="perfilForm.get('nombre_usuario')?.invalid && perfilForm.get('nombre_usuario')?.touched ? 'usuario-error' : (editando ? 'usuario-help' : null)"
+            placeholder="usuario_123" />
+          <p id="usuario-help" class="help-text" *ngIf="editando">
+            Entre 3 y 30 caracteres: letras, números y guion bajo (_)
+          </p>
+          <div id="usuario-error"
+            *ngIf="perfilForm.get('nombre_usuario')?.invalid && perfilForm.get('nombre_usuario')?.touched"
+            class="error-message">
+            <span *ngIf="perfilForm.get('nombre_usuario')?.errors?.['required']">Este campo es obligatorio.</span>
+            <span
+              *ngIf="perfilForm.get('nombre_usuario')?.errors?.['minlength'] || perfilForm.get('nombre_usuario')?.errors?.['maxlength']">
+              Debe tener entre 3 y 30 caracteres.
+            </span>
+            <span *ngIf="perfilForm.get('nombre_usuario')?.errors?.['pattern']">
+              Solo letras, números y guion bajo (_).
+            </span>
+          </div>
+        </div>
+
+        <div class="form-actions" *ngIf="editando">
+          <button type="button" class="btn-cancelar" (click)="toggleEditar()" [disabled]="guardandoPerfil()">
+            Cancelar
+          </button>
+          <button type="button" class="btn-guardar" (click)="guardarCambios()" [disabled]="guardandoPerfil()"
+            [attr.aria-busy]="guardandoPerfil()">
+            <span *ngIf="!guardandoPerfil()">Guardar cambios</span>
+            <span *ngIf="guardandoPerfil()">Guardando...</span>
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <div class="perfil-divider"></div>
+
+    <section class="perfil-section" aria-labelledby="seguridad-titulo">
+      <div class="section-header">
+        <h2 id="seguridad-titulo" class="section-title">Seguridad</h2>
+        <button type="button" class="btn-cambiar-password" (click)="toggleCambiarPassword()"
+          [attr.aria-expanded]="cambiandoPassword">
+          {{ cambiandoPassword ? 'Cancelar' : 'Cambiar contraseña' }}
+        </button>
+      </div>
+
+      <div class="password-section" *ngIf="cambiandoPassword">
+        <form [formGroup]="passwordForm" novalidate>
+          <div class="form-group">
+            <label for="password_actual" class="form-label">Contraseña actual *</label>
+            <div class="password-wrapper">
+              <input [type]="mostrarPasswordActual ? 'text' : 'password'" id="password_actual"
+                formControlName="password_actual" class="form-input has-toggle" autocomplete="current-password"
+                [class.input-error]="passwordForm.get('password_actual')?.invalid && passwordForm.get('password_actual')?.touched"
+                [attr.aria-invalid]="passwordForm.get('password_actual')?.invalid && passwordForm.get('password_actual')?.touched ? 'true' : null"
+                [attr.aria-describedby]="passwordForm.get('password_actual')?.invalid && passwordForm.get('password_actual')?.touched ? 'actual-error' : null"
+                placeholder="Ingresa tu contraseña actual" />
+              <button type="button" class="password-toggle" (click)="mostrarPasswordActual = !mostrarPasswordActual"
+                [attr.aria-pressed]="mostrarPasswordActual"
+                [attr.aria-label]="mostrarPasswordActual ? 'Ocultar contraseña actual' : 'Mostrar contraseña actual'">
+                {{ mostrarPasswordActual ? 'Ocultar' : 'Mostrar' }}
+              </button>
+            </div>
+            <div id="actual-error" class="error-message"
+              *ngIf="passwordForm.get('password_actual')?.invalid && passwordForm.get('password_actual')?.touched">
+              <span>La contraseña actual es requerida</span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="password_nueva" class="form-label">Nueva contraseña *</label>
+            <div class="password-wrapper">
+              <input [type]="mostrarPasswordNueva ? 'text' : 'password'" id="password_nueva"
+                formControlName="password_nueva" class="form-input has-toggle" autocomplete="new-password"
+                [class.input-error]="passwordForm.get('password_nueva')?.invalid && passwordForm.get('password_nueva')?.touched"
+                [attr.aria-invalid]="passwordForm.get('password_nueva')?.invalid && passwordForm.get('password_nueva')?.touched ? 'true' : null"
+                [attr.aria-describedby]="passwordForm.get('password_nueva')?.invalid && passwordForm.get('password_nueva')?.touched ? 'nueva-error' : null"
+                placeholder="Crea una nueva contraseña" />
+              <button type="button" class="password-toggle" (click)="mostrarPasswordNueva = !mostrarPasswordNueva"
+                [attr.aria-pressed]="mostrarPasswordNueva"
+                [attr.aria-label]="mostrarPasswordNueva ? 'Ocultar nueva contraseña' : 'Mostrar nueva contraseña'">
+                {{ mostrarPasswordNueva ? 'Ocultar' : 'Mostrar' }}
+              </button>
+            </div>
+            <div id="nueva-error" class="error-message"
+              *ngIf="passwordForm.get('password_nueva')?.invalid && passwordForm.get('password_nueva')?.touched">
+              <ul class="password-requirements" *ngIf="obtenerErroresPassword().length > 0">
+                <li *ngFor="let error of obtenerErroresPassword()">{{ error }}</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="confirmar_password" class="form-label">Confirmar nueva contraseña *</label>
+            <div class="password-wrapper">
+              <input [type]="mostrarPasswordConfirmar ? 'text' : 'password'" id="confirmar_password"
+                formControlName="confirmar_password" class="form-input has-toggle" autocomplete="new-password"
+                [class.input-error]="(passwordForm.get('confirmar_password')?.invalid || passwordForm.errors?.['passwordsNoCoinciden']) && passwordForm.get('confirmar_password')?.touched"
+                [attr.aria-invalid]="(passwordForm.get('confirmar_password')?.invalid || passwordForm.errors?.['passwordsNoCoinciden']) && passwordForm.get('confirmar_password')?.touched ? 'true' : null"
+                [attr.aria-describedby]="passwordForm.get('confirmar_password')?.touched && passwordForm.errors?.['passwordsNoCoinciden'] ? 'confirmar-error' : null"
+                placeholder="Repite la nueva contraseña" />
+              <button type="button" class="password-toggle"
+                (click)="mostrarPasswordConfirmar = !mostrarPasswordConfirmar"
+                [attr.aria-pressed]="mostrarPasswordConfirmar"
+                [attr.aria-label]="mostrarPasswordConfirmar ? 'Ocultar confirmación' : 'Mostrar confirmación'">
+                {{ mostrarPasswordConfirmar ? 'Ocultar' : 'Mostrar' }}
+              </button>
+            </div>
+            <div id="confirmar-error" class="error-message"
+              *ngIf="passwordForm.get('confirmar_password')?.touched && passwordForm.errors?.['passwordsNoCoinciden']">
+              <span>Las contraseñas no coinciden</span>
+            </div>
+          </div>
+
+          <button type="button" class="btn-guardar btn-block" (click)="cambiarPassword()"
+            [disabled]="cambiandoPasswordEnCurso() || passwordForm.invalid"
+            [attr.aria-busy]="cambiandoPasswordEnCurso()">
+            <span *ngIf="!cambiandoPasswordEnCurso()">Cambiar contraseña</span>
+            <span *ngIf="cambiandoPasswordEnCurso()">Cambiando...</span>
+          </button>
+        </form>
+      </div>
+    </section>
+  </section>
+</main>

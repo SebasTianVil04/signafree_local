@@ -1,0 +1,79 @@
+<div class="resultado-container" *ngIf="resultado">
+  <section class="resultado-card" aria-labelledby="titulo-resultado">
+    <button type="button" class="btn-close" (click)="onCerrar()" aria-label="Cerrar resultado">
+      <i class="fas fa-times" aria-hidden="true"></i>
+    </button>
+
+    <div class="resultado-header">
+      <div class="icono-resultado"
+           [class.nivel-alto]="nivelConfianza === 'alto'"
+           [class.nivel-medio]="nivelConfianza === 'medio'"
+           [class.nivel-bajo]="nivelConfianza === 'bajo'">
+        <i class="fas fa-hand-paper" aria-hidden="true"></i>
+      </div>
+      <h2 id="titulo-resultado">{{ resultado.senaDetectada }}</h2>
+      <p class="mensaje-confianza">{{ mensajeConfianza }}</p>
+    </div>
+
+    <div class="confianza-section">
+      <div class="confianza-label">
+        <span>Nivel de confianza</span>
+        <span class="confianza-porcentaje">{{ (resultado.confianza * 100).toFixed(1) }}%</span>
+      </div>
+
+      <div class="confianza-barra"
+           role="progressbar"
+           aria-label="Nivel de confianza"
+           aria-valuemin="0"
+           aria-valuemax="100"
+           [attr.aria-valuenow]="(resultado.confianza * 100).toFixed(0)">
+        <div class="confianza-fill" [style.width.%]="resultado.confianza * 100"></div>
+      </div>
+
+      <ul class="confianza-indicadores">
+        <li class="indicador bajo" [class.active]="nivelConfianza === 'bajo'" [attr.aria-current]="nivelConfianza === 'bajo' ? 'true' : null">
+          <i class="fas fa-check" *ngIf="nivelConfianza === 'bajo'" aria-hidden="true"></i>
+          Bajo
+          <span class="sr-only" *ngIf="nivelConfianza === 'bajo'">(nivel actual)</span>
+        </li>
+        <li class="indicador medio" [class.active]="nivelConfianza === 'medio'" [attr.aria-current]="nivelConfianza === 'medio' ? 'true' : null">
+          <i class="fas fa-check" *ngIf="nivelConfianza === 'medio'" aria-hidden="true"></i>
+          Medio
+          <span class="sr-only" *ngIf="nivelConfianza === 'medio'">(nivel actual)</span>
+        </li>
+        <li class="indicador alto" [class.active]="nivelConfianza === 'alto'" [attr.aria-current]="nivelConfianza === 'alto' ? 'true' : null">
+          <i class="fas fa-check" *ngIf="nivelConfianza === 'alto'" aria-hidden="true"></i>
+          Alto
+          <span class="sr-only" *ngIf="nivelConfianza === 'alto'">(nivel actual)</span>
+        </li>
+      </ul>
+    </div>
+
+    <div class="puntos-section" *ngIf="mostrarPuntos && resultado.puntosMano && resultado.puntosMano.length > 0">
+      <h3>Puntos clave detectados</h3>
+      <app-visualizador-puntos [puntos]="resultado.puntosMano" [ancho]="400" [alto]="300"></app-visualizador-puntos>
+    </div>
+
+    <div class="metadata" *ngIf="resultado.timestamp">
+      <i class="fas fa-clock" aria-hidden="true"></i>
+      <span>{{ resultado.timestamp | date:'short' }}</span>
+    </div>
+
+    <div class="acciones">
+      <button type="button" class="btn btn-primary" (click)="onIntentarNuevamente()">
+        <i class="fas fa-redo" aria-hidden="true"></i> Intentar nuevamente
+      </button>
+      <button type="button" class="btn btn-secondary" (click)="compartirResultado()">
+        <i class="fas fa-share-alt" aria-hidden="true"></i> Compartir
+      </button>
+    </div>
+  </section>
+</div>
+
+<div class="resultado-vacio" *ngIf="!resultado">
+  <div class="vacio-content" role="status">
+    <i class="fas fa-hand-point-up" aria-hidden="true"></i>
+    <h3>No hay resultados</h3>
+    <p>Realiza un reconocimiento para ver los resultados aquí</p>
+  </div>
+</div>

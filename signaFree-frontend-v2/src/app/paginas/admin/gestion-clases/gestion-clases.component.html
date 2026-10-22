@@ -1,0 +1,521 @@
+<main class="pagina">
+  <header class="encabezado">
+    <div class="encabezado-info">
+      <button type="button" class="boton boton--secundario boton--pequeno" (click)="volver()">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i>
+        <span>Volver</span>
+      </button>
+      <div class="encabezado-texto">
+        <h1>Gestión de clases</h1>
+        <div class="subtitulo">
+          <span class="subtitulo-leccion">
+            <i class="bi bi-book" aria-hidden="true"></i>
+            <strong>Lección:</strong> {{ tituloLeccion }}
+          </span>
+          <span class="insignia insignia--info" *ngIf="leccion">
+            <i class="bi bi-tag-fill" aria-hidden="true"></i>
+            <span>{{ categoriaNombre }}</span>
+          </span>
+        </div>
+      </div>
+    </div>
+    <button type="button" class="boton boton--primario" (click)="abrirModalNueva()">
+      <i class="bi bi-plus-circle-fill" aria-hidden="true"></i>
+      <span>Nueva clase</span>
+    </button>
+  </header>
+
+  <div *ngIf="mensaje" class="aviso aviso--ok" role="status">
+    <i class="bi bi-check-circle-fill aviso-icono" aria-hidden="true"></i>
+    <div class="aviso-cuerpo">{{ mensaje }}</div>
+  </div>
+
+  <div *ngIf="error" class="aviso aviso--error" role="alert">
+    <i class="bi bi-exclamation-circle-fill aviso-icono" aria-hidden="true"></i>
+    <div class="aviso-cuerpo">{{ error }}</div>
+  </div>
+
+  <section class="tarjeta" aria-labelledby="titulo-filtros">
+    <div class="tarjeta-cuerpo">
+      <h2 id="titulo-filtros" class="tarjeta-subtitulo">
+        <i class="bi bi-funnel" aria-hidden="true"></i>
+        <span>Filtros</span>
+      </h2>
+
+      <div class="rejilla-filtros">
+        <div class="campo-grupo">
+          <label class="etiqueta" for="filtro-busqueda">
+            <i class="bi bi-search" aria-hidden="true"></i>
+            Buscar
+          </label>
+          <input id="filtro-busqueda" type="search" class="campo" [(ngModel)]="filtros.busqueda"
+            (ngModelChange)="aplicarFiltros()" placeholder="Título, descripción, seña...">
+        </div>
+
+        <div class="campo-grupo">
+          <label class="etiqueta" for="filtro-estado">
+            <i class="bi bi-funnel" aria-hidden="true"></i>
+            Estado
+          </label>
+          <select id="filtro-estado" class="campo" [(ngModel)]="filtros.activa" (change)="aplicarFiltros()">
+            <option [ngValue]="undefined">Todas las clases</option>
+            <option [ngValue]="true">Solo activas</option>
+            <option [ngValue]="false">Solo inactivas</option>
+          </select>
+        </div>
+
+        <div class="campo-grupo campo-grupo--boton">
+          <span class="sr-only">Acciones de filtro</span>
+          <button type="button" class="boton boton--secundario" (click)="limpiarFiltros()">
+            <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+            <span>Limpiar</span>
+          </button>
+        </div>
+      </div>
+
+      <p class="info-resultados" role="status">
+        <i class="bi bi-collection" aria-hidden="true"></i>
+        <strong>{{ clasesFiltradas.length }}</strong> clases
+      </p>
+    </div>
+  </section>
+
+  <div *ngIf="cargando" class="vacio-cargando" role="status">
+    <span class="spinner" aria-hidden="true"></span>
+    <p>Cargando clases...</p>
+  </div>
+
+  <div *ngIf="!cargando" class="tarjeta">
+    <div class="tabla-contenedor">
+      <table class="tabla tabla-clases">
+        <caption class="sr-only">Clases de la lección</caption>
+        <thead>
+          <tr>
+            <th scope="col">Orden</th>
+            <th scope="col">Información</th>
+            <th scope="col">Seña</th>
+            <th scope="col">Video</th>
+            <th scope="col">Duración</th>
+            <th scope="col">Recursos</th>
+            <th scope="col">Práctica</th>
+            <th scope="col">Estado</th>
+            <th scope="col" class="texto-derecha">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let clase of clasesFiltradas">
+            <td data-label="Orden">
+              <span class="badge-orden">{{ clase.orden }}</span>
+            </td>
+
+            <td class="col-titulo">
+              <strong class="titulo-celda">{{ clase.titulo }}</strong>
+              <small class="texto-suave" *ngIf="clase.descripcion">
+                {{ clase.descripcion.length > 60 ? (clase.descripcion | slice:0:60) + '...' : clase.descripcion }}
+              </small>
+            </td>
+
+            <td data-label="Seña">
+              <span class="insignia insignia--info" *ngIf="clase.sena">{{ clase.sena }}</span>
+              <span class="texto-suave" *ngIf="!clase.sena">—</span>
+            </td>
+
+            <td data-label="Video">
+              <span class="insignia insignia--ok" *ngIf="tieneVideoLocal(clase)">
+                <i class="bi bi-file-earmark-play-fill" aria-hidden="true"></i>
+                <span>Archivo propio</span>
+              </span>
+              <span class="insignia" *ngIf="!tieneVideoLocal(clase)"
+                [class.insignia--error]="clase.tipo_video === 'youtube'"
+                [class.insignia--primaria]="clase.tipo_video === 'google_drive'"
+                [class.insignia--info]="clase.tipo_video === 'vimeo'">
+                <i class="bi" aria-hidden="true"
+                  [class.bi-youtube]="clase.tipo_video === 'youtube'"
+                  [class.bi-google]="clase.tipo_video === 'google_drive'"
+                  [class.bi-vimeo]="clase.tipo_video === 'vimeo'"></i>
+                <span>{{ clase.tipo_video === 'youtube' ? 'YouTube' :
+                  clase.tipo_video === 'google_drive' ? 'Drive' : 'Vimeo' }}</span>
+              </span>
+            </td>
+
+            <td data-label="Duración">
+              <span class="duracion">
+                <i class="bi bi-stopwatch" aria-hidden="true"></i>
+                <span>{{ clase.duracion_estimada || 0 }} min</span>
+              </span>
+            </td>
+
+            <td data-label="Recursos">
+              <div class="recursos-grid">
+                <span class="recurso-icono" *ngIf="clase.imagen_referencia" title="Imagen de referencia">
+                  <i class="bi bi-image-fill" aria-hidden="true"></i>
+                  <span class="sr-only">Imagen de referencia</span>
+                </span>
+                <span class="recurso-icono" *ngIf="clase.gif_demostracion" title="GIF demostración">
+                  <i class="bi bi-file-earmark-play-fill" aria-hidden="true"></i>
+                  <span class="sr-only">GIF demostración</span>
+                </span>
+                <span class="recurso-icono" *ngIf="clase.tips" title="Tips disponibles">
+                  <i class="bi bi-lightbulb-fill" aria-hidden="true"></i>
+                  <span class="sr-only">Tips disponibles</span>
+                </span>
+                <span class="recurso-icono" *ngIf="clase.errores_comunes" title="Errores comunes">
+                  <i class="bi bi-exclamation-diamond-fill" aria-hidden="true"></i>
+                  <span class="sr-only">Errores comunes</span>
+                </span>
+                <span class="texto-suave"
+                  *ngIf="!clase.imagen_referencia && !clase.gif_demostracion && !clase.tips && !clase.errores_comunes">
+                  Sin recursos
+                </span>
+              </div>
+            </td>
+
+            <td data-label="Práctica">
+              <div class="practica-info">
+                <span class="insignia" [class.insignia--ok]="clase.requiere_practica"
+                  [class.insignia--neutra]="!clase.requiere_practica">
+                  <i class="bi" aria-hidden="true"
+                    [class.bi-check-circle-fill]="clase.requiere_practica"
+                    [class.bi-dash-circle]="!clase.requiere_practica"></i>
+                  <span>{{ clase.requiere_practica ? 'Requerida' : 'Opcional' }}</span>
+                </span>
+                <small *ngIf="clase.requiere_practica" class="texto-suave">
+                  {{ clase.intentos_minimos }} intentos · {{ (clase.precision_minima * 100).toFixed(0) }}%
+                </small>
+              </div>
+            </td>
+
+            <td data-label="Estado">
+              <span class="insignia" [class.insignia--ok]="clase.activa" [class.insignia--error]="!clase.activa">
+                <i class="bi" aria-hidden="true"
+                  [class.bi-check-circle-fill]="clase.activa"
+                  [class.bi-x-circle-fill]="!clase.activa"></i>
+                <span>{{ clase.activa ? 'Activa' : 'Inactiva' }}</span>
+              </span>
+            </td>
+
+            <td class="texto-derecha">
+              <div class="acciones-grupo">
+                <button type="button" class="boton-accion boton-accion--primario"
+                  (click)="abrirModalEditar(clase)" title="Editar clase" aria-label="Editar clase">
+                  <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                </button>
+                <button type="button" class="boton-accion boton-accion--warn" (click)="toggleActiva(clase)"
+                  [attr.title]="clase.activa ? 'Desactivar' : 'Activar'"
+                  [attr.aria-label]="clase.activa ? 'Desactivar clase' : 'Activar clase'">
+                  <i class="bi" aria-hidden="true"
+                    [class.bi-toggle2-on]="clase.activa"
+                    [class.bi-toggle2-off]="!clase.activa"></i>
+                </button>
+                <button type="button" class="boton-accion boton-accion--peligro"
+                  (click)="eliminarClase(clase)" title="Eliminar clase" aria-label="Eliminar clase">
+                  <i class="bi bi-trash3" aria-hidden="true"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+
+          <tr *ngIf="clasesFiltradas.length === 0">
+            <td colspan="9" class="celda-vacia">
+              <i class="bi bi-inbox" aria-hidden="true"></i>
+              <p>No se encontraron clases</p>
+              <small>Intenta ajustar los filtros o crea una nueva clase</small>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div *ngIf="mostrarModal" class="modal-capa" (keydown.escape)="cerrarModal()">
+    <button type="button" class="modal-fondo" tabindex="-1" aria-hidden="true" (click)="cerrarModal()"></button>
+
+    <div class="modal-dialogo" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-clase">
+      <header class="modal-cabecera">
+        <h2 id="titulo-modal-clase" class="modal-titulo">
+          <i class="bi" aria-hidden="true" [class.bi-plus-circle-fill]="!modoEdicion" [class.bi-pencil-square]="modoEdicion"></i>
+          <span>{{ modoEdicion ? 'Editar clase' : 'Nueva clase' }}</span>
+        </h2>
+        <button type="button" class="aviso-cerrar" aria-label="Cerrar ventana"
+          (click)="cerrarModal()" [disabled]="subiendoVideo">
+          <i class="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
+      </header>
+
+      <div class="modal-cuerpo">
+        <div *ngIf="error" class="aviso aviso--error aviso--sin-margen" role="alert">
+          <i class="bi bi-exclamation-circle-fill aviso-icono" aria-hidden="true"></i>
+          <div class="aviso-cuerpo">{{ error }}</div>
+        </div>
+
+        <fieldset class="seccion-form">
+          <legend class="seccion-titulo">
+            <i class="bi bi-info-circle-fill" aria-hidden="true"></i>
+            <span>Información básica</span>
+          </legend>
+
+          <div class="campo-grupo">
+            <label class="etiqueta" for="clase-titulo">
+              Título <span class="requerido" aria-hidden="true">*</span>
+            </label>
+            <input id="clase-titulo" type="text" [(ngModel)]="formulario.titulo" name="titulo"
+              placeholder="Ej: Aprende la letra A" class="campo">
+          </div>
+
+          <div class="rejilla-doble">
+            <div class="campo-grupo">
+              <label class="etiqueta" for="clase-sena">
+                Seña <span class="requerido" *ngIf="formulario.requiere_practica" aria-hidden="true">*</span>
+              </label>
+              <input id="clase-sena" type="text" [(ngModel)]="formulario.sena" name="sena"
+                placeholder="Ej: A, Ayúdame" maxlength="50" class="campo campo--mayusculas"
+                [class.campo--aviso]="formulario.requiere_practica && (!formulario.sena || formulario.sena.trim().length === 0)">
+              <small class="ayuda-texto">
+                <i class="bi bi-info-circle" aria-hidden="true"></i>
+                Letra, número o palabra que se enseña
+              </small>
+            </div>
+
+            <div class="campo-grupo">
+              <label class="etiqueta" for="clase-orden">
+                Orden <span class="requerido" aria-hidden="true">*</span>
+              </label>
+              <input id="clase-orden" type="number" [(ngModel)]="formulario.orden" name="orden" min="1" class="campo">
+              <small class="ayuda-texto">
+                <i class="bi bi-sort-numeric-down" aria-hidden="true"></i>
+                Posición en la lección
+              </small>
+            </div>
+          </div>
+
+          <div class="campo-grupo">
+            <label class="etiqueta" for="clase-descripcion">Descripción</label>
+            <textarea id="clase-descripcion" [(ngModel)]="formulario.descripcion" name="descripcion"
+              placeholder="Descripción breve de la clase..." rows="3" class="campo"></textarea>
+          </div>
+
+          <div class="campo-grupo">
+            <label class="etiqueta" for="clase-contenido">Contenido de texto</label>
+            <textarea id="clase-contenido" [(ngModel)]="formulario.contenido_texto" name="contenido_texto"
+              placeholder="Contenido educativo completo de la clase..." rows="4" class="campo"></textarea>
+          </div>
+
+          <div class="campo-grupo">
+            <label class="etiqueta" for="clase-duracion">Duración estimada (minutos)</label>
+            <input id="clase-duracion" type="number" [(ngModel)]="formulario.duracion_estimada"
+              name="duracion_estimada" min="1" placeholder="10" class="campo">
+          </div>
+        </fieldset>
+
+        <fieldset class="seccion-form">
+          <legend class="seccion-titulo">
+            <i class="bi bi-camera-video-fill" aria-hidden="true"></i>
+            <span>Video de la clase</span>
+          </legend>
+
+          <div class="campo-grupo">
+            <label class="etiqueta" for="clase-video-file">Subir video propio</label>
+            <input #inputVideo id="clase-video-file" type="file" accept=".mp4,.webm,video/mp4,video/webm"
+              class="campo" (change)="seleccionarVideo($event)" [disabled]="subiendoVideo || guardando">
+            <small class="ayuda-texto">
+              <i class="bi bi-info-circle" aria-hidden="true"></i>
+              MP4 o WebM, máximo 300 MB. Tiene prioridad sobre el video externo.
+            </small>
+
+            <div class="archivo-seleccionado" *ngIf="archivoVideo">
+              <i class="bi bi-file-earmark-play-fill" aria-hidden="true"></i>
+              <span class="archivo-nombre">{{ archivoVideo.name }} ({{ formatearTamano(archivoVideo.size) }})</span>
+              <button type="button" class="boton-accion boton-accion--peligro boton-accion--mini"
+                (click)="quitarVideoSeleccionado(inputVideo)" [disabled]="subiendoVideo" aria-label="Quitar archivo">
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
+              </button>
+            </div>
+
+            <div class="progreso-subida" *ngIf="subiendoVideo" role="status">
+              <div class="barra" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+                [attr.aria-valuenow]="progresoSubida" aria-label="Progreso de subida">
+                <div class="barra-relleno" [style.width.%]="progresoSubida"></div>
+              </div>
+              <small class="ayuda-texto">Subiendo video... {{ progresoSubida }}%</small>
+            </div>
+
+            <div class="video-actual" *ngIf="modoEdicion && tieneVideoLocal(claseSeleccionada)">
+              <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+              <span>Esta clase ya tiene un video subido. Si subes otro, lo reemplazará.</span>
+              <button type="button" class="boton boton--peligro boton--pequeno"
+                (click)="eliminarVideoLocal()" [disabled]="eliminandoVideo || subiendoVideo">
+                <i class="bi bi-trash3" aria-hidden="true"></i>
+                <span>Eliminar video subido</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="campo-grupo">
+            <label class="etiqueta" for="clase-tipo-video">Tipo de video externo</label>
+            <select id="clase-tipo-video" [(ngModel)]="formulario.tipo_video" name="tipo_video" class="campo">
+              <option *ngFor="let tipo of tiposVideo" [value]="tipo.valor">{{ tipo.etiqueta }}</option>
+            </select>
+          </div>
+
+          <div class="campo-grupo">
+            <label class="etiqueta" for="clase-video-url">URL del video externo</label>
+            <div class="campo-con-boton">
+              <input id="clase-video-url" type="text" [(ngModel)]="formulario.video_url" name="video_url"
+                placeholder="https://youtube.com/watch?v=..." class="campo">
+              <button type="button" class="boton boton--secundario boton--pequeno"
+                (click)="extraerVideoId()" title="Extraer ID del video">
+                <i class="bi bi-magic" aria-hidden="true"></i>
+                <span>Extraer</span>
+              </button>
+            </div>
+            <small class="ayuda-texto">
+              <i class="bi bi-link-45deg" aria-hidden="true"></i>
+              Pega la URL completa y haz clic en extraer
+            </small>
+          </div>
+
+          <div class="campo-grupo">
+            <label class="etiqueta" for="clase-video-id">ID del video</label>
+            <input id="clase-video-id" type="text" [(ngModel)]="formulario.video_id" name="video_id"
+              placeholder="ID extraído automáticamente" class="campo">
+            <small class="ayuda-texto">
+              <i class="bi bi-code-slash" aria-hidden="true"></i>
+              Se extrae automáticamente de la URL
+            </small>
+          </div>
+        </fieldset>
+
+        <fieldset class="seccion-form">
+          <legend class="seccion-titulo">
+            <i class="bi bi-images" aria-hidden="true"></i>
+            <span>Recursos adicionales</span>
+          </legend>
+
+          <div class="campo-grupo">
+            <label class="etiqueta" for="clase-imagen">URL imagen de referencia</label>
+            <input id="clase-imagen" type="text" [(ngModel)]="formulario.imagen_referencia"
+              name="imagen_referencia" placeholder="https://..." class="campo">
+          </div>
+
+          <div class="campo-grupo">
+            <label class="etiqueta" for="clase-gif">URL GIF de demostración</label>
+            <input id="clase-gif" type="text" [(ngModel)]="formulario.gif_demostracion"
+              name="gif_demostracion" placeholder="https://..." class="campo">
+          </div>
+        </fieldset>
+
+        <fieldset class="seccion-form">
+          <legend class="seccion-titulo">
+            <i class="bi bi-lightbulb-fill" aria-hidden="true"></i>
+            <span>Tips y consejos</span>
+          </legend>
+
+          <div class="campo-grupo">
+            <label class="etiqueta" for="clase-tips">Tips</label>
+            <textarea id="clase-tips" [(ngModel)]="formulario.tips" name="tips"
+              placeholder="Consejos útiles para realizar la seña correctamente..."
+              rows="3" class="campo"></textarea>
+          </div>
+
+          <div class="campo-grupo">
+            <label class="etiqueta" for="clase-errores">Errores comunes</label>
+            <textarea id="clase-errores" [(ngModel)]="formulario.errores_comunes" name="errores_comunes"
+              placeholder="Errores frecuentes que cometen los estudiantes..."
+              rows="3" class="campo"></textarea>
+          </div>
+        </fieldset>
+
+        <fieldset class="seccion-form">
+          <legend class="seccion-titulo">
+            <i class="bi bi-activity" aria-hidden="true"></i>
+            <span>Configuración de práctica</span>
+          </legend>
+
+          <div class="campo-grupo">
+            <label class="casilla-label" for="clase-requiere-practica">
+              <input id="clase-requiere-practica" type="checkbox" class="casilla"
+                [(ngModel)]="formulario.requiere_practica" name="requiere_practica">
+              <span>
+                <i class="bi bi-check-circle" aria-hidden="true"></i>
+                Requiere práctica obligatoria
+              </span>
+            </label>
+            <small *ngIf="formulario.requiere_practica" class="aviso-inline">
+              <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+              Si marcas esta opción, la seña es obligatoria
+            </small>
+          </div>
+
+          <div *ngIf="formulario.requiere_practica" class="practica-config">
+            <div class="rejilla-tres">
+              <div class="campo-grupo">
+                <label class="etiqueta" for="clase-intentos-min">Intentos mínimos</label>
+                <input id="clase-intentos-min" type="number" [(ngModel)]="formulario.intentos_minimos"
+                  name="intentos_minimos" min="1" class="campo">
+                <small class="ayuda-texto">
+                  <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+                  Número mínimo de intentos
+                </small>
+              </div>
+              <div class="campo-grupo">
+                <label class="etiqueta" for="clase-precision-min">Precisión mínima</label>
+                <input id="clase-precision-min" type="number" [(ngModel)]="formulario.precision_minima"
+                  name="precision_minima" min="0" max="1" step="0.05" class="campo">
+                <small class="ayuda-texto">
+                  <i class="bi bi-percent" aria-hidden="true"></i>
+                  Valor entre 0 y 1 (ej: 0.7 = 70%)
+                </small>
+              </div>
+              <div class="campo-grupo">
+                <span class="etiqueta">Equivale a</span>
+                <div class="porcentaje-display" aria-hidden="true">
+                  <span class="porcentaje-numero">{{ (formulario.precision_minima * 100).toFixed(0) }}</span>
+                  <span class="porcentaje-simbolo">%</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="seccion-form">
+          <legend class="seccion-titulo">
+            <i class="bi bi-toggle-on" aria-hidden="true"></i>
+            <span>Estado</span>
+          </legend>
+
+          <div class="campo-grupo">
+            <label class="casilla-label" for="clase-activa">
+              <input id="clase-activa" type="checkbox" class="casilla"
+                [(ngModel)]="formulario.activa" name="activa">
+              <span>
+                <i class="bi bi-eye" aria-hidden="true"></i>
+                Clase activa
+              </span>
+            </label>
+            <small class="ayuda-texto">
+              <i class="bi bi-people" aria-hidden="true"></i>
+              Los usuarios pueden acceder a esta clase
+            </small>
+          </div>
+        </fieldset>
+      </div>
+
+      <footer class="modal-pie">
+        <button type="button" class="boton boton--secundario" (click)="cerrarModal()" [disabled]="subiendoVideo">
+          <i class="bi bi-x-circle" aria-hidden="true"></i> Cancelar
+        </button>
+        <button type="button" class="boton boton--primario" (click)="guardarClase()"
+          [disabled]="guardando || subiendoVideo">
+          <span *ngIf="!guardando && !subiendoVideo" class="boton-contenido">
+            <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+            <span>{{ modoEdicion ? 'Actualizar' : 'Guardar' }}</span>
+          </span>
+          <span *ngIf="guardando || subiendoVideo" class="boton-contenido" role="status">
+            <span class="spinner spinner--mini" aria-hidden="true"></span>
+            <span>{{ subiendoVideo ? 'Subiendo...' : 'Guardando...' }}</span>
+          </span>
+        </button>
+      </footer>
+    </div>
+  </div>
+</main>

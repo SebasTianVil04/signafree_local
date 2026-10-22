@@ -1,0 +1,201 @@
+<section class="tickets">
+    <header class="cabecera">
+        <h1>Gestión de tickets</h1>
+    </header>
+
+    <form class="filtros" [formGroup]="filtros" (ngSubmit)="cargar()">
+        <div class="campo">
+            <label for="filtro-estado" class="sr-only">Estado</label>
+            <select id="filtro-estado" formControlName="estado" aria-label="Estado">
+                <option value="">Estados activos</option>
+                @for (e of estados; track e.valor) {
+                <option [value]="e.valor">{{ e.etiqueta }}</option>
+                }
+            </select>
+        </div>
+        <div class="campo">
+            <label for="filtro-servicio" class="sr-only">Servicio</label>
+            <select id="filtro-servicio" formControlName="servicio" aria-label="Servicio">
+                <option value="">Todos los servicios</option>
+                @for (s of servicios; track s.valor) {
+                <option [value]="s.valor">{{ s.etiqueta }}</option>
+                }
+            </select>
+        </div>
+        <div class="campo">
+            <label for="filtro-tipo" class="sr-only">Tipo</label>
+            <select id="filtro-tipo" formControlName="tipo" aria-label="Tipo">
+                <option value="">Todos los tipos</option>
+                @for (t of tipos; track t.valor) {
+                <option [value]="t.valor">{{ t.valor === 'incidencia' ? 'Incidencia' : 'Solicitud' }}</option>
+                }
+            </select>
+        </div>
+        <div class="campo campo-q">
+            <label for="filtro-q" class="sr-only">Búsqueda</label>
+            <input id="filtro-q" type="search" formControlName="q" placeholder="Código, correo o asunto"
+                maxlength="100" aria-label="Buscar por código, correo o asunto" />
+        </div>
+        <button type="submit" class="btn btn-primario">Buscar</button>
+        <button type="button" class="btn btn-secundario" (click)="limpiarFiltros()">Limpiar</button>
+    </form>
+
+    @if (error()) {
+    <p class="error-general" role="alert">{{ error() }}</p>
+    }
+    @if (aviso()) {
+    <p class="aviso" role="status">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 6 9 17l-5-5" />
+        </svg>
+        <span>{{ aviso() }}</span>
+    </p>
+    }
+
+    <div class="columnas">
+        <div class="tabla-contenedor">
+            <table>
+                <caption class="sr-only">Listado de tickets de soporte</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Código</th>
+                        <th scope="col">Asunto</th>
+                        <th scope="col">Servicio</th>
+                        <th scope="col">Estado</th>
+                        <th scope="col">Prioridad</th>
+                        <th scope="col">Fecha</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (cargando()) {
+                    <tr>
+                        <td colspan="6" class="cargando" role="status">
+                            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                                stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                                <circle cx="12" cy="12" r="9" opacity="0.25" />
+                                <path d="M21 12a9 9 0 0 1-9 9" />
+                            </svg>
+                            <span>Cargando...</span>
+                        </td>
+                    </tr>
+                    }
+                    @for (t of tickets(); track t.id) {
+                    <tr [class.activa]="detalle()?.id === t.id">
+                        <td class="td-codigo">
+                            <button type="button" class="enlace-fila" (click)="abrir(t.id)">
+                                {{ t.codigo }}
+                            </button>
+                        </td>
+                        <td>
+                            {{ t.asunto }}
+                            <small>{{ t.nombre }} · {{ t.email }}</small>
+                        </td>
+                        <td>{{ etiquetaServicio(t.servicio) }}</td>
+                        <td>
+                            <span class="estado estado-{{ t.estado }}">{{ etiquetaEstado(t.estado) }}</span>
+                        </td>
+                        <td>{{ t.prioridad }}</td>
+                        <td>{{ t.fecha_creacion | date: 'dd/MM/yy HH:mm' }}</td>
+                    </tr>
+                    } @empty {
+                    @if (!cargando()) {
+                    <tr>
+                        <td colspan="6" class="vacio">No hay tickets con esos filtros.</td>
+                    </tr>
+                    }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <article class="panel" aria-live="polite">
+            @if (detalle(); as d) {
+            <header class="titulo">
+                <span class="codigo">{{ d.codigo }}</span>
+                <h2>{{ d.asunto }}</h2>
+                <p class="meta">
+                    {{ d.nombre }} · {{ d.email }} · origen: {{ d.origen }}
+                    @if (d.puntaje_spam > 0) {
+                    · puntaje spam: {{ d.puntaje_spam }}
+                    }
+                </p>
+                <p class="meta">
+                    {{ d.tipo }} · {{ etiquetaServicio(d.servicio) }} ·
+                    <span class="estado estado-{{ d.estado }}">{{ etiquetaEstado(d.estado) }}</span>
+                </p>
+            </header>
+
+            <p class="descripcion">{{ d.descripcion }}</p>
+
+            <form class="edicion" [formGroup]="edicion" (ngSubmit)="guardar()">
+                <div class="campo">
+                    <label for="estado">Cambiar estado</label>
+                    <select id="estado" formControlName="estado">
+                        <option value="">Sin cambio</option>
+                        @for (e of transiciones(); track e.valor) {
+                        <option [value]="e.valor">{{ e.etiqueta }}</option>
+                        }
+                    </select>
+                </div>
+                <div class="campo">
+                    <label for="prioridad">Prioridad</label>
+                    <select id="prioridad" formControlName="prioridad">
+                        @for (p of prioridades; track p.valor) {
+                        <option [value]="p.valor">{{ p.etiqueta }}</option>
+                        }
+                    </select>
+                </div>
+                <div class="campo">
+                    <span class="etiqueta-campo">Responsable</span>
+                    <p class="responsable">{{ responsableTexto() }}</p>
+                    @if (!esMio()) {
+                    <label class="check">
+                        <input type="checkbox" formControlName="asignarme" />
+                        Asignarme este ticket
+                    </label>
+                    }
+                </div>
+                <button type="submit" class="btn btn-primario btn-guardar">Guardar cambios</button>
+            </form>
+
+            <h3>Conversación</h3>
+            @for (c of d.comentarios; track c.id) {
+            <div class="comentario" [class.soporte]="c.es_soporte" [class.interno]="c.es_interno">
+                <strong>{{ c.autor_nombre }}</strong>
+                @if (c.es_interno) {
+                <span class="etiqueta">Nota interna</span>
+                }
+                <span class="meta">{{ c.fecha_creacion | date: 'dd/MM/yy HH:mm' }}</span>
+                <p>{{ c.mensaje }}</p>
+            </div>
+            } @empty {
+            <p class="vacio">Sin comentarios.</p>
+            }
+
+            @if (d.estado !== 'cerrada' && d.estado !== 'descartada') {
+            <form class="respuesta" [formGroup]="comentario" (ngSubmit)="responder()">
+                <div class="campo">
+                    <label for="respuesta-mensaje">Respuesta</label>
+                    <textarea id="respuesta-mensaje" rows="3" formControlName="mensaje" maxlength="2000"
+                        placeholder="Escribe una respuesta"></textarea>
+                </div>
+                <label class="check">
+                    <input type="checkbox" formControlName="es_interno" />
+                    Nota interna (no la ve el usuario)
+                </label>
+                <button type="submit" class="btn btn-primario" [disabled]="comentario.invalid">Enviar</button>
+            </form>
+            }
+            } @else {
+            <div class="vacio-detalle">
+                <svg aria-hidden="true" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                </svg>
+                <p class="vacio">Selecciona un ticket de la tabla.</p>
+            </div>
+            }
+        </article>
+    </div>
+</section>

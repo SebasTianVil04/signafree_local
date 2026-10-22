@@ -1,0 +1,473 @@
+<main class="pagina">
+  <div *ngIf="mensaje" class="aviso aviso--ok" role="status">
+    <i class="bi bi-check-circle-fill aviso-icono" aria-hidden="true"></i>
+    <div class="aviso-cuerpo">{{ mensaje }}</div>
+    <button type="button" class="aviso-cerrar" aria-label="Cerrar mensaje" (click)="mensaje = null">
+      <i class="bi bi-x-lg" aria-hidden="true"></i>
+    </button>
+  </div>
+
+  <div *ngIf="error" class="aviso aviso--error" role="alert">
+    <i class="bi bi-exclamation-circle-fill aviso-icono" aria-hidden="true"></i>
+    <div class="aviso-cuerpo">{{ error }}</div>
+    <button type="button" class="aviso-cerrar" aria-label="Cerrar alerta" (click)="error = null">
+      <i class="bi bi-x-lg" aria-hidden="true"></i>
+    </button>
+  </div>
+
+  <header class="encabezado">
+    <div class="encabezado-texto">
+      <h1>
+        <i class="bi bi-folder-fill" aria-hidden="true"></i>
+        <span>Gestión de categorías</span>
+      </h1>
+      <p>Administra las categorías del sistema de señas</p>
+    </div>
+
+    <div class="acciones-header">
+      <button type="button" class="boton boton--secundario" (click)="sincronizarConDataset()">
+        <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+        <span>Sincronizar dataset</span>
+      </button>
+      <button type="button" class="boton boton--secundario" (click)="abrirModalTipos()">
+        <i class="bi bi-gear-fill" aria-hidden="true"></i>
+        <span>Gestionar tipos</span>
+      </button>
+      <button type="button" class="boton boton--primario" (click)="abrirModalCrear()">
+        <i class="bi bi-plus-circle" aria-hidden="true"></i>
+        <span>Nueva categoría</span>
+      </button>
+    </div>
+  </header>
+
+  <section class="estadisticas-grid" aria-label="Estadísticas de categorías">
+    <div class="stat-card">
+      <div class="stat-icono stat-icono--total">
+        <i class="bi bi-folder" aria-hidden="true"></i>
+      </div>
+      <div class="stat-info">
+        <p class="stat-valor">{{ categorias.length }}</p>
+        <p class="stat-etiqueta">Total categorías</p>
+      </div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-icono stat-icono--ok">
+        <i class="bi bi-check-circle" aria-hidden="true"></i>
+      </div>
+      <div class="stat-info">
+        <p class="stat-valor">{{ totalActivas }}</p>
+        <p class="stat-etiqueta">Activas</p>
+      </div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-icono stat-icono--error">
+        <i class="bi bi-x-circle" aria-hidden="true"></i>
+      </div>
+      <div class="stat-info">
+        <p class="stat-valor">{{ totalInactivas }}</p>
+        <p class="stat-etiqueta">Inactivas</p>
+      </div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-icono stat-icono--warn">
+        <i class="bi bi-grid" aria-hidden="true"></i>
+      </div>
+      <div class="stat-info">
+        <p class="stat-valor">{{ tiposCategoria.length }}</p>
+        <p class="stat-etiqueta">Tipos disponibles</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="filtros-section" aria-label="Filtros">
+    <div class="barra-busqueda">
+      <label for="filtro-busqueda" class="sr-only">Buscar categorías</label>
+      <i class="bi bi-search" aria-hidden="true"></i>
+      <input id="filtro-busqueda" type="search" placeholder="Buscar categorías..."
+        [(ngModel)]="textoBusqueda" (input)="onBuscar()">
+    </div>
+
+    <div class="filtros-grupo">
+      <label for="filtro-tipo" class="sr-only">Filtrar por tipo</label>
+      <select id="filtro-tipo" class="campo campo--filtro" [(ngModel)]="tipoFiltro" (change)="onCambiarFiltroTipo()">
+        <option value="">Todos los tipos</option>
+        <option *ngFor="let tipo of tiposCategoria" [value]="tipo.id">
+          {{ tipo.etiqueta }}
+        </option>
+      </select>
+
+      <button type="button" class="boton boton--secundario boton--pequeno"
+        [class.boton--activo]="mostrarInactivas" (click)="toggleMostrarInactivas()">
+        <i class="bi" aria-hidden="true" [class.bi-eye]="!mostrarInactivas" [class.bi-eye-slash]="mostrarInactivas"></i>
+        <span>{{ mostrarInactivas ? 'Todas' : 'Solo activas' }}</span>
+      </button>
+    </div>
+  </section>
+
+  <div *ngIf="cargando && categorias.length === 0" class="vacio-cargando" role="status">
+    <span class="spinner" aria-hidden="true"></span>
+    <p>Cargando categorías...</p>
+  </div>
+
+  <div class="categorias-grid" *ngIf="!cargando || categorias.length > 0">
+    <article *ngFor="let categoria of categoriasFiltradas" class="categoria-card" [class.inactiva]="!categoria.activa">
+      <header class="categoria-card-cabecera" [style.background-color]="categoria.color">
+        <div class="categoria-cabecera-info">
+          <i [class]="obtenerClaseIcono(categoria.icono) + ' categoria-icono'" aria-hidden="true"></i>
+          <div class="categoria-badges">
+            <span class="insignia insignia--sobre-color">Nivel {{ categoria.nivel_requerido }}</span>
+            <span class="insignia insignia--sobre-color">Orden {{ categoria.orden }}</span>
+          </div>
+        </div>
+        <span class="insignia insignia--estado" [class.insignia--estado-activa]="categoria.activa">
+          <i class="bi" aria-hidden="true" [class.bi-check-circle-fill]="categoria.activa" [class.bi-dash-circle-fill]="!categoria.activa"></i>
+          <span>{{ categoria.activa ? 'Activa' : 'Inactiva' }}</span>
+        </span>
+      </header>
+
+      <div class="categoria-card-cuerpo">
+        <h3 class="categoria-nombre">{{ categoria.nombre }}</h3>
+
+        <div class="categoria-tipo">
+          <span class="tipo-badge" [style.background-color]="obtenerColorTipo(categoria.tipo_id)">
+            {{ obtenerEtiquetaTipo(categoria.tipo_id) }}
+          </span>
+        </div>
+
+        <p class="categoria-descripcion" *ngIf="categoria.descripcion">{{ categoria.descripcion }}</p>
+        <p class="categoria-descripcion sin-descripcion" *ngIf="!categoria.descripcion">Sin descripción</p>
+
+        <div class="categoria-card-pie">
+          <div class="lecciones-count">
+            <i class="bi bi-book" aria-hidden="true"></i>
+            <span>{{ categoria.total_lecciones || 0 }} lecciones</span>
+          </div>
+
+          <div class="acciones-grupo">
+            <button type="button" class="boton-accion boton-accion--primario" (click)="abrirModalEditar(categoria)"
+              title="Editar" aria-label="Editar categoría">
+              <i class="bi bi-pencil-fill" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="boton-accion boton-accion--warn" [class.activar]="!categoria.activa"
+              (click)="cambiarEstado(categoria)"
+              [attr.aria-label]="categoria.activa ? 'Desactivar categoría' : 'Activar categoría'"
+              [attr.title]="categoria.activa ? 'Desactivar' : 'Activar'">
+              <i class="bi" aria-hidden="true" [ngClass]="categoria.activa ? 'bi-toggle-on' : 'bi-toggle-off'"></i>
+            </button>
+            <button type="button" class="boton-accion boton-accion--peligro" (click)="eliminarCategoria(categoria)"
+              title="Eliminar" aria-label="Eliminar categoría">
+              <i class="bi bi-trash-fill" aria-hidden="true"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <div class="estado-vacio" *ngIf="categoriasFiltradas.length === 0">
+      <i class="bi bi-inbox" aria-hidden="true"></i>
+      <h3>No se encontraron categorías</h3>
+      <p>{{ textoBusqueda ? 'Intenta con otros términos de búsqueda' : 'Crea tu primera categoría' }}</p>
+      <button type="button" class="boton boton--primario" (click)="abrirModalCrear()" *ngIf="!textoBusqueda">
+        <i class="bi bi-plus-circle" aria-hidden="true"></i>
+        <span>Crear categoría</span>
+      </button>
+    </div>
+  </div>
+</main>
+
+<div class="modal-capa" *ngIf="mostrarModal" (keydown.escape)="cerrarModal()">
+  <button type="button" class="modal-fondo" tabindex="-1" aria-hidden="true" (click)="cerrarModal()"></button>
+
+  <div class="modal-dialogo" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-categoria">
+    <header class="modal-cabecera">
+      <h2 id="titulo-modal-categoria" class="modal-titulo">
+        <i class="bi" aria-hidden="true" [ngClass]="modoEdicion ? 'bi-pencil-square' : 'bi-plus-circle'"></i>
+        <span>{{ modoEdicion ? 'Editar categoría' : 'Nueva categoría' }}</span>
+      </h2>
+      <button type="button" class="aviso-cerrar" aria-label="Cerrar ventana" (click)="cerrarModal()">
+        <i class="bi bi-x-lg" aria-hidden="true"></i>
+      </button>
+    </header>
+
+    <form [formGroup]="categoriaForm" (ngSubmit)="guardarCategoria()" novalidate class="modal-form">
+      <div class="modal-cuerpo">
+        <div class="campo-grupo">
+          <div class="label-fila">
+            <span class="etiqueta">Tipo de categoría *</span>
+            <button type="button" class="boton-inline" *ngIf="!mostrarFormTipoInline" (click)="abrirFormTipoInline()">
+              <i class="bi bi-plus-circle" aria-hidden="true"></i>
+              <span>Nuevo tipo</span>
+            </button>
+          </div>
+
+          <div class="tipos-grid" *ngIf="tiposCategoria.length > 0 && !mostrarFormTipoInline">
+            <button type="button" *ngFor="let tipo of tiposCategoria" class="tipo-opcion"
+              [class.seleccionado]="f['tipo_id'].value === tipo.id"
+              (click)="seleccionarTipoCategoria(tipo.id)"
+              [attr.aria-pressed]="f['tipo_id'].value === tipo.id">
+              <span class="tipo-opcion-icono" [style.background-color]="tipo.color">
+                <i [class]="obtenerClaseIcono(tipo.icono)" aria-hidden="true"></i>
+              </span>
+              <span class="tipo-nombre">{{ tipo.etiqueta }}</span>
+              <i class="bi bi-check-circle-fill check-icon" aria-hidden="true"></i>
+            </button>
+          </div>
+
+          <div class="info-mensaje" *ngIf="tiposCategoria.length === 0 && !mostrarFormTipoInline">
+            <i class="bi bi-info-circle" aria-hidden="true"></i>
+            <div>
+              <p>Aún no hay tipos de categoría.</p>
+              <button type="button" class="boton boton--primario boton--pequeno" (click)="abrirFormTipoInline()">
+                <i class="bi bi-plus-circle" aria-hidden="true"></i>
+                <span>Crear el primero</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="form-tipo-inline" *ngIf="mostrarFormTipoInline" [formGroup]="tipoForm">
+            <div class="form-tipo-inline-header">
+              <h3>
+                <i class="bi bi-tag-fill" aria-hidden="true"></i>
+                <span>Nuevo tipo de categoría</span>
+              </h3>
+              <button type="button" class="aviso-cerrar" (click)="cancelarFormTipoInline()" aria-label="Cerrar formulario">
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
+              </button>
+            </div>
+
+            <div class="rejilla-doble">
+              <div class="campo-grupo">
+                <label class="etiqueta" for="tipo-valor">Identificador *</label>
+                <input id="tipo-valor" type="text" class="campo" formControlName="valor" placeholder="ej: animales"
+                  [class.is-invalid]="ft['valor'].touched && ft['valor'].invalid">
+                <small class="ayuda-texto">Solo minúsculas y guión bajo</small>
+                <small class="error" *ngIf="ft['valor'].touched && ft['valor'].errors">
+                  <span *ngIf="ft['valor'].errors['required']">Requerido</span>
+                  <span *ngIf="ft['valor'].errors['pattern']">Solo letras minúsculas y _</span>
+                </small>
+              </div>
+
+              <div class="campo-grupo">
+                <label class="etiqueta" for="tipo-etiqueta">Nombre para mostrar *</label>
+                <input id="tipo-etiqueta" type="text" class="campo" formControlName="etiqueta" placeholder="ej: Animales"
+                  [class.is-invalid]="ft['etiqueta'].touched && ft['etiqueta'].invalid">
+                <small class="error" *ngIf="ft['etiqueta'].touched && ft['etiqueta'].errors">Requerido</small>
+              </div>
+            </div>
+
+            <div class="rejilla-doble">
+              <div class="campo-grupo">
+                <span class="etiqueta">Icono *</span>
+                <app-icon-picker [iconoSeleccionado]="ft['icono'].value"
+                  (iconoSeleccionadoChange)="tipoForm.patchValue({ icono: $event })">
+                </app-icon-picker>
+                <small class="error" *ngIf="ft['icono'].touched && ft['icono'].errors">Seleccione un icono</small>
+              </div>
+
+              <div class="campo-grupo">
+                <label class="etiqueta" for="tipo-color">Color *</label>
+                <div class="color-picker">
+                  <input id="tipo-color" type="color" class="color-input" formControlName="color">
+                  <span class="color-valor">{{ ft['color'].value }}</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="acciones acciones--derecha">
+              <button type="button" class="boton boton--secundario boton--pequeno" (click)="cancelarFormTipoInline()">
+                Cancelar
+              </button>
+              <button type="button" class="boton boton--primario boton--pequeno"
+                (click)="guardarTipoInline()" [disabled]="tipoForm.invalid">
+                <i class="bi bi-check-circle" aria-hidden="true"></i>
+                <span>Crear y seleccionar</span>
+              </button>
+            </div>
+          </div>
+
+          <small class="error"
+            *ngIf="f['tipo_id'].touched && f['tipo_id'].errors?.['required'] && !mostrarFormTipoInline">
+            Seleccione un tipo de categoría
+          </small>
+        </div>
+
+        <div class="campo-grupo">
+          <label class="etiqueta" for="cat-nombre">Nombre *</label>
+          <input id="cat-nombre" type="text" class="campo" formControlName="nombre"
+            placeholder="Ej: Saludos básicos"
+            [class.is-invalid]="f['nombre'].touched && f['nombre'].invalid">
+          <small class="error" *ngIf="f['nombre'].touched && f['nombre'].errors">
+            <span *ngIf="f['nombre'].errors['required']">El nombre es requerido</span>
+            <span *ngIf="f['nombre'].errors['maxlength']">Máximo 100 caracteres</span>
+          </small>
+        </div>
+
+        <div class="campo-grupo">
+          <label class="etiqueta" for="cat-descripcion">Descripción</label>
+          <textarea id="cat-descripcion" class="campo" formControlName="descripcion" rows="3"
+            placeholder="Describe brevemente esta categoría..."></textarea>
+          <small class="contador">{{ f['descripcion'].value?.length || 0 }} / 500</small>
+        </div>
+
+        <div class="rejilla-doble">
+          <div class="campo-grupo">
+            <span class="etiqueta">Icono</span>
+            <app-icon-picker [iconoSeleccionado]="f['icono'].value"
+              (iconoSeleccionadoChange)="categoriaForm.patchValue({ icono: $event })">
+            </app-icon-picker>
+          </div>
+          <div class="campo-grupo">
+            <label class="etiqueta" for="cat-color">Color</label>
+            <div class="color-picker">
+              <input id="cat-color" type="color" class="color-input" formControlName="color">
+              <span class="color-valor">{{ f['color'].value }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="rejilla-doble">
+          <div class="campo-grupo">
+            <label class="etiqueta" for="cat-orden">Orden *</label>
+            <input id="cat-orden" type="number" class="campo" formControlName="orden" min="1"
+              [class.is-invalid]="f['orden'].touched && f['orden'].invalid">
+            <small class="error" *ngIf="f['orden'].touched && f['orden'].errors">Mínimo 1</small>
+          </div>
+
+          <div class="campo-grupo">
+            <label class="etiqueta" for="cat-nivel">Nivel requerido *</label>
+            <input id="cat-nivel" type="number" class="campo" formControlName="nivel_requerido"
+              min="1" max="10" [class.is-invalid]="f['nivel_requerido'].touched && f['nivel_requerido'].invalid">
+            <small class="error" *ngIf="f['nivel_requerido'].touched && f['nivel_requerido'].errors">Entre 1 y 10</small>
+          </div>
+        </div>
+
+        <div class="campo-grupo" *ngIf="modoEdicion">
+          <label class="switch-label" for="cat-activa">
+            <input type="checkbox" id="cat-activa" class="interruptor" formControlName="activa">
+            <span class="interruptor-texto">
+              <i class="bi bi-check-circle" aria-hidden="true"></i> Categoría activa
+            </span>
+          </label>
+        </div>
+      </div>
+
+      <footer class="modal-pie">
+        <button type="button" class="boton boton--secundario" (click)="cerrarModal()">Cancelar</button>
+        <button type="submit" class="boton boton--primario" [disabled]="categoriaForm.invalid || cargando">
+          <span *ngIf="cargando" class="spinner spinner--mini" aria-hidden="true"></span>
+          <i *ngIf="!cargando" class="bi" aria-hidden="true"
+            [ngClass]="modoEdicion ? 'bi-check-circle' : 'bi-plus-circle'"></i>
+          <span>{{ modoEdicion ? 'Actualizar' : 'Crear' }}</span>
+        </button>
+      </footer>
+    </form>
+  </div>
+</div>
+
+<div class="modal-capa" *ngIf="mostrarModalTipos" (keydown.escape)="cerrarModalTipos()">
+  <button type="button" class="modal-fondo" tabindex="-1" aria-hidden="true" (click)="cerrarModalTipos()"></button>
+
+  <div class="modal-dialogo" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-tipos">
+    <header class="modal-cabecera">
+      <h2 id="titulo-modal-tipos" class="modal-titulo">
+        <i class="bi bi-gear-fill" aria-hidden="true"></i>
+        <span>Gestión de tipos de categorías</span>
+      </h2>
+      <button type="button" class="aviso-cerrar" aria-label="Cerrar ventana" (click)="cerrarModalTipos()">
+        <i class="bi bi-x-lg" aria-hidden="true"></i>
+      </button>
+    </header>
+
+    <div class="modal-cuerpo">
+      <form [formGroup]="tipoForm" (ngSubmit)="guardarTipo()" class="form-tipo" novalidate>
+        <h3 class="form-tipo-titulo">{{ modoEdicionTipo ? 'Editar tipo' : 'Nuevo tipo de categoría' }}</h3>
+
+        <div class="rejilla-doble">
+          <div class="campo-grupo">
+            <label class="etiqueta" for="tipo-valor-modal">Identificador *</label>
+            <input id="tipo-valor-modal" type="text" class="campo" formControlName="valor"
+              placeholder="ej: animales"
+              [class.is-invalid]="ft['valor'].touched && ft['valor'].invalid"
+              [disabled]="modoEdicionTipo">
+            <small class="ayuda-texto">Solo letras minúsculas y guión bajo</small>
+            <small class="error" *ngIf="ft['valor'].touched && ft['valor'].errors">
+              <span *ngIf="ft['valor'].errors['required']">Requerido</span>
+              <span *ngIf="ft['valor'].errors['pattern']">Solo letras minúsculas y _</span>
+            </small>
+          </div>
+
+          <div class="campo-grupo">
+            <label class="etiqueta" for="tipo-etiqueta-modal">Nombre para mostrar *</label>
+            <input id="tipo-etiqueta-modal" type="text" class="campo" formControlName="etiqueta"
+              placeholder="ej: Animales"
+              [class.is-invalid]="ft['etiqueta'].touched && ft['etiqueta'].invalid">
+            <small class="error" *ngIf="ft['etiqueta'].touched && ft['etiqueta'].errors">Requerido</small>
+          </div>
+        </div>
+
+        <div class="rejilla-doble">
+          <div class="campo-grupo">
+            <span class="etiqueta">Icono *</span>
+            <app-icon-picker [iconoSeleccionado]="ft['icono'].value"
+              (iconoSeleccionadoChange)="tipoForm.patchValue({ icono: $event })">
+            </app-icon-picker>
+            <small class="error" *ngIf="ft['icono'].touched && ft['icono'].errors">Seleccione un icono</small>
+          </div>
+
+          <div class="campo-grupo">
+            <label class="etiqueta" for="tipo-color-modal">Color *</label>
+            <div class="color-picker">
+              <input id="tipo-color-modal" type="color" class="color-input" formControlName="color">
+              <span class="color-valor">{{ ft['color'].value }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="acciones acciones--derecha">
+          <button type="button" class="boton boton--secundario boton--pequeno"
+            *ngIf="modoEdicionTipo" (click)="cancelarEdicionTipo()">Cancelar</button>
+          <button type="submit" class="boton boton--primario boton--pequeno" [disabled]="tipoForm.invalid">
+            <i class="bi" aria-hidden="true"
+              [ngClass]="modoEdicionTipo ? 'bi-check-circle' : 'bi-plus-circle'"></i>
+            <span>{{ modoEdicionTipo ? 'Actualizar' : 'Agregar' }}</span>
+          </button>
+        </div>
+      </form>
+
+      <hr class="divisor">
+
+      <div *ngIf="tiposCategoria.length > 0">
+        <h3 class="form-tipo-titulo">Tipos de categoría</h3>
+        <ul class="tipos-lista">
+          <li *ngFor="let tipo of tiposCategoria" class="tipo-item" [style.border-left-color]="tipo.color">
+            <div class="tipo-info">
+              <i [class]="obtenerClaseIcono(tipo.icono) + ' tipo-icono'" aria-hidden="true"></i>
+              <div>
+                <strong>{{ tipo.etiqueta }}</strong>
+                <small>{{ tipo.valor }}</small>
+              </div>
+            </div>
+            <div class="tipo-acciones">
+              <button type="button" class="boton-accion boton-accion--primario" (click)="editarTipo(tipo)"
+                title="Editar" aria-label="Editar tipo">
+                <i class="bi bi-pencil" aria-hidden="true"></i>
+              </button>
+              <button type="button" class="boton-accion boton-accion--peligro" (click)="eliminarTipo(tipo)"
+                title="Eliminar" aria-label="Eliminar tipo">
+                <i class="bi bi-trash" aria-hidden="true"></i>
+              </button>
+            </div>
+          </li>
+        </ul>
+      </div>
+
+      <div class="info-mensaje" *ngIf="tiposCategoria.length === 0">
+        <i class="bi bi-info-circle" aria-hidden="true"></i>
+        <p>Aún no has creado tipos de categoría. Crea el primer tipo para comenzar a organizar tus categorías.</p>
+      </div>
+    </div>
+  </div>
+</div>

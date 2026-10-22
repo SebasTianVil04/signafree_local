@@ -1,0 +1,88 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: signafree_ci
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: CAMBIAR
+      SIGNAFREE_OWNER_PASSWORD: CAMBIAR
+      SIGNAFREE_APP_PASSWORD: CAMBIAR
+    volumes:
+      - ci_local_postgres_data:/var/lib/postgresql/data
+      - ./ci-db-roles.sql:/docker-entrypoint-initdb.d/01-ci-roles.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d signafree_ci"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  backend:
+    image: signafree-local/backend:${RELEASE_TAG:-local}
+    build:
+      context: ../signafree_backend
+      dockerfile: ../automatizacion/Dockerfile.ci
+      target: backend
+    environment:
+      DATABASE_URL: CAMBIAR
+      direct_url: CAMBIAR
+      SECRET_KEY: CAMBIAR
+      ENTORNO: test
+      PORT: "8001"
+      DEBUG: "false"
+      RLS_ACTIVO: "true"
+      COOKIE_SECURE: "false"
+      USAR_GOOGLE_DRIVE: "false"
+      ADMIN_EMAIL: ci-admin@example.test
+      ADMIN_PASSWORD: CAMBIAR
+      ADMIN_USERNAME: ci-admin
+    ports:
+      - "127.0.0.1:18001:8001"
+    volumes:
+      - ci_local_uploads:/app/archivos_subidos
+      - ci_local_models:/app/modelo_ia
+      - ci_local_trained_models:/app/modelos_entrenados
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3).read()"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+
+  db-permissions:
+    image: postgres:16
+    environment:
+      PGPASSWORD: CAMBIAR
+      SIGNAFREE_OWNER_PASSWORD: CAMBIAR
+      SIGNAFREE_APP_PASSWORD: CAMBIAR
+    volumes:
+      - ../02_roles_permisos.sql:/tmp/02-roles-permisos.sql:ro
+    command: ["/bin/sh", "-c", "attempt=0; until psql -h db -U postgres -d signafree_ci -tAc \"SELECT to_regclass('public.tickets_soporte')\" | grep -q tickets_soporte; do attempt=$$((attempt + 1)); if [ \"$$attempt\" -ge 60 ]; then echo 'El esquema esperado no apareció en 120 segundos' >&2; exit 1; fi; sleep 2; done; psql -h db -U postgres -d signafree_ci -f /tmp/02-roles-permisos.sql"]
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  web:
+    image: signafree-local/frontend:${RELEASE_TAG:-local}
+    build:
+      context: ../signaFree-frontend-v2
+      dockerfile: ../automatizacion/Dockerfile.ci
+      target: frontend-runtime
+    ports:
+      - "127.0.0.1:18080:80"
+    volumes:
+      - ../Caddyfile.local:/etc/caddy/Caddyfile:ro
+    depends_on:
+      db-permissions:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+volumes:
+  ci_local_postgres_data:
+  ci_local_uploads:
+  ci_local_models:
+  ci_local_trained_models:

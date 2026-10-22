@@ -1,0 +1,55 @@
+name: Solicitud de cambio (RFC)
+description: Registrar y evaluar un cambio antes de implementarlo
+title: "[RFC] "
+labels:
+  - change-request
+body:
+  - type: dropdown
+    id: change_type
+    attributes:
+      label: Tipo de cambio
+      options:
+        - Estándar
+        - Normal
+        - De emergencia
+    validations:
+      required: true
+  - type: input
+    id: owner
+    attributes:
+      label: Responsable
+      placeholder: Nombre del responsable técnico
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Descripción y motivo
+      description: Alcance, servicios afectados y resultado esperado
+    validations:
+      required: true
+  - type: textarea
+    id: risk
+    attributes:
+      label: Impacto, riesgos y mitigaciones
+    validations:
+      required: true
+  - type: textarea
+    id: implementation
+    attributes:
+      label: Plan de implementación y pruebas
+    validations:
+      required: true
+  - type: textarea
+    id: rollback
+    attributes:
+      label: Plan de reversión y evidencia
+    validations:
+      required: true
+  - type: checkboxes
+    id: approval
+    attributes:
+      label: Aprobación
+      options:
+        - label: El cambio normal fue aprobado por el responsable designado
+          required: false

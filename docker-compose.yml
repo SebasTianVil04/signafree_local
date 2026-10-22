@@ -1,0 +1,67 @@
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: signafree
+      POSTGRES_USER: signafree
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cambiar_en_env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U signafree -d signafree"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: ./signafree_backend
+    restart: unless-stopped
+    env_file: .env.backend
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./signafree_backend:/app
+      - archivos:/app/archivos_subidos
+      - modelo_ia:/app/modelo_ia
+      - modelos_entrenados:/app/modelos_entrenados
+
+  web:
+    build: ./signaFree-frontend-v2
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      - backend
+    volumes:
+      - ./Caddyfile.local:/etc/caddy/Caddyfile:ro
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --url http://web:80
+    depends_on:
+      - web
+
+  playwright:
+    image: mcr.microsoft.com/playwright:v1.64.0-jammy
+    profiles: ["test"]
+    depends_on:
+      - web
+      - backend
+    volumes:
+      - ./signaFree-frontend-v2:/app
+      - playwright-cache:/root/.cache/ms-playwright
+    working_dir: /app
+    environment:
+      - BASE_URL=http://web:80
+      - API_URL=http://backend:8001
+    command: npx playwright test
+
+volumes:
+  pgdata:
+  archivos:
+  modelo_ia:
+  modelos_entrenados:
+  playwright-cache:

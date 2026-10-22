@@ -1,0 +1,275 @@
+<main class="traductor-container">
+  <header class="encabezado">
+    <h1>
+      <i class="bi bi-hand-index" aria-hidden="true"></i>
+      <span>Traductor de señas peruano</span>
+    </h1>
+    <p>Reconocimiento de lenguaje de señas en tiempo real</p>
+
+    <button type="button" class="btn btn-secundario btn-sm" (click)="probarConexionServidor()">
+      <i class="bi bi-wifi" aria-hidden="true"></i> Probar conexión servidor
+    </button>
+  </header>
+
+  <div *ngIf="error" class="alerta-error" role="alert">
+    <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+    <span class="alerta-texto">{{ error }}</span>
+    <button type="button" class="btn-cerrar" aria-label="Cerrar alerta" (click)="error = null">
+      <i class="bi bi-x-lg" aria-hidden="true"></i>
+    </button>
+  </div>
+
+  <section class="card selector-modelo" aria-label="Selección de categoría, modelo y tipo de seña">
+    <div class="card-body">
+      <div class="selector-fila">
+        <label for="selectorCategoria" class="selector-label">
+          <i class="bi bi-collection" aria-hidden="true"></i> Categoría:
+        </label>
+
+        <select id="selectorCategoria" class="campo-select"
+          [disabled]="traduciendo || cargandoCategorias || categoriasDisponibles.length === 0"
+          (change)="seleccionarCategoria($any($event.target).value)">
+          <option value="" [selected]="categoriaSeleccionadaId === null">Automática</option>
+          <option *ngFor="let c of categoriasDisponibles" [value]="c.id" [selected]="c.id === categoriaSeleccionadaId">
+            {{ etiquetaCategoria(c) }}
+          </option>
+        </select>
+      </div>
+
+      <div class="selector-fila">
+        <label for="selectorModelo" class="selector-label">
+          <i class="bi bi-cpu" aria-hidden="true"></i> Modelo de traducción:
+        </label>
+
+        <select id="selectorModelo" class="campo-select"
+          [disabled]="traduciendo || cargandoModelos || modelosActivos.length === 0"
+          (change)="seleccionarModelo($any($event.target).value)">
+          <option value="" [selected]="modeloSeleccionadoId === null">Automático</option>
+          <option *ngFor="let m of modelosActivos" [value]="m.id" [selected]="m.id === modeloSeleccionadoId">
+            {{ etiquetaModelo(m) }}
+          </option>
+        </select>
+
+        <button type="button" class="btn btn-secundario btn-grande" [disabled]="cargandoModelos || traduciendo"
+          (click)="cargarModelosActivos()" title="Recargar modelos activos">
+          <span *ngIf="cargandoModelos" class="spinner-mini" aria-hidden="true"></span>
+          <i *ngIf="!cargandoModelos" class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+          Actualizar
+        </button>
+      </div>
+
+      <div class="selector-fila">
+        <label for="selectorTipo" class="selector-label">
+          <i class="bi bi-stopwatch" aria-hidden="true"></i> Tipo de seña:
+        </label>
+
+        <select id="selectorTipo" class="campo-select" [disabled]="traduciendo"
+          (change)="seleccionarTipoCaptura($any($event.target).value)">
+          <option value="auto" [selected]="tipoCaptura === 'auto'">Automático (recomendado)</option>
+          <option value="estatica" [selected]="tipoCaptura === 'estatica'">Estática: solo letras y números (mano quieta)</option>
+          <option value="dinamica" [selected]="tipoCaptura === 'dinamica'">Dinámica: palabras con movimiento (doctor, dentista, ayuda, abogado, hospital...)</option>
+        </select>
+      </div>
+
+      <div class="selector-info" role="status" aria-live="polite">
+        <span *ngIf="!cargandoModelos && modelosActivos.length === 0">
+          <i class="bi bi-exclamation-circle" aria-hidden="true"></i> No hay modelos activos disponibles.
+        </span>
+        <span *ngIf="modeloSeleccionado as sel">
+          <i class="bi bi-info-circle" aria-hidden="true"></i>
+          Usando solo <strong>{{ sel.nombre }}</strong>
+          <ng-container *ngIf="sel.arquitectura"> ({{ sel.arquitectura }})</ng-container>
+          — precisión {{ (sel.accuracy || 0) * 100 | number:'1.0-1' }}%, {{ sel.num_clases }} clases.
+        </span>
+        <span *ngIf="!modeloSeleccionado && categoriaSeleccionada as cat">
+          <i class="bi bi-info-circle" aria-hidden="true"></i>
+          Usando el modelo de la categoría <strong>{{ cat.nombre }}</strong>.
+        </span>
+        <span *ngIf="!modeloSeleccionado && !categoriaSeleccionada && modelosActivos.length > 0">
+          <i class="bi bi-info-circle" aria-hidden="true"></i>
+          Modo automático: para mayor precisión, elige la categoría de la seña que vas a hacer.
+        </span>
+      </div>
+    </div>
+  </section>
+
+  <div class="traductor-layout">
+    <section class="card card-camara" aria-labelledby="titulo-camara">
+      <header class="card-header">
+        <h2 id="titulo-camara" class="card-title">
+          <i class="bi bi-camera-video-fill" aria-hidden="true"></i> Cámara con detección de manos
+        </h2>
+        <div *ngIf="manoDetectada" class="badge badge-ok" role="status">
+          <i class="bi bi-check-circle-fill" aria-hidden="true"></i> Mano detectada
+        </div>
+      </header>
+
+      <div class="card-body sin-padding">
+        <div class="camera-container">
+          <video #videoElement autoplay muted playsinline class="video-camara" aria-label="Vista de tu cámara"
+            [style.display]="camaraActiva ? 'block' : 'none'">
+          </video>
+
+          <canvas #canvasElement class="canvas-camara" aria-hidden="true"
+            [style.display]="camaraActiva ? 'block' : 'none'">
+          </canvas>
+
+          <div class="guia-overlay" *ngIf="camaraActiva && (!traduciendo || fase === 'posicionando')">
+            <svg viewBox="0 0 640 480" preserveAspectRatio="none" aria-hidden="true" focusable="false"
+              [class.ok]="traduciendo ? posicionOk : manoDetectada">
+              <defs>
+                <g id="guia-mano-traductor">
+                  <rect x="-36" y="0" width="72" height="72" rx="26" />
+                  <rect x="-36" y="-52" width="15" height="64" rx="7.5" />
+                  <rect x="-17" y="-80" width="15" height="92" rx="7.5" />
+                  <rect x="2" y="-90" width="15" height="102" rx="7.5" />
+                  <rect x="21" y="-76" width="15" height="88" rx="7.5" />
+                  <rect x="34" y="10" width="17" height="56" rx="8.5" transform="rotate(35 42.5 38)" />
+                </g>
+              </defs>
+              <ellipse class="rostro" cx="320" cy="170" rx="68" ry="86" />
+              <use href="#guia-mano-traductor" class="mano" transform="translate(120 250)" />
+              <use href="#guia-mano-traductor" class="mano" transform="translate(520 250) scale(-1 1)" />
+              <line class="torso" x1="190" y1="430" x2="450" y2="430" />
+            </svg>
+            <p class="guia-texto" role="status" aria-live="polite">
+              <ng-container *ngIf="!traduciendo">Presiona "Iniciar traducción" cuando estés listo</ng-container>
+              <ng-container *ngIf="traduciendo">
+                {{ posicionOk ? 'Mantén la posición...' : 'Ubica tu rostro en el óvalo y tus manos dentro del encuadre' }}
+              </ng-container>
+            </p>
+          </div>
+
+          <div *ngIf="traduciendo && fase === 'cuenta'" class="fase-overlay" role="status" aria-live="assertive">
+            <span class="fase-cuenta">{{ cuenta }}</span>
+            <p class="fase-texto">Prepárate para hacer la seña</p>
+          </div>
+
+          <div *ngIf="traduciendo && fase === 'grabando'" class="fase-overlay fase-grabando" role="status"
+            aria-live="polite">
+            <p class="fase-texto"><span class="punto-activo" aria-hidden="true"></span> Grabando seña · {{ segundosRestantes }} s</p>
+            <div class="fase-barra" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+              [attr.aria-valuenow]="progresoCaptura.toFixed(0)">
+              <div class="fase-barra-relleno" [style.width.%]="progresoCaptura"></div>
+            </div>
+          </div>
+
+          <div *ngIf="traduciendo && fase === 'procesando'" class="fase-overlay" role="status" aria-live="polite">
+            <span class="spinner-mini" aria-hidden="true"></span>
+            <p class="fase-texto">Validando seña...</p>
+          </div>
+
+          <div *ngIf="!camaraActiva" class="camara-apagada">
+            <div class="camara-apagada-contenido">
+              <i class="bi bi-camera-video-off icono-grande" aria-hidden="true"></i>
+              <h3>Cámara desactivada</h3>
+              <p>Presiona "Iniciar cámara" para comenzar el reconocimiento</p>
+            </div>
+          </div>
+
+          <div *ngIf="camaraActiva" class="estado-camara" role="status" aria-live="polite">
+            <div *ngIf="!manoDetectada" class="badge badge-warn">
+              <i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Sin mano detectada
+            </div>
+
+            <div *ngIf="traduciendo" class="badge badge-ok">
+              <span class="punto-activo" aria-hidden="true"></span>
+              Traducción activa
+            </div>
+          </div>
+
+          <div *ngIf="camaraActiva && manoDetectada" class="confianza-camara">
+            <div class="badge badge-ok">
+              <i class="bi bi-activity" aria-hidden="true"></i>
+              <span class="sr-only">Confianza de detección: </span>
+              {{ confianzaDeteccion * 100 | number:'1.0-0' }}%
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <footer class="card-footer">
+        <div *ngIf="!camaraActiva" class="acciones-camara una-columna">
+          <button type="button" class="btn btn-primario btn-grande" (click)="iniciarCamara()">
+            <i class="bi bi-camera-video" aria-hidden="true"></i> Iniciar cámara
+          </button>
+        </div>
+
+        <div *ngIf="camaraActiva" class="acciones-camara">
+          <button type="button" class="btn btn-grande" [class.btn-info]="!traduciendo"
+            [class.btn-warning]="traduciendo" (click)="toggleTraduccion()">
+            <i class="bi" aria-hidden="true" [class.bi-play-circle]="!traduciendo"
+              [class.bi-pause-circle]="traduciendo"></i>
+            <span>{{ traduciendo ? 'Detener traducción' : 'Iniciar traducción' }}</span>
+          </button>
+
+          <button type="button" class="btn btn-peligro btn-grande" (click)="detenerCamara()">
+            <i class="bi bi-stop-circle" aria-hidden="true"></i>
+            <span>Detener cámara</span>
+          </button>
+        </div>
+      </footer>
+    </section>
+
+    <section class="card card-resultado" aria-labelledby="titulo-resultado">
+      <header class="card-header">
+        <h2 id="titulo-resultado" class="card-title">
+          <i class="bi bi-card-text" aria-hidden="true"></i> Resultado
+        </h2>
+      </header>
+
+      <div class="card-body columna-resultado">
+        <div *ngIf="resultadoReconocimiento" class="bloque-resultado" role="status" aria-live="polite">
+          <div class="resultado-texto" [class.nivel-alto]="(resultadoReconocimiento?.confianza || 0) >= 0.7"
+            [class.nivel-medio]="(resultadoReconocimiento?.confianza || 0) >= 0.5 && (resultadoReconocimiento?.confianza || 0) < 0.7"
+            [class.nivel-bajo]="(resultadoReconocimiento?.confianza || 0) < 0.5">
+            {{ resultadoReconocimiento?.texto_traducido || '?' }}
+          </div>
+
+          <p class="nivel-confianza" [class.nivel-alto]="(resultadoReconocimiento?.confianza || 0) >= 0.7"
+            [class.nivel-medio]="(resultadoReconocimiento?.confianza || 0) >= 0.5 && (resultadoReconocimiento?.confianza || 0) < 0.7"
+            [class.nivel-bajo]="(resultadoReconocimiento?.confianza || 0) < 0.5">
+            <i class="bi" aria-hidden="true"
+              [class.bi-check-circle-fill]="(resultadoReconocimiento?.confianza || 0) >= 0.7"
+              [class.bi-dash-circle-fill]="(resultadoReconocimiento?.confianza || 0) >= 0.5 && (resultadoReconocimiento?.confianza || 0) < 0.7"
+              [class.bi-x-circle-fill]="(resultadoReconocimiento?.confianza || 0) < 0.5"></i>
+            {{ (resultadoReconocimiento?.confianza || 0) >= 0.7 ? 'Confianza alta' :
+            ((resultadoReconocimiento?.confianza || 0) >= 0.5 ? 'Confianza media' : 'Confianza baja') }}
+            · {{ (resultadoReconocimiento?.confianza || 0) * 100 | number:'1.0-0' }}%
+          </p>
+
+          <div class="barra-confianza" role="progressbar" aria-label="Confianza del resultado" aria-valuemin="0"
+            aria-valuemax="100" [attr.aria-valuenow]="((resultadoReconocimiento?.confianza || 0) * 100).toFixed(0)">
+            <div class="barra-relleno" [style.width.%]="(resultadoReconocimiento?.confianza || 0) * 100"></div>
+          </div>
+        </div>
+
+        <div class="bloque-texto">
+          <p class="etiqueta" id="etiquetaTexto">
+            <i class="bi bi-text-paragraph" aria-hidden="true"></i> Texto reconocido:
+          </p>
+          <div class="texto-reconocido" role="status" aria-live="polite" aria-labelledby="etiquetaTexto">
+            <span *ngIf="textoReconocido">{{ textoReconocido }}</span>
+            <span *ngIf="!textoReconocido" class="texto-vacio">Esperando señas...</span>
+          </div>
+          <div class="acciones-texto">
+            <button type="button" class="btn btn-secundario"
+              [disabled]="historicoLetras.length === 0 && !textoReconocido" (click)="borrarUltima()">
+              <i class="bi bi-backspace" aria-hidden="true"></i> Borrar última
+            </button>
+            <button type="button" class="btn btn-peligro" [disabled]="historicoLetras.length === 0 && !textoReconocido"
+              (click)="limpiarTexto()">
+              <i class="bi bi-trash" aria-hidden="true"></i> Limpiar
+            </button>
+          </div>
+        </div>
+
+        <div *ngIf="!resultadoReconocimiento" class="estado-vacio">
+          <i class="bi bi-hand-index icono-grande" aria-hidden="true"></i>
+          <h3>Esperando señas</h3>
+          <p>Presiona "Iniciar traducción", espera la cuenta de 3 y haz la seña durante los 4 segundos de grabación. Si es una letra o un número, mantenla quieta.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>

@@ -1,0 +1,222 @@
+import { DatePipe } from '@angular/common';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+
+import {
+  ESTADOS,
+  EstadoTicket,
+  Opcion,
+  PRIORIDADES,
+  SERVICIOS,
+  TIPOS,
+  TRANSICIONES,
+  TicketAdminUpdate,
+  TicketDetalle,
+  TicketResumen,
+  etiquetaDe,
+} from '../../../modelos/ticket.modelo';
+import { AutenticacionService } from '../../../servicios/autenticacion.service';
+import { mensajeDeError, TicketServicio } from '../../../servicios/ticket.service';
+
+
+@Component({
+  selector: 'app-gestion-tickets',
+  standalone: true,
+  imports: [ReactiveFormsModule, DatePipe],
+  templateUrl: './gestion-tickets.component.html',
+  styleUrl: './gestion-tickets.component.scss',
+})
+export class GestionTickets implements OnInit {
+  private fb = inject(FormBuilder);
+  private api = inject(TicketServicio);
+  private auth = inject(AutenticacionService);
+
+  tipos = TIPOS;
+  servicios = SERVICIOS;
+  estados = ESTADOS;
+  prioridades = PRIORIDADES;
+
+  tickets = signal<TicketResumen[]>([]);
+  detalle = signal<TicketDetalle | null>(null);
+  cargando = signal(false);
+  error = signal('');
+  aviso = signal('');
+
+  get yo() {
+    return this.auth.usuarioActualValor;
+  }
+
+  transiciones = computed<Opcion[]>(() => {
+    const actual = this.detalle();
+    if (!actual) {
+      return [];
+    }
+    return TRANSICIONES[actual.estado as EstadoTicket].map((e) => ({
+      valor: e,
+      etiqueta: etiquetaDe(ESTADOS, e),
+    }));
+  });
+
+  responsableTexto = computed(() => {
+    const d = this.detalle();
+    if (!d || !d.asignado_a_id) {
+      return 'Sin asignar';
+    }
+    const yo = this.yo;
+    if (yo && d.asignado_a_id === yo.id) {
+      return `${yo.nombre_usuario} (tú)`;
+    }
+    return `Usuario #${d.asignado_a_id}`;
+  });
+
+  esMio = computed(() => {
+    const d = this.detalle();
+    return !!d && !!this.yo && d.asignado_a_id === this.yo.id;
+  });
+
+  filtros = this.fb.nonNullable.group({
+    estado: [''],
+    servicio: [''],
+    tipo: [''],
+    q: [''],
+  });
+
+  edicion = this.fb.nonNullable.group({
+    estado: [''],
+    prioridad: ['media'],
+    asignarme: [false],
+  });
+
+  comentario = this.fb.nonNullable.group({
+    mensaje: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(2000)]],
+    es_interno: [false],
+  });
+
+  ngOnInit(): void {
+    this.cargar();
+  }
+
+  etiquetaEstado(valor: string): string {
+    return etiquetaDe(ESTADOS, valor);
+  }
+
+  etiquetaServicio(valor: string): string {
+    return etiquetaDe(SERVICIOS, valor);
+  }
+
+  cargar(): void {
+    this.cargando.set(true);
+    this.error.set('');
+    this.api.listarAdmin(this.filtros.getRawValue()).subscribe({
+      next: (lista) => {
+        this.tickets.set(lista);
+        this.cargando.set(false);
+      },
+      error: (err) => {
+        this.error.set(mensajeDeError(err));
+        this.cargando.set(false);
+      },
+    });
+  }
+
+  limpiarFiltros(): void {
+    this.filtros.reset({ estado: '', servicio: '', tipo: '', q: '' });
+    this.cargar();
+  }
+
+  abrir(id: number): void {
+    this.aviso.set('');
+    this.error.set('');
+    this.api.detalleAdmin(id).subscribe({
+      next: (d) => this.mostrar(d),
+      error: (err) => this.error.set(mensajeDeError(err)),
+    });
+  }
+
+  guardar(): void {
+    const actual = this.detalle();
+    if (!actual) {
+      return;
+    }
+    const valores = this.edicion.getRawValue();
+    const cambios: TicketAdminUpdate = {};
+
+    if (valores.estado && valores.estado !== actual.estado) {
+      cambios.estado = valores.estado;
+    }
+    if (valores.prioridad && valores.prioridad !== actual.prioridad) {
+      cambios.prioridad = valores.prioridad;
+    }
+
+    const yo = this.yo;
+    const asignarAMi =
+      valores.asignarme || (valores.estado === 'asignada' && !actual.asignado_a_id);
+    if (asignarAMi && yo && actual.asignado_a_id !== yo.id) {
+      cambios.asignado_a_id = yo.id;
+    }
+
+    if (Object.keys(cambios).length === 0) {
+      this.aviso.set('No hay cambios para guardar');
+      return;
+    }
+
+    this.api.actualizarAdmin(actual.id, cambios).subscribe({
+      next: (d) => {
+        this.mostrar(d);
+        this.aviso.set('Ticket actualizado');
+        this.error.set('');
+        this.cargar();
+      },
+      error: (err) => this.error.set(mensajeDeError(err)),
+    });
+  }
+
+  responder(): void {
+    const actual = this.detalle();
+    if (!actual || this.comentario.invalid) {
+      this.comentario.markAllAsTouched();
+      return;
+    }
+    const { mensaje, es_interno } = this.comentario.getRawValue();
+    this.api.comentarAdmin(actual.id, mensaje, es_interno).subscribe({
+      next: () => {
+        this.comentario.reset({ mensaje: '', es_interno: false });
+        this.abrir(actual.id);
+      },
+      error: (err) => this.error.set(mensajeDeError(err)),
+    });
+  }
+
+  private mostrar(d: TicketDetalle): void {
+    this.detalle.set(d);
+    this.edicion.reset({
+      estado: '',
+      prioridad: d.prioridad,
+      asignarme: false,
+    });
+  }
+
+  puedeEliminar = computed(() => {
+    const d = this.detalle();
+    return !!d && (d.estado === 'cerrada' || d.estado === 'descartada') && this.auth.esAdmin();
+  });
+
+  eliminar(): void {
+    const actual = this.detalle();
+    if (!actual) {
+      return;
+    }
+    if (!confirm(`¿Eliminar definitivamente el ticket ${actual.codigo}? Esta acción no se puede deshacer.`)) {
+      return;
+    }
+    this.api.eliminarAdmin(actual.id).subscribe({
+      next: () => {
+        this.detalle.set(null);
+        this.aviso.set('Ticket eliminado');
+        this.error.set('');
+        this.cargar();
+      },
+      error: (err) => this.error.set(mensajeDeError(err)),
+    });
+  }
+}

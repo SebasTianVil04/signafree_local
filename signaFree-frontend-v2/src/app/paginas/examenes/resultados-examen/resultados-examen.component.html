@@ -1,0 +1,131 @@
+<main class="resultados-container">
+  <header class="page-header">
+    <div class="header-content">
+      <h1>Resultados de la autoevaluación</h1>
+      <p *ngIf="examen">{{ examen.titulo }} - {{ getNivelTexto() }}</p>
+    </div>
+    <button type="button" (click)="volverALista()" class="btn-outline">
+      <i class="fas fa-arrow-left" aria-hidden="true"></i> Volver a autoevaluaciones
+    </button>
+  </header>
+
+  <section *ngIf="resultadoActual" class="resultado-actual-card" aria-labelledby="titulo-actual">
+    <div class="resultado-header">
+      <h2 id="titulo-actual">Resultado reciente</h2>
+      <span class="badge" [ngClass]="resultadoActual.aprobado ? 'badge-success' : 'badge-danger'">
+        <i class="fas" aria-hidden="true"
+           [class.fa-check-circle]="resultadoActual.aprobado"
+           [class.fa-times-circle]="!resultadoActual.aprobado"></i>
+        {{ resultadoActual.aprobado ? 'Aprobado' : 'No aprobado' }}
+      </span>
+    </div>
+
+    <div class="resultado-stats">
+      <div class="stat-card primary">
+        <div class="stat-value">{{ resultadoActual.porcentaje | number:'1.1-1' }}%</div>
+        <div class="stat-label">Puntuación</div>
+      </div>
+      <div class="stat-card" [ngClass]="resultadoActual.aprobado ? 'success' : 'danger'">
+        <div class="stat-value">{{ resultadoActual.respuestas_correctas }}/{{ resultadoActual.total_preguntas }}</div>
+        <div class="stat-label">Correctas</div>
+      </div>
+      <div class="stat-card info">
+        <div class="stat-value">{{ formatTiempo(resultadoActual.tiempo_empleado) }}</div>
+        <div class="stat-label">Tiempo</div>
+      </div>
+      <div class="stat-card warning">
+        <div class="stat-value">{{ resultadoActual.puntuacion_minima }}%</div>
+        <div class="stat-label">Mínimo para aprobar</div>
+      </div>
+    </div>
+
+    <div class="resultado-actions">
+      <button type="button" (click)="tomarExamenNuevamente()" class="btn-primary">
+        <i class="fas fa-redo" aria-hidden="true"></i> Intentar nuevamente
+      </button>
+    </div>
+  </section>
+
+  <section *ngIf="resultados.length > 0" class="estadisticas-section" aria-labelledby="titulo-estadisticas">
+    <h2 id="titulo-estadisticas">Estadísticas de la autoevaluación</h2>
+    <div class="estadisticas-grid">
+      <div class="estadistica-card">
+        <i class="fas fa-chart-line" aria-hidden="true"></i>
+        <div class="estadistica-content">
+          <div class="estadistica-value">{{ totalIntentos }}</div>
+          <div class="estadistica-label">Total de intentos</div>
+        </div>
+      </div>
+      <div class="estadistica-card">
+        <i class="fas fa-trophy" aria-hidden="true"></i>
+        <div class="estadistica-content">
+          <div class="estadistica-value">{{ aprobados }}</div>
+          <div class="estadistica-label">Aprobados</div>
+        </div>
+      </div>
+      <div class="estadistica-card">
+        <i class="fas fa-percentage" aria-hidden="true"></i>
+        <div class="estadistica-content">
+          <div class="estadistica-value">{{ promedioPorcentaje | number:'1.1-1' }}%</div>
+          <div class="estadistica-label">Promedio</div>
+        </div>
+      </div>
+      <div class="estadistica-card" *ngIf="mejorResultado">
+        <i class="fas fa-star" aria-hidden="true"></i>
+        <div class="estadistica-content">
+          <div class="estadistica-value">{{ mejorResultado.porcentaje | number:'1.1-1' }}%</div>
+          <div class="estadistica-label">Mejor resultado</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section *ngIf="resultados.length > 0" class="historial-section" aria-labelledby="titulo-historial">
+    <h2 id="titulo-historial">Historial de intentos</h2>
+    <ul class="intentos-list">
+      <li *ngFor="let resultado of resultados" class="intento-card">
+        <div class="intento-header">
+          <div class="intento-fecha">
+            <i class="fas fa-calendar" aria-hidden="true"></i>
+            {{ resultado.fecha_finalizacion | date:'dd/MM/yyyy HH:mm' }}
+          </div>
+          <span class="badge" [ngClass]="resultado.aprobado ? 'badge-success' : 'badge-danger'">
+            <i class="fas" aria-hidden="true"
+               [class.fa-check-circle]="resultado.aprobado"
+               [class.fa-times-circle]="!resultado.aprobado"></i>
+            {{ resultado.aprobado ? 'Aprobado' : 'No aprobado' }}
+          </span>
+        </div>
+
+        <div class="intento-stats">
+          <div class="intento-stat">
+            <span class="stat-value">{{ resultado.porcentaje | number:'1.1-1' }}%</span>
+            <span class="stat-label">Puntuación</span>
+          </div>
+          <div class="intento-stat">
+            <span class="stat-value">{{ resultado.respuestas_correctas }}/{{ resultado.total_preguntas }}</span>
+            <span class="stat-label">Correctas</span>
+          </div>
+          <div class="intento-stat">
+            <span class="stat-value">{{ formatTiempo(resultado.tiempo_empleado) }}</span>
+            <span class="stat-label">Tiempo</span>
+          </div>
+        </div>
+      </li>
+    </ul>
+  </section>
+
+  <div *ngIf="!cargando && resultados.length === 0 && !resultadoActual" class="empty-state" role="status">
+    <i class="fas fa-chart-bar" aria-hidden="true"></i>
+    <h2>No hay resultados aún</h2>
+    <p>Completa la autoevaluación para ver tus resultados aquí</p>
+    <button type="button" (click)="tomarExamenNuevamente()" class="btn-primary">
+      <i class="fas fa-play" aria-hidden="true"></i> Tomar autoevaluación
+    </button>
+  </div>
+
+  <div *ngIf="cargando" class="loading-container" role="status" aria-live="polite" aria-busy="true">
+    <div class="spinner" aria-hidden="true"></div>
+    <p>Cargando resultados...</p>
+  </div>
+</main>

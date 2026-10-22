@@ -1,0 +1,23 @@
+<div class="notificaciones-contenedor" aria-live="polite">
+  <div *ngFor="let notificacion of notificaciones" class="notificacion"
+    [attr.role]="notificacion.tipo === 'error' ? 'alert' : 'status'" [class.exito]="notificacion.tipo === 'exito'"
+    [class.error]="notificacion.tipo === 'error'" [class.advertencia]="notificacion.tipo === 'advertencia'"
+    [class.info]="notificacion.tipo === 'info'">
+    <div class="notificacion-contenido">
+      <i class="fas" [ngClass]="obtenerIcono(notificacion.tipo)" aria-hidden="true"></i>
+      <p class="mensaje">
+        <strong class="tipo" [ngSwitch]="notificacion.tipo">
+          <ng-container *ngSwitchCase="'exito'">Éxito:</ng-container>
+          <ng-container *ngSwitchCase="'error'">Error:</ng-container>
+          <ng-container *ngSwitchCase="'advertencia'">Atención:</ng-container>
+          <ng-container *ngSwitchDefault>Información:</ng-container>
+        </strong>
+        {{ notificacion.mensaje }}
+      </p>
+    </div>
+    <button type="button" class="btn-cerrar" aria-label="Cerrar notificación"
+      (click)="eliminarNotificacion(notificacion.id!)">
+      <i class="fas fa-times" aria-hidden="true"></i>
+    </button>
+  </div>
+</div>
