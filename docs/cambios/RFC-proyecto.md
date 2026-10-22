@@ -67,3 +67,14 @@ La automatización backend requiere Python 3.10, alineado con los paquetes fijad
 - Frontend `GET /` con HTTP 200.
 - Dump PostgreSQL distinto de cero bytes y etiqueta actual/anterior registrada.
 - Git status sin cambios en archivos preexistentes; los artefactos añadidos aparecen como nuevos.
+
+## Aprobaciones
+
+| Rol | Nombre | Fecha (UTC) | Decisión | Evidencia |
+|---|---|---|---|---|
+| Responsable de producto | | | Aprobado / Rechazado | PR #2 |
+| Responsable de la base de datos | | | Aprobado / Rechazado | PR #2 |
+
+Evidencia de despliegue: `docs/cambios/evidencia/` (despliegue-1, rollback-manual, rollback-a-etiqueta).
+Versión desplegada: `release-20261022023324-f848ff` · Versión anterior: `release-20261021215243-45337f`.
+Validación en pull_request: PR #1, run #4 en verde (9 min 28 s).
