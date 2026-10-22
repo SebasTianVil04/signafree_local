@@ -32,3 +32,44 @@ pip install torch==2.1.2+cpu torchvision==0.16.2+cpu --extra-index-url https://d
 
 # 2. Instalar el resto de dependencias
 pip install -r requirements.txt
+```
+
+### Frontend (Angular)
+```powershell
+cd signaFree-frontend-v2
+npm ci
+```
+
+## 🚀 Cómo Ejecutar el Proyecto
+
+### Opción A: Entorno de Desarrollo con Docker (Recomendado)
+Desde la raíz del proyecto:
+```powershell
+docker compose up -d
+```
+*   **Frontend:** http://localhost:8080
+*   **Backend API:** http://localhost:8001/health
+
+### Opción B: Ejecución Manual
+1. Levanta solo la base de datos: `docker compose up -d db`
+2. **Backend:** `cd signafree_backend`, activa tu `.venv` y ejecuta `uvicorn app.main:app --reload --port 8001`
+3. **Frontend:** `cd signaFree-frontend-v2` y ejecuta `npm start`
+
+## 🧪 Pruebas y CI Local
+Para ejecutar las pruebas (210 pytest, 74 Karma, 14 Playwright):
+```powershell
+.\automatizacion\ci-local.ps1
+```
+
+## 📦 Despliegue y Rollback Local
+**Desplegar:**
+```powershell
+.\automatizacion\deploy-local.ps1
+```
+**Revertir:**
+```powershell
+.\automatizacion\rollback-manual.ps1
+```
+
+## 🤝 Contribución
+Usa Conventional Commits (`feat:`, `fix:`, `docs:`). Asegúrate de que el CI local esté en verde antes de abrir un Pull Request.
