@@ -74,3 +74,33 @@ La automatización backend requiere Python 3.10, alineado con los paquetes fijad
 |---|---|---|---|
 | Responsable de producto | Sebastian Vilchez | 2026-10-22T14:03:14Z | Aprobado |
 | Responsable de la base de datos | Sebastian Vilchez | 2026-10-22T14:03:14Z | Aprobado |
+
+## Evidencia de despliegue y rollback
+
+Fecha de ejecucion: 2026-10-22 (UTC). Proyecto aislado: `ci-test-localdeploy`.
+
+### Secuencia de releases
+
+| # | Etiqueta | Backup | Transcript |
+|---|---|---|---|
+| Setup (sin captura) | `release-20261022141958-7131a1` (A) | 200.347 B | — |
+| Deploy capturado 1 | `release-20261022142416-1eebb5` (B) | 200.347 B | `deploy-1.txt` |
+| Deploy capturado 2 | `release-20261022142834-39d2ea` (D) | 200.347 B | `deploy-2.txt` |
+| Rollback final (D -> A) | `release-20261022141958-7131a1` | — | `rollback-manual.txt` |
+
+### Estado final tras rollback
+
+- `currentTag`: `release-20261022141958-7131a1`
+- `previousTag`: `release-20261022142834-39d2ea`
+- Contenedores: backend (healthy), web (up), db (healthy) en puertos 18001 y 18080.
+- `GET http://127.0.0.1:18001/health`: 200, `{"estado":"saludable","version":"2.0.0"}`.
+- `GET http://127.0.0.1:18080/`: 200.
+- Restauracion de BD: no ejecutada en el rollback (solo se revierte la imagen; el dump queda disponible en `automatizacion/backups/`).
+
+### Transcripts versionados
+
+- `docs/cambios/evidencia/deploy-1.txt` (2.846 bytes)
+- `docs/cambios/evidencia/deploy-2.txt` (1.455 bytes)
+- `docs/cambios/evidencia/rollback-manual.txt` (2.023 bytes)
+
+Ningun transcript contiene credenciales (verificado con `Select-String` sobre `password|secret|token|...`).

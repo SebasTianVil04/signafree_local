@@ -1,0 +1,58 @@
+﻿**********************
+Inicio de la transcripción de Windows PowerShell
+Hora de inicio: 20261022092355
+Nombre de usuario: SEBASTIAN\LENOVO
+Usuario RunAs: SEBASTIAN\LENOVO
+Nombre de la configuración: 
+Máquina: SEBASTIAN (Microsoft Windows NT 10.0.26300.0)
+Aplicación host: powershell
+Id. de proceso: 13844
+PSVersion: 5.1.26100.9711
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.9711
+BuildVersion: 10.0.26100.9711
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+La transcripción ha comenzado. El archivo de salida es docs\cambios\evidencia\deploy-1.txt
+PS C:\Users\LENOVO\Desktop\signafree-local> powershell -NoProfile -ExecutionPolicy Bypass -File automatizacion\deploy-local.ps1
+
+PS C:\Users\LENOVO\Desktop\signafree-local> Get-Content automatizacion\state\deployment.json
+{
+    "projectName":  "ci-test-localdeploy",
+    "currentTag":  "release-20261022142416-1eebb5",
+    "previousTag":  "release-20261022141958-7131a1",
+    "backupFile":  "C:\\Users\\LENOVO\\Desktop\\signafree-local\\automatizacion\\backups\\release-20261022142416-1eebb5.dump",
+    "deployedAtUtc":  "2026-10-22T14:24:28.5340362Z"
+}
+PS C:\Users\LENOVO\Desktop\signafree-local> Get-Content automatizacion\state\deployment.json
+{
+    "projectName":  "ci-test-localdeploy",
+    "currentTag":  "release-20261022142416-1eebb5",
+    "previousTag":  "release-20261022141958-7131a1",
+    "backupFile":  "C:\\Users\\LENOVO\\Desktop\\signafree-local\\automatizacion\\backups\\release-20261022142416-1eebb5.dump",
+    "deployedAtUtc":  "2026-10-22T14:24:28.5340362Z"
+}
+PS C:\Users\LENOVO\Desktop\signafree-local> Get-ChildItem automatizacion\backups\release-*.dump | Select-Object Name, Length, LastWriteTimeUtc
+
+Name                               Length LastWriteTimeUtc
+----                               ------ ----------------
+release-20261022141958-7131a1.dump 200347 22 Oct. 2026 14:20:01
+release-20261022142416-1eebb5.dump 200347 22 Oct. 2026 14:24:17
+
+
+PS C:\Users\LENOVO\Desktop\signafree-local> docker ps --filter "name=ci-test-localdeploy" --format "table {{.Names}}\t{{.Ports}}\t{{.Status}}"
+
+PS C:\Users\LENOVO\Desktop\signafree-local> (Invoke-WebRequest http://127.0.0.1:18001/health -UseBasicParsing).StatusCode
+200
+PS C:\Users\LENOVO\Desktop\signafree-local> (Invoke-WebRequest http://127.0.0.1:18001/health -UseBasicParsing).Content
+{"estado":"saludable","version":"2.0.0"}
+PS C:\Users\LENOVO\Desktop\signafree-local> (Invoke-WebRequest http://127.0.0.1:18080/ -UseBasicParsing).StatusCode
+200
+PS C:\Users\LENOVO\Desktop\signafree-local> Stop-Transcript
+**********************
+Fin de la transcripción de Windows PowerShell
+Hora de finalización: 20261022092509
+**********************
