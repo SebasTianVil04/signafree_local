@@ -110,7 +110,7 @@ class TestPasswords:
     def test_hash_no_es_el_texto_plano(self):
         h = correr(seg.obtener_hash_password("Clave123!"))
         assert h != "Clave123!"
-        assert h.startswith("$2")
+        assert h.startswith("$argon2")
 
     def test_verifica_password_correcta(self):
         h = correr(seg.obtener_hash_password("Clave123!"))
