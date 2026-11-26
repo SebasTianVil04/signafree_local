@@ -1,0 +1,9 @@
+categoria: profesiones_y_oficios
+actualizado_en: '2026-11-16T02:03:41'
+confusiones:
+- origen: DENTISTA
+  confundida: DOCTOR
+  frecuencia: 0.1667
+  severidad: 0.0278
+  modelo_origen: profesiones
+  aplicado_en: '2026-11-16T02:03:41'

@@ -251,25 +251,25 @@ export class AutenticacionService {
   tienePermiso(codigo: string): boolean {
     const permisos = this.permisosUsuario();
     if (!permisos) return false;
-    return this.esAdmin() || permisos.includes(codigo);
+    return permisos.includes(codigo);
   }
 
   tieneAlgunPermiso(...codigos: string[]): boolean {
     const permisos = this.permisosUsuario();
     if (!permisos) return false;
-    return this.esAdmin() || codigos.some(codigo => permisos.includes(codigo));
+    return codigos.some(codigo => permisos.includes(codigo));
   }
 
   tieneTodosLosPermisos(...codigos: string[]): boolean {
     const permisos = this.permisosUsuario();
     if (!permisos) return false;
-    return this.esAdmin() || codigos.every(codigo => permisos.includes(codigo));
+    return codigos.every(codigo => permisos.includes(codigo));
   }
 
   tieneAlgunPermisoDe(prefijo: string): boolean {
     const permisos = this.permisosUsuario();
     if (!permisos) return false;
-    return this.esAdmin() || permisos.some(p => p.startsWith(prefijo));
+    return permisos.some(p => p.startsWith(prefijo));
   }
 
   esAdminOSuperior(): boolean {

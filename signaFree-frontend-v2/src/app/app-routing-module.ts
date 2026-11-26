@@ -44,61 +44,24 @@ import { PermisoGuard } from './guardias/permiso.guard';
 import { Contacto } from './paginas/contacto/contacto.component';
 import { Soporte } from './paginas/usuario/soporte/soporte.component';
 import { GestionTickets } from './paginas/admin/gestion-tickets/gestion-tickets.component';
+import { DeletreoComponent } from './paginas/deletreo/deletreo.component';
 
 const routes: Routes = [
+  { path: '', redirectTo: '/login', pathMatch: 'full' },
+  { path: 'login', component: LoginComponent, canActivate: [NoAuthGuard], data: { title: 'Iniciar Sesión' } },
+  { path: 'registro', component: RegistroComponent, canActivate: [NoAuthGuard], data: { title: 'Registro' } },
+  { path: 'olvide-contrasena', component: OlvidasteContrasenaComponent, canActivate: [NoAuthGuard], data: { title: 'Recuperar Contraseña' } },
+  { path: 'restablecer-contrasena/:token', component: RestablecerContrasenaComponent, canActivate: [NoAuthGuard], data: { title: 'Restablecer Contraseña' } },
+  { path: 'contacto', component: Contacto, data: { title: 'Contacto y Soporte' } },
+  { path: 'inicio', component: InicioComponent, canActivate: [AuthGuard], data: { title: 'Inicio' } },
+  { path: 'perfil', component: PerfilComponent, canActivate: [AuthGuard], data: { title: 'Mi Perfil' } },
   {
-    path: '',
-    redirectTo: '/login',
-    pathMatch: 'full'
-  },
-  {
-    path: 'login',
-    component: LoginComponent,
-    canActivate: [NoAuthGuard],
-    data: { title: 'Iniciar Sesión' }
-  },
-  {
-    path: 'registro',
-    component: RegistroComponent,
-    canActivate: [NoAuthGuard],
-    data: { title: 'Registro' }
-  },
-  {
-    path: 'olvide-contrasena',
-    component: OlvidasteContrasenaComponent,
-    canActivate: [NoAuthGuard],
-    data: { title: 'Recuperar Contraseña' }
-  },
-  {
-    path: 'restablecer-contrasena/:token',
-    component: RestablecerContrasenaComponent,
-    canActivate: [NoAuthGuard],
-    data: { title: 'Restablecer Contraseña' }
-  },
-  {
-    path: 'contacto',
-    component: Contacto,
-    data: { title: 'Contacto y Soporte' }
-  },
-
-  {
-    path: 'inicio',
-    component: InicioComponent,
-    canActivate: [AuthGuard],
-    data: { title: 'Inicio' }
-  },
-  {
-    path: 'perfil',
-    component: PerfilComponent,
-    canActivate: [AuthGuard],
-    data: { title: 'Mi Perfil' }
-  },
-  {
-    path: 'progreso',
-    component: ProgresoComponent,
+    path: 'deletreo',
+    component: DeletreoComponent,
     canActivate: [AuthGuard, PermisoGuard],
-    data: { title: 'Mi Progreso', permiso: 'progreso.ver' }
+    data: { title: 'Práctica de Deletreo', permiso: 'deletreo.usar' }
   },
+  { path: 'progreso', component: ProgresoComponent, canActivate: [AuthGuard, PermisoGuard], data: { title: 'Mi Progreso', permiso: 'progreso.ver' } },
   {
     path: 'soporte',
     component: Soporte,

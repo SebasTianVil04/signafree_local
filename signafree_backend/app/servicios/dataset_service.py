@@ -3,18 +3,21 @@ import gc
 import json
 import uuid
 import asyncio
+import threading
 import subprocess
 import logging
 from pathlib import Path
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
+import cv2
 import numpy as np
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 
 from ..modelos.dataset import CategoriaDataset, VideoDataset
+from ..servicios.config_tipo_senas import detectar_tipo_sena
 from ..servicios.drive_service import (
     subir_archivo_a_drive,
     eliminar_archivo_de_drive,
@@ -22,14 +25,60 @@ from ..servicios.drive_service import (
     limpiar_carpeta_temporal,
 )
 from ..servicios.extractor_secuencias import (
+    crear_detector_manos,
+    landmarks_de_frame,
+    construir_secuencia,
     extraer_secuencia_landmarks,
     secuencia_desde_keypoints,
     detectar_lateralidad,
     ResultadoSecuencia,
     VERSION_SECUENCIAS,
 )
+from ..utilidades.redis_cliente import obtener_redis
 
 logger = logging.getLogger(__name__)
+
+MAX_COPIAS_POR_VIDEO = 6
+
+CLAVE_ESTADO_COPIAS = "signafree:copias:estado"
+TTL_EN_CURSO = 900
+TTL_FINAL = 3600
+
+_LUA_RESERVAR = """
+local cur = redis.call('GET', KEYS[1])
+if cur then
+  local ok, d = pcall(cjson.decode, cur)
+  if ok and d.en_curso then return 0 end
+end
+redis.call('SET', KEYS[1], ARGV[1], 'EX', ARGV[2])
+return 1
+"""
+
+
+def _leer_copias_por_video() -> int:
+    try:
+        valor = int(os.getenv("COPIAS_AUMENTADAS_POR_VIDEO", "3"))
+    except (TypeError, ValueError):
+        valor = 3
+    return max(0, min(MAX_COPIAS_POR_VIDEO, valor))
+
+
+def _estado_copias_inicial() -> Dict[str, Any]:
+    return {
+        "en_curso": False,
+        "total": 0,
+        "procesados": 0,
+        "videos_con_copias": 0,
+        "copias_generadas": 0,
+        "omitidos_keypoints_cliente": 0,
+        "omitidos_con_copias": 0,
+        "sin_archivo": [],
+        "sin_copias_validas": [],
+        "mensaje": "Sin procesos de copias",
+        "fecha_inicio": None,
+        "fecha_fin": None,
+        "iniciado_en": None,
+    }
 
 
 class DatasetService:
@@ -45,6 +94,11 @@ class DatasetService:
 
         self.max_procesos_simultaneos = max(1, int(os.getenv("DATASET_MAX_PROCESOS", "2")))
         self._semaforo: Optional[asyncio.Semaphore] = None
+
+        self._lock_extraccion = threading.Lock()
+        self.reintentos_extraccion = max(0, int(os.getenv("DATASET_REINTENTOS_EXTRACCION", "1")))
+
+        self.copias_por_video = _leer_copias_por_video()
 
         self.ffmpeg_disponible = self._verificar_ffmpeg()
 
@@ -146,33 +200,46 @@ class DatasetService:
         nombre_sena: str,
         ruta_video: Optional[str] = None,
         keypoints_cliente: Optional[list] = None,
-    ) -> Tuple[int, float, float, int, float, Optional[ResultadoSecuencia]]:
-        try:
-            num_frames = self.num_frames
+    ) -> Tuple[int, float, float, int, float, Optional[ResultadoSecuencia], Optional[str]]:
+        num_frames = self.num_frames
+        usa_keypoints_cliente = keypoints_cliente is not None and len(keypoints_cliente) > 0
+        intentos = 1 if usa_keypoints_cliente else 1 + self.reintentos_extraccion
+        ultimo_error: Optional[str] = None
 
-            if keypoints_cliente is not None and len(keypoints_cliente) > 0:
-                arrs = [np.asarray(k, dtype=np.float32) for k in keypoints_cliente]
-                resultado = secuencia_desde_keypoints(arrs, num_frames, fps=30.0)
-            else:
-                resultado = extraer_secuencia_landmarks(ruta_video, num_frames)
+        for intento in range(1, intentos + 1):
+            try:
+                if usa_keypoints_cliente:
+                    arrs = [np.asarray(k, dtype=np.float32) for k in keypoints_cliente]
+                    resultado = secuencia_desde_keypoints(arrs, num_frames, fps=30.0)
+                else:
+                    with self._lock_extraccion:
+                        resultado = extraer_secuencia_landmarks(ruta_video, num_frames)
 
-            if resultado is None:
-                return 0, 0.5, 30.0, 0, 1.0, None
+                if resultado is None:
+                    ultimo_error = "El extractor no devolvió ninguna secuencia"
+                    logger.warning(f"Extracción sin resultado ({nombre_sena}), intento {intento}/{intentos}")
+                    continue
 
-            duracion = resultado.frames_totales / resultado.fps if resultado.fps > 0 else 1.0
+                duracion = resultado.frames_totales / resultado.fps if resultado.fps > 0 else 1.0
 
-            return (
-                resultado.keypoints_validos,
-                resultado.calidad,
-                resultado.fps,
-                resultado.frames_totales,
-                duracion,
-                resultado
-            )
+                return (
+                    resultado.keypoints_validos,
+                    resultado.calidad,
+                    resultado.fps,
+                    resultado.frames_totales,
+                    duracion,
+                    resultado,
+                    None
+                )
 
-        except Exception as e:
-            logger.error(f"Error procesando secuencia: {e}", exc_info=True)
-            return 0, 0.5, 30.0, 0, 1.0, None
+            except Exception as e:
+                ultimo_error = f"{type(e).__name__}: {str(e)[:200]}"
+                logger.error(
+                    f"Error procesando secuencia ({nombre_sena}), intento {intento}/{intentos}: {e}",
+                    exc_info=True
+                )
+
+        return 0, 0.5, 30.0, 0, 1.0, None, ultimo_error
 
     def _calcular_aprobacion(
         self,
@@ -232,6 +299,307 @@ class DatasetService:
             logger.warning(f"No se pudieron leer los keypoints del cliente del video {video_id}: {e}")
             return None
 
+    def _rutas_copias(self, video_id: int) -> List[Path]:
+        return sorted(self.secuencias_dir.glob(f"{video_id}_aug*.npz"))
+
+    def contar_copias(self, video_id: int) -> int:
+        return len(self._rutas_copias(video_id))
+
+    def eliminar_copias(self, video_id: int) -> int:
+        eliminadas = 0
+        for ruta in self._rutas_copias(video_id):
+            try:
+                ruta.unlink()
+                eliminadas += 1
+            except Exception as e:
+                logger.warning(f"No se pudo eliminar la copia {ruta.name}: {e}")
+        return eliminadas
+
+    def _guardar_copias(self, video_id: int, copias: List[Tuple[int, ResultadoSecuencia]]) -> int:
+        if not copias:
+            return 0
+
+        self.eliminar_copias(video_id)
+        guardadas = 0
+        for indice, resultado in copias:
+            try:
+                np.savez_compressed(
+                    self.secuencias_dir / f"{video_id}_aug{indice}.npz",
+                    secuencia=resultado.secuencia,
+                    estado=resultado.estado,
+                    version=np.array(VERSION_SECUENCIAS),
+                )
+                guardadas += 1
+            except Exception as e:
+                logger.warning(f"No se pudo guardar la copia {indice} del video {video_id}: {e}")
+
+        if guardadas:
+            logger.info(f"Video {video_id}: {guardadas} copias aumentadas guardadas")
+        return guardadas
+
+    @staticmethod
+    def _especificaciones_copias(semilla: int, sena: str, cantidad: int) -> List[Dict[str, Any]]:
+        if cantidad <= 0:
+            return []
+
+        estatica = detectar_tipo_sena(sena) == 'ESTATICA'
+        rng = np.random.default_rng(int(semilla) * 7919 + 13)
+        especificaciones: List[Dict[str, Any]] = []
+
+        for k in range(cantidad):
+            if k == 0 and estatica:
+                especificaciones.append({
+                    "espejo": True, "angulo": 0.0, "escala": 1.0,
+                    "tx": 0.0, "ty": 0.0, "alfa": 1.0, "beta": 0.0,
+                })
+                continue
+
+            especificaciones.append({
+                "espejo": bool(estatica and k % 2 == 0),
+                "angulo": float(rng.uniform(-8.0, 8.0)),
+                "escala": float(rng.uniform(0.9, 1.12)),
+                "tx": float(rng.uniform(-0.05, 0.05)),
+                "ty": float(rng.uniform(-0.05, 0.05)),
+                "alfa": float(rng.uniform(0.8, 1.25)),
+                "beta": float(rng.uniform(-20.0, 20.0)),
+            })
+
+        return especificaciones
+
+    @staticmethod
+    def _crear_transformacion_frame(
+        espejo: bool, angulo: float, escala: float,
+        tx: float, ty: float, alfa: float, beta: float,
+    ):
+        def transformar(frame: np.ndarray) -> np.ndarray:
+            resultado = frame
+            alto, ancho = resultado.shape[:2]
+
+            if espejo:
+                resultado = cv2.flip(resultado, 1)
+
+            if angulo != 0.0 or escala != 1.0 or tx != 0.0 or ty != 0.0:
+                matriz = cv2.getRotationMatrix2D((ancho / 2.0, alto / 2.0), angulo, escala)
+                matriz[0, 2] += tx * ancho
+                matriz[1, 2] += ty * alto
+                resultado = cv2.warpAffine(
+                    resultado, matriz, (ancho, alto), borderMode=cv2.BORDER_REPLICATE
+                )
+
+            if alfa != 1.0 or beta != 0.0:
+                resultado = cv2.convertScaleAbs(resultado, alpha=alfa, beta=beta)
+
+            return resultado
+
+        return transformar
+
+    def _extraer_secuencia_transformada(self, ruta_video: str, transformar) -> Optional[ResultadoSecuencia]:
+        cap = cv2.VideoCapture(ruta_video)
+        if not cap.isOpened():
+            return None
+
+        fps = cap.get(cv2.CAP_PROP_FPS)
+        if not fps or fps <= 0 or fps > 500:
+            fps = 30.0
+
+        filas: List[np.ndarray] = []
+        presencias: List[np.ndarray] = []
+        total = 0
+
+        try:
+            with crear_detector_manos(False, 0.5, 0.5) as hands:
+                while True:
+                    ok, frame = cap.read()
+                    if not ok or frame is None:
+                        break
+                    fila, presencia = landmarks_de_frame(transformar(frame), hands)
+                    filas.append(fila)
+                    presencias.append(presencia)
+                    total += 1
+        finally:
+            cap.release()
+
+        if not filas:
+            return None
+
+        return construir_secuencia(
+            np.array(filas, dtype=np.float32),
+            np.array(presencias, dtype=bool),
+            self.num_frames, 8, fps, total,
+        )
+
+    def _generar_copias_desde_ruta(
+        self, ruta_video: Optional[str], semilla: int, sena: str, cantidad: int
+    ) -> List[Tuple[int, ResultadoSecuencia]]:
+        copias: List[Tuple[int, ResultadoSecuencia]] = []
+
+        if cantidad <= 0 or not ruta_video or not os.path.exists(ruta_video):
+            return copias
+
+        especificaciones = self._especificaciones_copias(semilla, sena, cantidad)
+
+        for indice, especificacion in enumerate(especificaciones, start=1):
+            try:
+                transformar = self._crear_transformacion_frame(**especificacion)
+                with self._lock_extraccion:
+                    resultado = self._extraer_secuencia_transformada(ruta_video, transformar)
+            except Exception as e:
+                logger.warning(f"Copia {indice} de '{sena}' falló: {e}")
+                continue
+
+            if resultado is None:
+                continue
+
+            aprobado, _ = self._calcular_aprobacion(resultado.keypoints_validos, resultado, sena)
+            if not aprobado:
+                logger.info(f"Copia {indice} de '{sena}' descartada por baja detección de manos")
+                continue
+
+            copias.append((indice, resultado))
+
+        return copias
+
+    def reservar_generacion_copias(self, total: int) -> bool:
+        estado = _estado_copias_inicial()
+        ahora = datetime.now().isoformat()
+        estado.update({
+            "en_curso": True,
+            "total": int(total),
+            "mensaje": "Iniciando generación de copias...",
+            "fecha_inicio": ahora,
+            "iniciado_en": ahora,
+        })
+        script = obtener_redis().register_script(_LUA_RESERVAR)
+        return bool(script(
+            keys=[CLAVE_ESTADO_COPIAS],
+            args=[json.dumps(estado), TTL_EN_CURSO],
+        ))
+
+    def obtener_estado_copias(self) -> Dict[str, Any]:
+        crudo = obtener_redis().get(CLAVE_ESTADO_COPIAS)
+        if not crudo:
+            return _estado_copias_inicial()
+        return json.loads(crudo)
+
+    def _actualizar_estado_copias(self, **campos) -> None:
+        estado = self.obtener_estado_copias()
+        estado.update(campos)
+        ttl = TTL_EN_CURSO if estado.get("en_curso") else TTL_FINAL
+        obtener_redis().set(CLAVE_ESTADO_COPIAS, json.dumps(estado), ex=ttl)
+
+    def marcar_error_copias(self, mensaje: str) -> None:
+        self._actualizar_estado_copias(
+            en_curso=False,
+            mensaje=f"Error: {mensaje[:200]}",
+            fecha_fin=datetime.now().isoformat(),
+        )
+
+    def generar_copias_lote(
+        self,
+        videos: List[VideoDataset],
+        cantidad: Optional[int] = None,
+        sobrescribir: bool = False,
+    ) -> None:
+        if cantidad is None:
+            cantidad = self.copias_por_video
+        cantidad = max(0, min(MAX_COPIAS_POR_VIDEO, int(cantidad)))
+
+        carpeta_temporal = f"temp_copias_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+        descargo_drive = False
+
+        procesados = 0
+        videos_con_copias = 0
+        copias_generadas = 0
+        omitidos_kp = 0
+        omitidos_con_copias = 0
+        sin_archivo: List[int] = []
+        sin_copias_validas: List[int] = []
+
+        def publicar(mensaje: str) -> None:
+            self._actualizar_estado_copias(
+                procesados=procesados,
+                videos_con_copias=videos_con_copias,
+                copias_generadas=copias_generadas,
+                omitidos_keypoints_cliente=omitidos_kp,
+                omitidos_con_copias=omitidos_con_copias,
+                sin_archivo=list(sin_archivo),
+                sin_copias_validas=list(sin_copias_validas),
+                mensaje=mensaje,
+            )
+
+        try:
+            if cantidad <= 0:
+                publicar("Número de copias en 0, no hay nada que generar")
+                return
+
+            candidatos: List[VideoDataset] = []
+            for video in videos:
+                if (self.secuencias_dir / f"{video.id}_kp_cliente.npz").exists():
+                    omitidos_kp += 1
+                    procesados += 1
+                    continue
+                if not sobrescribir and self.contar_copias(video.id) > 0:
+                    omitidos_con_copias += 1
+                    procesados += 1
+                    continue
+                candidatos.append(video)
+
+            publicar(f"{len(candidatos)} videos por procesar")
+
+            locales = {
+                v.id: v.ruta_video for v in candidatos
+                if v.ruta_video and os.path.exists(v.ruta_video)
+            }
+            solo_drive = [v for v in candidatos if v.id not in locales and v.drive_file_id]
+
+            rutas_temporales: Dict[int, str] = {}
+            if solo_drive:
+                publicar(f"Descargando {len(solo_drive)} videos desde Drive...")
+                descargo_drive = True
+                rutas_temporales = descargar_videos_temporalmente(
+                    solo_drive, carpeta_temporal=carpeta_temporal
+                )
+
+            for video in candidatos:
+                ruta = locales.get(video.id) or rutas_temporales.get(video.id)
+
+                if not ruta or not os.path.exists(ruta):
+                    sin_archivo.append(video.id)
+                    procesados += 1
+                    publicar(f"Procesando copias {procesados}/{len(videos)}...")
+                    continue
+
+                copias = self._generar_copias_desde_ruta(ruta, video.id, video.sena, cantidad)
+                guardadas = self._guardar_copias(video.id, copias)
+
+                if guardadas:
+                    videos_con_copias += 1
+                    copias_generadas += guardadas
+                else:
+                    sin_copias_validas.append(video.id)
+
+                procesados += 1
+                publicar(f"Procesando copias {procesados}/{len(videos)}...")
+
+            publicar(
+                f"Terminado: {copias_generadas} copias para {videos_con_copias} videos. "
+                f"Ya puedes reentrenar el modelo."
+            )
+        except Exception as e:
+            logger.error(f"Error generando copias aumentadas: {e}", exc_info=True)
+            publicar(f"Error: {e}")
+        finally:
+            if descargo_drive:
+                try:
+                    limpiar_carpeta_temporal(carpeta_temporal)
+                except Exception as e:
+                    logger.warning(f"No se pudo limpiar carpeta temporal '{carpeta_temporal}': {e}")
+            try:
+                self._actualizar_estado_copias(en_curso=False, fecha_fin=datetime.now().isoformat())
+            except Exception as e:
+                logger.error(f"No se pudo cerrar el estado de copias en Redis: {e}")
+            gc.collect()
+
     def _subir_video_a_drive_y_limpiar(self, ruta_video_local: str, formato: str) -> Dict[str, Optional[str]]:
         resultado = {"drive_file_id": None, "drive_url": None}
         ruta = Path(ruta_video_local)
@@ -287,6 +655,7 @@ class DatasetService:
         sena: str,
         usuario_id: int,
         keypoints: Optional[str] = None,
+        generar_copias: bool = True,
     ) -> VideoDataset:
         if hasattr(archivo, 'read'):
             contenido_video = await archivo.read()
@@ -305,6 +674,7 @@ class DatasetService:
                 sena,
                 usuario_id,
                 keypoints,
+                generar_copias,
             )
 
     def _procesar_y_guardar_video(
@@ -316,6 +686,7 @@ class DatasetService:
         sena: str,
         usuario_id: int,
         keypoints: Optional[str],
+        generar_copias: bool = True,
     ) -> VideoDataset:
         ruta_original: Optional[Path] = None
         ruta_conversion: Optional[Path] = None
@@ -366,13 +737,32 @@ class DatasetService:
                 + ("(keypoints del cliente)" if keypoints_cliente else f"de {formato_guardado.upper()}")
             )
             (keypoints_extraidos, calidad_promedio, fps_real,
-             total_frames, duracion_real, secuencia) = self._procesar_secuencia(
+             total_frames, duracion_real, secuencia, error_extraccion) = self._procesar_secuencia(
                 sena, str(ruta_video_final), keypoints_cliente
             )
 
+            extraccion_ok = secuencia is not None and error_extraccion is None
+
             mano_detectada = detectar_lateralidad(secuencia) if secuencia is not None else "no_detectada"
 
-            aprobado, _ = self._calcular_aprobacion(keypoints_extraidos, secuencia, sena)
+            aprobado, umbral_densidad = self._calcular_aprobacion(keypoints_extraidos, secuencia, sena)
+
+            copias: List[Tuple[int, ResultadoSecuencia]] = []
+            if generar_copias and aprobado and not keypoints_cliente and self.copias_por_video > 0:
+                copias = self._generar_copias_desde_ruta(
+                    str(ruta_video_final), int(base[:8], 16), sena.upper(), self.copias_por_video
+                )
+
+            advertencias: List[str] = []
+            if not extraccion_ok:
+                advertencias.append(
+                    f"No se pudieron extraer los keypoints ({error_extraccion or 'sin detalle'})"
+                )
+            elif not aprobado:
+                advertencias.append(
+                    f"No aprobado automáticamente: {keypoints_extraidos}/{self.num_frames} keypoints "
+                    f"(mínimo {umbral_densidad}) y {secuencia.frames_detectados} frames con detección"
+                )
 
             drive_info = self._subir_video_a_drive_y_limpiar(str(ruta_video_final), formato_guardado)
             drive_file_id = drive_info["drive_file_id"]
@@ -380,9 +770,17 @@ class DatasetService:
 
             ruta_para_bd = None if subio_a_drive else str(ruta_video_final)
 
-            notas_extra = ""
             if not subio_a_drive:
-                notas_extra = " | ADVERTENCIA: no se pudo subir a Drive, archivo conservado localmente"
+                advertencias.append("No se pudo subir a Drive, archivo conservado localmente")
+
+            notas_extra = ""
+            if advertencias:
+                notas_extra = " | ADVERTENCIA: " + "; ".join(advertencias)
+
+            notas = (
+                f"Formato: {formato_guardado.upper()}, Keypoints: {keypoints_extraidos}/{self.num_frames}, "
+                f"Calidad: {calidad_promedio:.2f}, Mano: {mano_detectada}{notas_extra}"
+            )[:1000]
 
             video_db = VideoDataset(
                 categoria_id=categoria_id,
@@ -399,10 +797,10 @@ class DatasetService:
                 mano_detectada=mano_detectada,
                 frames_extraidos=keypoints_extraidos,
                 calidad_promedio=calidad_promedio,
-                procesado=True,
+                procesado=extraccion_ok,
                 aprobado=aprobado,
                 fecha_procesado=datetime.utcnow(),
-                notas=f"Formato: {formato_guardado.upper()}, Keypoints: {keypoints_extraidos}/{self.num_frames}, Calidad: {calidad_promedio:.2f}, Mano: {mano_detectada}{notas_extra}"
+                notas=notas
             )
 
             if aprobado:
@@ -415,10 +813,18 @@ class DatasetService:
 
             self._guardar_secuencia(video_db.id, secuencia)
             self._guardar_keypoints_cliente(video_db.id, keypoints_cliente)
+            copias_guardadas = self._guardar_copias(video_db.id, copias)
+
+            video_db.advertencia = " | ".join(advertencias) if advertencias else None
+            video_db.copias_generadas = copias_guardadas
 
             estado = "APROBADO" if aprobado else "PENDIENTE"
             drive_estado = "Drive OK" if subio_a_drive else "Solo local"
-            logger.info(f"{estado} - Video {video_db.id} - {keypoints_extraidos} keypoints - {formato_guardado.upper()} - Mano: {mano_detectada} - {drive_estado}")
+            logger.info(
+                f"{estado} - Video {video_db.id} - {keypoints_extraidos} keypoints - "
+                f"{formato_guardado.upper()} - Mano: {mano_detectada} - {drive_estado} - "
+                f"Copias: {copias_guardadas}"
+            )
 
             return video_db
 
@@ -590,11 +996,17 @@ class DatasetService:
             logger.info(f"Reprocesando video {video_id}: {video.sena}")
 
             (keypoints_extraidos, calidad_promedio, fps_real,
-             total_frames, duracion_real, secuencia) = self._procesar_secuencia(
+             total_frames, duracion_real, secuencia, error_extraccion) = self._procesar_secuencia(
                 video.sena, video.ruta_video, keypoints_cliente
             )
 
-            video.mano_detectada = detectar_lateralidad(secuencia) if secuencia is not None else "no_detectada"
+            if secuencia is None or error_extraccion is not None:
+                raise Exception(
+                    f"No se pudo extraer la secuencia ({error_extraccion or 'sin detalle'}). "
+                    "El video no se modificó."
+                )
+
+            video.mano_detectada = detectar_lateralidad(secuencia)
 
             aprobado, _ = self._calcular_aprobacion(keypoints_extraidos, secuencia, video.sena)
 
@@ -713,11 +1125,18 @@ class DatasetService:
                     aprobado_antes = video.aprobado
 
                     (keypoints_extraidos, calidad_promedio, fps_real,
-                     total_frames, duracion_real, secuencia) = self._procesar_secuencia(
+                     total_frames, duracion_real, secuencia, error_extraccion) = self._procesar_secuencia(
                         video.sena, ruta, keypoints_cliente
                     )
 
-                    video.mano_detectada = detectar_lateralidad(secuencia) if secuencia is not None else "no_detectada"
+                    if secuencia is None or error_extraccion is not None:
+                        resumen["fallidos"].append({
+                            "id": video.id,
+                            "motivo": f"extracción fallida: {error_extraccion or 'sin detalle'}"
+                        })
+                        continue
+
+                    video.mano_detectada = detectar_lateralidad(secuencia)
 
                     aprobado_nuevo, _ = self._calcular_aprobacion(keypoints_extraidos, secuencia, video.sena)
 

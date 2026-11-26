@@ -40,7 +40,12 @@
             ],
             "assets": [
               "src/favicon.ico",
-              "src/assets"
+              "src/assets",
+              {
+                "glob": "*.{js,wasm,data,binarypb,tflite}",
+                "input": "node_modules/@mediapipe/hands",
+                "output": "/assets/mediapipe/hands/"
+              }
             ],
             "styles": [
               "src/styles.scss",

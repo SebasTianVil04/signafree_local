@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpContext, HttpErrorResponse, HttpParams } from '@angular/common/http';
-import { Observable, of, throwError, timer } from 'rxjs';
-import { catchError, distinctUntilChanged, map, retry, shareReplay, switchMap, takeWhile, tap, timeout } from 'rxjs/operators';
+import { HttpClient, HttpContext, HttpErrorResponse, HttpParams, HttpResponse } from '@angular/common/http';
+import { Observable, defer, from, of, throwError, timer } from 'rxjs';
+import { catchError, distinctUntilChanged, exhaustMap, filter, map, retry, shareReplay, switchMap, takeWhile, tap, timeout } from 'rxjs/operators';
 import { environment } from '../../environments/environment';
 import { SKIP_GLOBAL_LOADING } from '../interceptores/loading-context';
 
@@ -42,6 +42,49 @@ export interface VideoDataset {
   fecha_aprobado?: string;
   fecha_rechazado?: string;
   subido_por?: string;
+}
+
+export interface ResultadoSubidaVideo {
+  id: number;
+  sena: string;
+  categoria_id: number;
+  duracion?: number;
+  frames_extraidos?: number;
+  aprobado?: boolean;
+  requiere_aprobacion?: boolean;
+  duplicado?: boolean;
+  advertencia?: string | null;
+  copias_generadas?: number;
+}
+
+export interface SolicitudCopias {
+  categoria_ids?: number[];
+  sena?: string;
+  copias: number;
+  sobrescribir: boolean;
+}
+
+export interface ResultadoInicioCopias {
+  total_videos: number;
+  copias_por_video: number;
+  sobrescribir: boolean;
+}
+
+export interface EstadoCopias {
+  en_curso: boolean;
+  total: number;
+  procesados: number;
+  videos_con_copias: number;
+  copias_generadas: number;
+  omitidos_keypoints_cliente: number;
+  omitidos_con_copias: number;
+  sin_archivo: number[];
+  sin_copias_validas: number[];
+  mensaje: string;
+  fecha_inicio: string | null;
+  fecha_fin: string | null;
+  error_conexion?: boolean;
+  iniciado_en?: string | null;
 }
 
 export interface EstadisticasDataset {
@@ -94,6 +137,32 @@ export interface ProgresosEntrenamiento {
   fecha_entrenamiento?: string;
   entrenando?: boolean;
   accuracy_por_clase?: { [clase: string]: number };
+  regresiones?: Array<{ clase: string; delta: number; acc_vieja?: number; acc_nueva?: number }>;
+}
+
+export type ModoEntrenamiento = 'modelo_unico' | 'multi_modelo';
+
+export type EstadoVideo = 'aprobado' | 'pendiente' | 'rechazado';
+
+export interface FiltrosVideos {
+  categoriaId?: number;
+  sena?: string;
+  estado?: EstadoVideo;
+}
+
+export interface SenaDataset {
+  sena: string;
+  total_videos: number;
+  aprobados: number;
+  pendientes: number;
+  rechazados: number;
+}
+
+export interface ResultadoDescargaVideos {
+  blob: Blob;
+  nombre: string;
+  incluidos: number;
+  omitidos: number;
 }
 
 export interface ConfiguracionEntrenamiento {
@@ -102,6 +171,20 @@ export interface ConfiguracionEntrenamiento {
   epochs: number;
   batch_size?: number;
   learning_rate?: number;
+  modo_entrenamiento?: ModoEntrenamiento;
+}
+
+export interface ModeloPlanificado {
+  nombre: string;
+  etiqueta: string;
+  categoria_ids: number[];
+}
+
+export interface ResultadoInicioEntrenamiento {
+  modo: ModoEntrenamiento;
+  epocas: number;
+  modelos: ModeloPlanificado[];
+  nombre_modelo?: string;
 }
 
 export interface ResultadoValidacionModelo {
@@ -120,7 +203,9 @@ interface EntradaCache<T> {
   datos$: Observable<T>;
 }
 
-const ESTADOS_FINALES = ['completado', 'error', 'timeout'];
+const ESTADOS_FINALES = ['completado', 'completado_con_regresion', 'error', 'timeout', 'inactivo'];
+const MENSAJE_TIMEOUT_COPIAS = 'Tiempo de espera agotado';
+const MAX_FALLOS_SEGUIDOS_COPIAS = 5;
 
 @Injectable({
   providedIn: 'root'
@@ -128,9 +213,11 @@ const ESTADOS_FINALES = ['completado', 'error', 'timeout'];
 export class DatasetService {
   private readonly apiUrl = `${environment.apiUrl}/dataset`;
   private readonly TIMEOUT_MS = 30000;
-  private readonly TIMEOUT_UPLOAD_MS = 180000;
+  private readonly TIMEOUT_UPLOAD_MS = 300000;
+  private readonly TIMEOUT_DESCARGA_MS = 600000;
   private readonly MONITOREO_INTERVALO_MS = 2000;
   private readonly MAX_INTENTOS_MONITOREO = 7200;
+  private readonly MAX_INTENTOS_COPIAS = 3600;
   private readonly MAX_RETRIES = 2;
   private readonly MAX_VIDEO_BYTES = 50 * 1024 * 1024;
   private readonly cacheDuracion = 30000;
@@ -181,7 +268,26 @@ export class DatasetService {
       total_frames: 0,
       mensaje,
       entrenando: false,
-      accuracy_por_clase: {}
+      accuracy_por_clase: {},
+      regresiones: []
+    };
+  }
+
+  private estadoCopiasVacio(mensaje: string, errorConexion: boolean = false): EstadoCopias {
+    return {
+      en_curso: false,
+      total: 0,
+      procesados: 0,
+      videos_con_copias: 0,
+      copias_generadas: 0,
+      omitidos_keypoints_cliente: 0,
+      omitidos_con_copias: 0,
+      sin_archivo: [],
+      sin_copias_validas: [],
+      mensaje,
+      fecha_inicio: null,
+      fecha_fin: null,
+      error_conexion: errorConexion
     };
   }
 
@@ -194,16 +300,114 @@ export class DatasetService {
     return extension === 'pth' || extension === 'pt';
   }
 
-  listarTodosLosVideos(): Observable<RespuestaAPI<VideoDataset[]>> {
-    return this.http.get<RespuestaAPI<VideoDataset[]>>(`${this.apiUrl}/videos/todos`).pipe(
+  private construirParamsFiltros(filtros: FiltrosVideos): HttpParams {
+    let params = new HttpParams();
+
+    if (filtros.categoriaId && filtros.categoriaId > 0) {
+      params = params.set('categoria_id', filtros.categoriaId.toString());
+    }
+
+    const sena = filtros.sena?.trim();
+    if (sena) {
+      params = params.set('sena', sena.toUpperCase());
+    }
+
+    if (filtros.estado) {
+      params = params.set('estado', filtros.estado);
+    }
+
+    return params;
+  }
+
+  private nombreDesdeCabecera(cabecera: string | null): string | null {
+    if (!cabecera) return null;
+    const coincidencia = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(cabecera);
+    return coincidencia ? decodeURIComponent(coincidencia[1]) : null;
+  }
+
+  private nombreZipPorDefecto(filtros: FiltrosVideos): string {
+    const sena = filtros.sena?.trim().toUpperCase().replace(/[^A-Z0-9_\-]+/g, '_');
+    return `videos_${sena || 'dataset_completo'}.zip`;
+  }
+
+  listarTodosLosVideos(filtros: FiltrosVideos = {}): Observable<RespuestaAPI<VideoDataset[]>> {
+    return this.http.get<RespuestaAPI<VideoDataset[]>>(
+      `${this.apiUrl}/videos/todos`,
+      { params: this.construirParamsFiltros(filtros) }
+    ).pipe(
       timeout(this.TIMEOUT_MS),
       catchError(error => this.handleError('listarTodosLosVideos', error))
     );
   }
 
+  obtenerSenas(filtros: Pick<FiltrosVideos, 'categoriaId' | 'estado'> = {}): Observable<RespuestaLista<SenaDataset>> {
+    return this.http.get<RespuestaLista<SenaDataset>>(
+      `${this.apiUrl}/videos/senas`,
+      { params: this.construirParamsFiltros(filtros) }
+    ).pipe(
+      timeout(this.TIMEOUT_MS),
+      retry(this.MAX_RETRIES),
+      catchError(() => of<RespuestaLista<SenaDataset>>({
+        exito: false,
+        mensaje: 'Error al obtener señas',
+        datos: [],
+        total: 0,
+        pagina: 1,
+        por_pagina: 0
+      }))
+    );
+  }
+
+  descargarVideos(filtros: FiltrosVideos = {}): Observable<ResultadoDescargaVideos> {
+    return this.http.get(`${this.apiUrl}/videos/descargar`, {
+      params: this.construirParamsFiltros(filtros),
+      observe: 'response',
+      responseType: 'blob'
+    }).pipe(
+      timeout(this.TIMEOUT_DESCARGA_MS),
+      map((response: HttpResponse<Blob>): ResultadoDescargaVideos => ({
+        blob: response.body as Blob,
+        nombre: this.nombreDesdeCabecera(response.headers.get('Content-Disposition')) ?? this.nombreZipPorDefecto(filtros),
+        incluidos: Number(response.headers.get('X-Videos-Incluidos')) || 0,
+        omitidos: Number(response.headers.get('X-Videos-Omitidos')) || 0
+      })),
+      catchError((error: HttpErrorResponse) => {
+        if (error.error instanceof Blob) {
+          return from(error.error.text()).pipe(
+            map(texto => {
+              try {
+                return JSON.parse(texto)?.detail;
+              } catch {
+                return null;
+              }
+            }),
+            switchMap(detalle => throwError(() => new Error(
+              typeof detalle === 'string' ? detalle : 'Error al descargar videos'
+            )))
+          );
+        }
+        return this.handleError('descargarVideos', error);
+      })
+    );
+  }
+
+  guardarArchivo(blob: Blob, nombre: string): void {
+    const url = window.URL.createObjectURL(blob);
+    const enlace = document.createElement('a');
+    enlace.href = url;
+    enlace.download = nombre;
+    document.body.appendChild(enlace);
+    enlace.click();
+    document.body.removeChild(enlace);
+    window.URL.revokeObjectURL(url);
+  }
+
   rechazarVideo(videoId: number): Observable<RespuestaAPI<any>> {
     return this.http.put<RespuestaAPI<any>>(`${this.apiUrl}/videos/${videoId}/rechazar`, {}).pipe(
       timeout(this.TIMEOUT_MS),
+      tap(response => {
+        if (response.exito) this.limpiarCache();
+      }),
       catchError(error => of({
         exito: false,
         mensaje: this.mensajeError(error, 'Error al rechazar video')
@@ -211,7 +415,12 @@ export class DatasetService {
     );
   }
 
-  subirVideo(archivo: File, categoriaId: number, sena: string): Observable<RespuestaAPI> {
+  subirVideo(
+    archivo: File,
+    categoriaId: number,
+    sena: string,
+    generarCopias: boolean = true
+  ): Observable<RespuestaAPI<ResultadoSubidaVideo>> {
     if (!archivo) {
       return of({ exito: false, mensaje: 'Archivo no válido' });
     }
@@ -232,14 +441,84 @@ export class DatasetService {
     formData.append('archivo', archivo);
     formData.append('categoria_id', categoriaId.toString());
     formData.append('sena', sena.trim().toUpperCase());
+    formData.append('generar_copias', generarCopias ? 'true' : 'false');
 
-    return this.http.post<RespuestaAPI>(`${this.apiUrl}/videos/subir`, formData).pipe(
+    return this.http.post<RespuestaAPI<ResultadoSubidaVideo>>(`${this.apiUrl}/videos/subir`, formData).pipe(
       timeout(this.TIMEOUT_UPLOAD_MS),
+      tap(response => {
+        if (response.exito) this.limpiarCache();
+      }),
       catchError(error => of({
         exito: false,
         mensaje: this.mensajeError(error, 'Error al subir video')
       }))
     );
+  }
+
+  generarCopiasAumentadas(solicitud: SolicitudCopias): Observable<RespuestaAPI<ResultadoInicioCopias>> {
+    const copias = Math.max(1, Math.min(6, Math.floor(Number(solicitud.copias) || 3)));
+    const categoriaIds = (solicitud.categoria_ids ?? []).filter(id => id > 0);
+    const sena = solicitud.sena?.trim().toUpperCase();
+
+    return this.http.post<RespuestaAPI<ResultadoInicioCopias>>(
+      `${this.apiUrl}/videos/generar-copias`,
+      {
+        categoria_ids: categoriaIds.length > 0 ? categoriaIds : null,
+        sena: sena || null,
+        copias,
+        sobrescribir: !!solicitud.sobrescribir
+      }
+    ).pipe(
+      timeout(this.TIMEOUT_MS),
+      catchError(error => of({
+        exito: false,
+        mensaje: this.mensajeError(error, 'Error al iniciar la generación de copias')
+      }))
+    );
+  }
+
+  obtenerEstadoCopias(): Observable<EstadoCopias> {
+    return this.http.get<RespuestaAPI<EstadoCopias>>(
+      `${this.apiUrl}/videos/generar-copias/estado`,
+      { context: new HttpContext().set(SKIP_GLOBAL_LOADING, true) }
+    ).pipe(
+      timeout(this.TIMEOUT_MS),
+      map((response): EstadoCopias => {
+        if (!response.exito || !response.datos) {
+          return this.estadoCopiasVacio(response.mensaje || 'Error al obtener el estado', true);
+        }
+        return {
+          ...this.estadoCopiasVacio(''),
+          ...response.datos,
+          sin_archivo: Array.isArray(response.datos.sin_archivo) ? response.datos.sin_archivo : [],
+          sin_copias_validas: Array.isArray(response.datos.sin_copias_validas) ? response.datos.sin_copias_validas : [],
+          error_conexion: false
+        };
+      }),
+      catchError(() => of(this.estadoCopiasVacio('Error de conexión', true)))
+    );
+  }
+
+  monitorearCopias(): Observable<EstadoCopias> {
+    return defer(() => {
+      let fallosSeguidos = 0;
+
+      return timer(0, this.MONITOREO_INTERVALO_MS).pipe(
+        exhaustMap(intento => intento >= this.MAX_INTENTOS_COPIAS
+          ? of(this.estadoCopiasVacio(MENSAJE_TIMEOUT_COPIAS, true))
+          : this.obtenerEstadoCopias()
+        ),
+        filter(estado => {
+          if (!estado.error_conexion || estado.mensaje === MENSAJE_TIMEOUT_COPIAS) {
+            fallosSeguidos = 0;
+            return true;
+          }
+          fallosSeguidos++;
+          return fallosSeguidos >= MAX_FALLOS_SEGUIDOS_COPIAS;
+        }),
+        takeWhile(estado => estado.en_curso, true)
+      );
+    });
   }
 
   listarVideosPendientes(
@@ -282,6 +561,9 @@ export class DatasetService {
       { aprobar, notas: (notas || '').trim() }
     ).pipe(
       timeout(this.TIMEOUT_MS),
+      tap(response => {
+        if (response.exito) this.limpiarCache();
+      }),
       catchError(error => of({
         exito: false,
         mensaje: this.mensajeError(error, 'Error al aprobar video')
@@ -296,6 +578,9 @@ export class DatasetService {
 
     return this.http.delete<RespuestaAPI>(`${this.apiUrl}/videos/${videoId}`).pipe(
       timeout(this.TIMEOUT_MS),
+      tap(response => {
+        if (response.exito) this.limpiarCache();
+      }),
       catchError(error => of({
         exito: false,
         mensaje: this.mensajeError(error, 'Error al eliminar video')
@@ -324,6 +609,13 @@ export class DatasetService {
 
     this.categoriasCache = { expira: Date.now() + this.cacheDuracion, datos$ };
     return datos$;
+  }
+
+  obtenerClasesFaltantes(categoriaId: number): Observable<RespuestaAPI<any>> {
+    return this.http.get<RespuestaAPI<any>>(`${this.apiUrl}/categorias/${categoriaId}/clases-faltantes`).pipe(
+      timeout(this.TIMEOUT_MS),
+      catchError(error => of({ exito: false, mensaje: this.mensajeError(error, 'Error al obtener clases faltantes'), datos: null }))
+    );
   }
 
   listarCategorias(pagina: number = 1, por_pagina: number = 20): Observable<RespuestaLista<CategoriaDataset>> {
@@ -490,18 +782,32 @@ export class DatasetService {
     return datos$;
   }
 
-  entrenarModeloAdaptativo(configuracion: ConfiguracionEntrenamiento): Observable<RespuestaAPI> {
+  entrenarModeloAdaptativo(
+    configuracion: ConfiguracionEntrenamiento
+  ): Observable<RespuestaAPI<ResultadoInicioEntrenamiento>> {
     if (!configuracion.categoria_ids?.length) {
       return of({ exito: false, mensaje: 'Debe seleccionar al menos una categoría' });
     }
 
     const epochs = Math.max(10, Math.min(500, configuracion.epochs || 50));
+    const modo: ModoEntrenamiento = configuracion.modo_entrenamiento ?? 'modelo_unico';
 
-    return this.http.post<RespuestaAPI>(`${this.apiUrl}/entrenar-modelo`, {
-      nombre_modelo: configuracion.nombre_modelo || undefined,
-      categoria_ids: configuracion.categoria_ids.filter(id => id > 0),
-      epochs
-    }).pipe(
+    if (modo === 'multi_modelo' && configuracion.categoria_ids.length < 2) {
+      return of({
+        exito: false,
+        mensaje: 'En modo multi-modelo necesitas al menos 2 categorías'
+      });
+    }
+
+    return this.http.post<RespuestaAPI<ResultadoInicioEntrenamiento>>(
+      `${this.apiUrl}/entrenar-modelo`,
+      {
+        nombre_modelo: configuracion.nombre_modelo || undefined,
+        categoria_ids: configuracion.categoria_ids.filter(id => id > 0),
+        epochs,
+        modo_entrenamiento: modo
+      }
+    ).pipe(
       timeout(this.TIMEOUT_MS),
       catchError(error => of({
         exito: false,
@@ -510,7 +816,9 @@ export class DatasetService {
     );
   }
 
-  entrenarModeloVideo(configuracion: ConfiguracionEntrenamiento): Observable<RespuestaAPI> {
+  entrenarModeloVideo(
+    configuracion: ConfiguracionEntrenamiento
+  ): Observable<RespuestaAPI<ResultadoInicioEntrenamiento>> {
     return this.entrenarModeloAdaptativo(configuracion);
   }
 
@@ -552,7 +860,8 @@ export class DatasetService {
           entrenando: datos.entrenando === true,
           accuracy_por_clase: datos.accuracy_por_clase && typeof datos.accuracy_por_clase === 'object'
             ? datos.accuracy_por_clase
-            : {}
+            : {},
+          regresiones: Array.isArray(datos.regresiones) ? datos.regresiones : []
         };
       }),
       catchError(error => {
@@ -574,6 +883,7 @@ export class DatasetService {
       ),
       distinctUntilChanged((prev, curr) => {
         if (prev.estado !== curr.estado || prev.epoch_actual !== curr.epoch_actual) return false;
+        if (curr.regresiones && curr.regresiones.length > 0) return false;
 
         return !(
           Math.abs(prev.progreso - curr.progreso) >= 0.1 ||

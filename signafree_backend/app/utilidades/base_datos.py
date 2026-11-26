@@ -151,6 +151,9 @@ def crear_tablas():
         from app.modelos.dataset import CategoriaDataset, VideoDataset, CalibracionUsuario
         from app.modelos.tipo_categoria import TipoCategoria
         from app.modelos.modelo_adaptativo import ModeloAdaptativoSenas
+        from app.modelos.catalogo_categoria import CatalogoCategoria
+        from app.modelos.version_modelo import VersionModelo
+        from app.modelos.ticket import TicketSoporte ,TicketComentario
 
         print("Todos los modelos importados correctamente")
 

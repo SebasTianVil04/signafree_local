@@ -11,9 +11,10 @@ logger = logging.getLogger(__name__)
 ITEMS: List[Dict] = [
     {"label": "Inicio", "icon": "🏠", "ruta": "/inicio", "permiso": None, "orden": 1},
     {"label": "Lecciones", "icon": "📚", "ruta": "/lecciones", "permiso": "lecciones.ver", "orden": 2},
-    {"label": "Autoevaluación", "icon": "📝", "ruta": "/examenes", "permiso": "examenes.ver", "orden": 3},
-    {"label": "Mi Progreso", "icon": "📊", "ruta": "/progreso", "permiso": "progreso.ver", "orden": 4},
-    {"label": "Soporte", "icon": "🛟", "ruta": "/soporte", "permiso": "tickets.ver_propios", "orden": 5},
+    {"label": "Deletreo", "icon": "✍️", "ruta": "/deletreo", "permiso": "deletreo.usar", "orden": 3},
+    {"label": "Autoevaluación", "icon": "📝", "ruta": "/examenes", "permiso": "examenes.ver", "orden": 4},
+    {"label": "Mi Progreso", "icon": "📊", "ruta": "/progreso", "permiso": "progreso.ver", "orden": 5},
+    {"label": "Soporte", "icon": "🛟", "ruta": "/soporte", "permiso": "tickets.ver_propios", "orden": 6},
 
     {"label": "Panel", "icon": "📊", "ruta": "/admin/panel", "permiso": "admin.dashboard.ver", "orden": 10},
     {
@@ -43,13 +44,49 @@ ITEMS: List[Dict] = [
 ]
 
 
+def _deduplicar(db: Session) -> int:
+    eliminados = 0
+
+    while True:
+        vistos: Dict[Tuple, MenuItem] = {}
+        par = None
+
+        for mi in db.query(MenuItem).order_by(MenuItem.id).all():
+            clave = (mi.label, mi.ruta, mi.padre_id)
+            if clave in vistos:
+                par = (vistos[clave], mi)
+                break
+            vistos[clave] = mi
+
+        if par is None:
+            break
+
+        conservado, duplicado = par
+        db.query(MenuItem).filter(MenuItem.padre_id == duplicado.id).update(
+            {MenuItem.padre_id: conservado.id}, synchronize_session=False
+        )
+        db.delete(duplicado)
+        db.flush()
+        db.expire_all()
+        eliminados += 1
+        logger.warning(
+            "Ítem de menú duplicado eliminado: %s (id=%s, se conserva id=%s)",
+            duplicado.label, duplicado.id, conservado.id,
+        )
+
+    return eliminados
+
+
 def _sincronizar(db: Session, items: List[Dict], padre_id: Optional[int] = None) -> Tuple[int, int]:
     creados = 0
     actualizados = 0
 
     existentes = {
         (mi.label, mi.ruta, mi.padre_id): mi
-        for mi in db.query(MenuItem).filter(MenuItem.padre_id == padre_id).all()
+        for mi in db.query(MenuItem)
+        .filter(MenuItem.padre_id == padre_id)
+        .order_by(MenuItem.id.desc())
+        .all()
     }
 
     for data in items:
@@ -70,13 +107,36 @@ def _sincronizar(db: Session, items: List[Dict], padre_id: Optional[int] = None)
             creados += 1
             logger.info("Ítem de menú creado: %s", data["label"])
         else:
+            cambios = []
             nuevo_permiso = data.get("permiso")
+            nuevo_orden = data.get("orden", 0)
+            nuevo_icon = data.get("icon")
+
             if item.permiso_codigo != nuevo_permiso:
                 logger.info(
                     "Ítem de menú actualizado: %s (permiso: %s -> %s)",
                     data["label"], item.permiso_codigo, nuevo_permiso,
                 )
                 item.permiso_codigo = nuevo_permiso
+                cambios.append("permiso")
+
+            if item.orden != nuevo_orden:
+                logger.info(
+                    "Ítem de menú reordenado: %s (orden: %s -> %s)",
+                    data["label"], item.orden, nuevo_orden,
+                )
+                item.orden = nuevo_orden
+                cambios.append("orden")
+
+            if nuevo_icon and item.icon != nuevo_icon:
+                logger.info(
+                    "Ítem de menú ícono actualizado: %s (%s -> %s)",
+                    data["label"], item.icon, nuevo_icon,
+                )
+                item.icon = nuevo_icon
+                cambios.append("icon")
+
+            if cambios:
                 actualizados += 1
 
         creados_hijos, actualizados_hijos = _sincronizar(db, data.get("hijos", []), item.id)
@@ -88,12 +148,13 @@ def _sincronizar(db: Session, items: List[Dict], padre_id: Optional[int] = None)
 
 def seed_menu(db: Session) -> None:
     try:
+        eliminados = _deduplicar(db)
         creados, actualizados = _sincronizar(db, ITEMS)
         db.commit()
         total = db.query(MenuItem).count()
         logger.info(
-            "Seed menú completado: %d ítems nuevos, %d actualizados, %d en total",
-            creados, actualizados, total,
+            "Seed menú completado: %d ítems nuevos, %d actualizados, %d duplicados eliminados, %d en total",
+            creados, actualizados, eliminados, total,
         )
 
     except Exception as e:

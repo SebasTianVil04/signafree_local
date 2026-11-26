@@ -196,7 +196,7 @@ export class LeccionesService {
     return this.clases.obtenerClasesDeLeccion(leccionId);
   }
 
-  listarClasesDeLeccion(leccionId: number): Observable<RespuestaLista<Clase>> {
+  listarClasesDeLeccion(leccionId: number): Observable<RespuestaAPI<Clase[]>> {
     return this.clases.obtenerClasesDeLeccion(leccionId);
   }
 

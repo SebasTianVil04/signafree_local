@@ -18,6 +18,13 @@ export class LoginComponent implements OnInit {
   returnUrl: string = '/inicio';
   errorMensaje: string = '';
 
+  readonly mostrarCredencialesDemo = true;
+  readonly credencialesDemo = {
+    usuario: 'prueba_1',
+    email: 'prueba1@gmail.com',
+    password: 'Prueba1@'
+  };
+
   constructor(
     private fb: FormBuilder,
     private autenticacionService: AutenticacionService,
@@ -75,6 +82,18 @@ export class LoginComponent implements OnInit {
 
   toggleMostrarPassword(): void {
     this.mostrarPassword = !this.mostrarPassword;
+  }
+
+  usarCredencialesDemo(): void {
+    if (this.cargando) {
+      return;
+    }
+    this.errorMensaje = '';
+    this.loginForm.patchValue({
+      email: this.credencialesDemo.email,
+      password: this.credencialesDemo.password
+    });
+    this.onSubmit();
   }
 
   onSubmit(): void {

@@ -14,18 +14,34 @@ services:
       timeout: 5s
       retries: 5
 
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"
+
   backend:
     build: ./signafree_backend
     restart: unless-stopped
     env_file: .env.backend
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8001 --proxy-headers --forwarded-allow-ips='*' --workers 8"
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_started
+    environment:
+      - PROMETHEUS_MULTIPROC_DIR=/tmp/prometheus_multiproc
+      - ROLLBACK_UMBRAL_REGRESION=0.05
+      - REDIS_URL=redis://redis:6379/0
+    tmpfs:
+      - /tmp/prometheus_multiproc:mode=1777,uid=1000,gid=1000
     volumes:
       - ./signafree_backend:/app
       - archivos:/app/archivos_subidos
       - modelo_ia:/app/modelo_ia
       - modelos_entrenados:/app/modelos_entrenados
+      - ./catalogos:/app/catalogos
 
   web:
     build: ./signaFree-frontend-v2

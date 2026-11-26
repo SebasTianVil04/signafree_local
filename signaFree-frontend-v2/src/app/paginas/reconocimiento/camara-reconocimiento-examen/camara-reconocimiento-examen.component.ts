@@ -3,11 +3,9 @@ import { HttpClient } from '@angular/common/http';
 import { AutenticacionService } from '../../../servicios/autenticacion.service';
 import { ReconocimientoService, ResultadoReconocimientoVideo } from '../../../servicios/reconocimiento.service';
 import { CategoriaService, Categoria } from '../../../servicios/categoria.service';
-import { Subscription } from 'rxjs';
+import { HandDetectionService } from '../../../servicios/hand-detection.service';
+import { Subscription, firstValueFrom } from 'rxjs';
 import { obtenerConfiguracionTiempo, ConfiguracionTiempo, NivelDificultad } from '../../../config/tiempos-practica.config';
-import { Hands, HAND_CONNECTIONS, Results } from '@mediapipe/hands';
-import { drawConnectors, drawLandmarks } from '@mediapipe/drawing_utils';
-import { Camera } from '@mediapipe/camera_utils';
 
 @Component({
   selector: 'app-camara-reconocimiento-examen',
@@ -30,6 +28,7 @@ export class CamaraReconocimientoExamenComponent implements OnInit, AfterViewIni
   camaraActiva: boolean = false;
   reconocimientoActivo: boolean = false;
   cargando: boolean = false;
+  cargandoDetector: boolean = false;
   error: string = '';
   errorDetalle: string = '';
 
@@ -49,20 +48,16 @@ export class CamaraReconocimientoExamenComponent implements OnInit, AfterViewIni
 
   private categoriasDisponibles: Categoria[] = [];
   private categoriaSeleccionada?: Categoria;
+  private categoriasPromise: Promise<void> = Promise.resolve();
 
   private reconocimientoSubscription?: Subscription;
-  private categoriasSubscription?: Subscription;
   estaProcesando: boolean = false;
 
-  private hands?: Hands;
-  private camera?: Camera;
-  private mediaPipeInicializado: boolean = false;
   private ultimoFrameEnviado: number = 0;
-  private minIntervaloEntreFrames: number = 250;
+  private minIntervaloEntreFrames: number = 55;
+  private ultimosSlotsMP: any[] = [[], []];
 
   private inicializacionEnProgreso: boolean = false;
-  private animationFrameId?: number;
-  private isProcessingFrame: boolean = false;
 
   private permisoDenegado: boolean = false;
   private reintentosPermiso: number = 0;
@@ -81,6 +76,7 @@ export class CamaraReconocimientoExamenComponent implements OnInit, AfterViewIni
     private http: HttpClient,
     private autenticacionService: AutenticacionService,
     private reconocimientoService: ReconocimientoService,
+    private handDetectionService: HandDetectionService,
     private categoriaService: CategoriaService,
     private cdr: ChangeDetectorRef,
     private ngZone: NgZone
@@ -95,7 +91,7 @@ export class CamaraReconocimientoExamenComponent implements OnInit, AfterViewIni
     this.configuracionTiempo = obtenerConfiguracionTiempo(this.nivelDificultad);
     this.aplicarConfiguracion();
 
-    this.cargarCategoriasDisponibles();
+    this.categoriasPromise = this.cargarCategoriasDisponibles();
 
     if (this.categoriaId) {
       this.reconocimientoService.establecerCategoria(this.categoriaId);
@@ -134,16 +130,21 @@ export class CamaraReconocimientoExamenComponent implements OnInit, AfterViewIni
   }
 
   ngAfterViewInit(): void {
-    setTimeout(() => {
+    Promise.resolve().then(() => {
       if (!this.componenteDestruido && !this.inicializacionEnProgreso && !this.camaraActiva) {
         this.inicializarCamara();
       }
-    }, 500);
+    });
   }
 
   ngOnDestroy(): void {
     this.componenteDestruido = true;
     this.detenerTodoInmediatamente();
+  }
+
+  private refrescarUI(): void {
+    if (this.componenteDestruido) return;
+    this.ngZone.run(() => this.cdr.detectChanges());
   }
 
   private aplicarConfiguracion(): void {
@@ -153,11 +154,11 @@ export class CamaraReconocimientoExamenComponent implements OnInit, AfterViewIni
     this.umbralConfianzaMinima = Math.max(0.70, this.configuracionTiempo.umbral_confianza);
   }
 
-  private cargarCategoriasDisponibles(): void {
-    this.categoriaService.listarCategoriasConModelos().subscribe({
-      next: (response) => {
-        if (response.exito) {
-          this.categoriasDisponibles = response.datos.filter(cat =>
+  private cargarCategoriasDisponibles(): Promise<void> {
+    return firstValueFrom(this.categoriaService.listarCategoriasConModelos())
+      .then((response: any) => {
+        if (response?.exito) {
+          this.categoriasDisponibles = response.datos.filter((cat: Categoria) =>
             cat.activa && cat.tiene_modelo && cat.modelo_activo
           );
 
@@ -167,9 +168,15 @@ export class CamaraReconocimientoExamenComponent implements OnInit, AfterViewIni
             );
           }
         }
-      },
-      error: (error) => {}
-    });
+      })
+      .catch(() => { });
+  }
+
+  private esperarCategorias(): Promise<void> {
+    return Promise.race([
+      this.categoriasPromise,
+      new Promise<void>(resolve => setTimeout(resolve, 3000))
+    ]);
   }
 
   private detectarTipoContenido(sena: string): 'letras' | 'numeros' | 'colores' | 'comunes' {
@@ -230,8 +237,8 @@ export class CamaraReconocimientoExamenComponent implements OnInit, AfterViewIni
     this.reconocimientoActivo = false;
     this.camaraActiva = false;
     this.camaraInicializada = false;
+    this.cargandoDetector = false;
     this.estaProcesando = false;
-    this.isProcessingFrame = false;
 
     this.detenerTemporizador();
 
@@ -244,26 +251,10 @@ export class CamaraReconocimientoExamenComponent implements OnInit, AfterViewIni
 
     try {
       this.reconocimientoService.detenerReconocimiento();
-    } catch (error) {}
+    } catch (error) { }
 
-    if (this.animationFrameId) {
-      cancelAnimationFrame(this.animationFrameId);
-      this.animationFrameId = undefined;
-    }
-
-    if (this.camera) {
-      try {
-        this.camera.stop();
-      } catch (error) {}
-      this.camera = undefined;
-    }
-
-    if (this.hands) {
-      try {
-        this.hands.close();
-      } catch (error) {}
-      this.hands = undefined;
-    }
+    this.handDetectionService.detenerDeteccion().catch(() => { });
+    this.handDetectionService.setDibujarLandmarks(true);
 
     this.detenerMediaStream();
 
@@ -273,7 +264,7 @@ export class CamaraReconocimientoExamenComponent implements OnInit, AfterViewIni
         videoEl.pause();
         videoEl.srcObject = null;
         videoEl.load();
-      } catch (error) {}
+      } catch (error) { }
     }
 
     if (this.canvasElement?.nativeElement) {
@@ -283,7 +274,7 @@ export class CamaraReconocimientoExamenComponent implements OnInit, AfterViewIni
         if (ctx) {
           ctx.clearRect(0, 0, canvas.width, canvas.height);
         }
-      } catch (error) {}
+      } catch (error) { }
     }
 
     if (this.reconocimientoSubscription) {
@@ -291,14 +282,9 @@ export class CamaraReconocimientoExamenComponent implements OnInit, AfterViewIni
       this.reconocimientoSubscription = undefined;
     }
 
-    if (this.categoriasSubscription) {
-      this.categoriasSubscription.unsubscribe();
-      this.categoriasSubscription = undefined;
-    }
-
     this.resetearEstado();
+    this.ultimosSlotsMP = [[], []];
     this.inicializacionEnProgreso = false;
-    this.mediaPipeInicializado = false;
   }
 
   private detenerMediaStream(): void {
@@ -341,12 +327,6 @@ export class CamaraReconocimientoExamenComponent implements OnInit, AfterViewIni
       this.error = '';
       this.errorDetalle = '';
 
-      await this.reconocimientoService.probarConexion().toPromise();
-
-      if (this.componenteDestruido) {
-        return;
-      }
-
       if (!this.videoElement?.nativeElement) {
         throw new Error('Elemento de video no disponible');
       }
@@ -355,11 +335,11 @@ export class CamaraReconocimientoExamenComponent implements OnInit, AfterViewIni
         throw new Error('Tu navegador no soporta acceso a la cámara');
       }
 
-      await this.inicializarMediaPipe();
+      this.reconocimientoService.probarConexion().subscribe({ error: () => { } });
 
-      if (this.componenteDestruido) {
-        return;
-      }
+      this.cargandoDetector = true;
+      const detectorPromise = this.handDetectionService.precargar();
+      detectorPromise.catch(() => { });
 
       const stream = await this.solicitarPermisoCamara();
       this.streamActivo = stream;
@@ -372,21 +352,7 @@ export class CamaraReconocimientoExamenComponent implements OnInit, AfterViewIni
       const videoEl = this.videoElement.nativeElement;
       videoEl.srcObject = stream;
 
-      await new Promise<void>((resolve, reject) => {
-        const timeout = setTimeout(() => {
-          reject(new Error('Timeout cargando video'));
-        }, 10000);
-
-        videoEl.onloadedmetadata = () => {
-          clearTimeout(timeout);
-          resolve();
-        };
-
-        videoEl.onerror = () => {
-          clearTimeout(timeout);
-          reject(new Error('Error al cargar el video'));
-        };
-      });
+      await this.esperarVideoListo(videoEl);
 
       if (this.componenteDestruido) {
         this.detenerMediaStream();
@@ -394,8 +360,6 @@ export class CamaraReconocimientoExamenComponent implements OnInit, AfterViewIni
       }
 
       await videoEl.play();
-
-      await new Promise(resolve => setTimeout(resolve, 300));
 
       this.ajustarCanvasATamanioVideo();
 
@@ -407,17 +371,36 @@ export class CamaraReconocimientoExamenComponent implements OnInit, AfterViewIni
 
       this.cdr.detectChanges();
 
-      await new Promise(resolve => setTimeout(resolve, 500));
+      await detectorPromise;
+
+      if (this.componenteDestruido) {
+        return;
+      }
+
+      this.cargandoDetector = false;
+      this.cdr.detectChanges();
 
       await this.iniciarReconocimiento();
 
     } catch (error: any) {
       this.cargando = false;
+      this.cargandoDetector = false;
       this.inicializacionEnProgreso = false;
       this.camaraInicializada = false;
       this.manejarErrorCamara(error);
-      this.cdr.detectChanges();
+      if (!this.componenteDestruido) {
+        this.cdr.detectChanges();
+      }
     }
+  }
+
+  private esperarVideoListo(video: HTMLVideoElement): Promise<void> {
+    if (video.readyState >= 1) return Promise.resolve();
+    return new Promise<void>((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error('Timeout cargando video')), 10000);
+      video.onloadedmetadata = () => { clearTimeout(timeout); resolve(); };
+      video.onerror = () => { clearTimeout(timeout); reject(new Error('Error al cargar el video')); };
+    });
   }
 
   private async solicitarPermisoCamara(): Promise<MediaStream> {
@@ -432,14 +415,7 @@ export class CamaraReconocimientoExamenComponent implements OnInit, AfterViewIni
         audio: false
       };
 
-      const stream = await navigator.mediaDevices.getUserMedia(constraints);
-
-      const videoTrack = stream.getVideoTracks()[0];
-      if (videoTrack) {
-        const settings = videoTrack.getSettings();
-      }
-
-      return stream;
+      return await navigator.mediaDevices.getUserMedia(constraints);
     } catch (error: any) {
       if (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError') {
         this.permisoDenegado = true;
@@ -467,94 +443,40 @@ export class CamaraReconocimientoExamenComponent implements OnInit, AfterViewIni
     }
   }
 
-  private async inicializarMediaPipe(): Promise<void> {
-    if (this.mediaPipeInicializado && this.hands) {
+  private async iniciarDeteccionManos(): Promise<void> {
+    if (!this.videoElement?.nativeElement || !this.canvasElement?.nativeElement || this.componenteDestruido) {
       return;
     }
 
-    return new Promise<void>((resolve, reject) => {
-      try {
-        this.hands = new Hands({
-          locateFile: (file) => {
-            return `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`;
-          }
-        });
-
-        this.hands.setOptions({
-          maxNumHands: 2,
-          modelComplexity: 0,
-          minDetectionConfidence: 0.6,
-          minTrackingConfidence: 0.5
-        });
-
-        this.hands.onResults((results) => {
-          if (!this.componenteDestruido) {
-            this.onMediaPipeResults(results);
-          }
-        });
-
-        this.mediaPipeInicializado = true;
-        resolve();
-      } catch (error) {
-        this.mediaPipeInicializado = false;
-        reject(error);
-      }
-    });
+    await this.handDetectionService.iniciarDeteccion(
+      this.videoElement.nativeElement,
+      this.canvasElement.nativeElement,
+      (results: any) => this.onMediaPipeResults(results)
+    );
   }
 
-  private onMediaPipeResults(results: Results): void {
-    if (this.isProcessingFrame || this.componenteDestruido) return;
-    this.isProcessingFrame = true;
+  private onMediaPipeResults(results: any): void {
+    if (this.componenteDestruido) return;
 
-    const canvas = this.canvasElement?.nativeElement;
-    const ctx = canvas?.getContext('2d');
+    const video = this.videoElement?.nativeElement;
+    if (!video || video.readyState < 2) return;
 
-    if (!canvas || !ctx) {
-      this.isProcessingFrame = false;
-      return;
+    const nManos = results?.multiHandLandmarks ? results.multiHandLandmarks.length : 0;
+    const detectada = nManos > 0;
+    const cambio = nManos !== this.manosDetectadas || detectada !== this.manoDetectada;
+
+    this.manosDetectadas = nManos;
+    this.manoDetectada = detectada;
+    this.ultimosSlotsMP = this.handDetectionService.obtenerLandmarksConSlotsFijos(results);
+
+    if (detectada) {
+      this.capturarYEnviarFrame();
     }
 
-    if (this.videoElement?.nativeElement) {
-      ctx.save();
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(this.videoElement.nativeElement, 0, 0, canvas.width, canvas.height);
-      ctx.restore();
-    }
-
-    this.manosDetectadas = results.multiHandLandmarks ? results.multiHandLandmarks.length : 0;
-    this.manoDetectada = this.manosDetectadas > 0;
-
-    if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
-      const colors = ['#00FF00', '#FF00FF'];
-
-      results.multiHandLandmarks.forEach((landmarks, index) => {
-        const color = colors[index] || '#00FF00';
-
-        drawConnectors(ctx, landmarks, HAND_CONNECTIONS, {
-          color: color,
-          lineWidth: 2
-        });
-
-        drawLandmarks(ctx, landmarks, {
-          color: color,
-          lineWidth: 1,
-          radius: 3
-        });
-      });
-
-      if (!this.componenteDestruido) {
-        this.capturarYEnviarFrame(results.multiHandLandmarks);
-      }
-    }
-
-    this.isProcessingFrame = false;
-
-    if (!this.componenteDestruido) {
-      this.cdr.markForCheck();
-    }
+    if (cambio) this.refrescarUI();
   }
 
-  private capturarYEnviarFrame(landmarks: any[]): void {
+  private capturarYEnviarFrame(): void {
     if (!this.reconocimientoActivo || this.componenteDestruido) return;
 
     const ahora = Date.now();
@@ -562,73 +484,13 @@ export class CamaraReconocimientoExamenComponent implements OnInit, AfterViewIni
       return;
     }
 
-    const frameBase64 = this.capturarFrameDesdeVideo();
-    if (frameBase64) {
-      const landmarksSimplificados = this.extraerLandmarksSimplificados(landmarks);
-      this.reconocimientoService.agregarFrame(frameBase64, landmarksSimplificados);
-      this.ultimoFrameEnviado = ahora;
-    }
-  }
-
-  private extraerLandmarksSimplificados(landmarks: any[]): any[] {
-    return landmarks.map(mano => {
-      const puntosClave = [0, 4, 8, 12, 16, 20];
-      return puntosClave.map(idx => ({
-        x: mano[idx].x,
-        y: mano[idx].y,
-        z: mano[idx].z
-      }));
-    });
-  }
-
-  private capturarFrameDesdeVideo(): string | null {
-    const video = this.videoElement?.nativeElement;
-
-    if (!video || this.componenteDestruido) return null;
-
-    try {
-      const tempCanvas = document.createElement('canvas');
-      tempCanvas.width = 224;
-      tempCanvas.height = 224;
-      const tempCtx = tempCanvas.getContext('2d');
-
-      if (!tempCtx) return null;
-
-      tempCtx.drawImage(video, 0, 0, 224, 224);
-      return tempCanvas.toDataURL('image/jpeg', 0.7);
-    } catch (error) {
-      return null;
-    }
-  }
-
-  private iniciarProcesamientoMediaPipe(): void {
-    if (!this.videoElement?.nativeElement || !this.hands || this.componenteDestruido) {
+    if (!this.ultimosSlotsMP.some(s => Array.isArray(s) && s.length >= 21)) {
       return;
     }
 
-    if (this.camera) {
-      try {
-        this.camera.stop();
-      } catch (e) {}
-    }
-
-    this.camera = new Camera(this.videoElement.nativeElement, {
-      onFrame: async () => {
-        if (this.reconocimientoActivo && this.hands && !this.isProcessingFrame && !this.componenteDestruido) {
-          try {
-            await this.hands.send({ image: this.videoElement!.nativeElement });
-          } catch (error) {
-            if (!this.componenteDestruido) {}
-          }
-        }
-      },
-      width: 640,
-      height: 480
-    });
-
-    this.camera.start().catch(error => {
-      if (!this.componenteDestruido) {}
-    });
+    const landmarks = this.handDetectionService.convertirSlotsASimplificados(this.ultimosSlotsMP);
+    this.reconocimientoService.agregarFrame('', landmarks);
+    this.ultimoFrameEnviado = ahora;
   }
 
   async iniciarReconocimiento(): Promise<void> {
@@ -637,11 +499,6 @@ export class CamaraReconocimientoExamenComponent implements OnInit, AfterViewIni
     }
 
     try {
-      if (!this.categoriaId && this.tipoContenido) {
-        this.categoriaId = this.determinarCategoriaPorTipo();
-        this.reconocimientoService.establecerCategoria(this.categoriaId);
-      }
-
       if (!this.videoElement?.nativeElement) {
         throw new Error('Elemento de video no disponible');
       }
@@ -650,15 +507,16 @@ export class CamaraReconocimientoExamenComponent implements OnInit, AfterViewIni
         throw new Error('Cámara no activa');
       }
 
-      if (!this.mediaPipeInicializado) {
-        await this.inicializarMediaPipe();
-      }
+      await this.esperarCategorias();
 
       if (this.componenteDestruido) {
         return;
       }
 
-      await new Promise(resolve => setTimeout(resolve, 300));
+      if (!this.categoriaId && this.tipoContenido) {
+        this.categoriaId = this.determinarCategoriaPorTipo();
+        this.reconocimientoService.establecerCategoria(this.categoriaId);
+      }
 
       this.reconocimientoService.iniciarReconocimiento();
       this.reconocimientoActivo = true;
@@ -667,7 +525,7 @@ export class CamaraReconocimientoExamenComponent implements OnInit, AfterViewIni
       this.resetearEstado();
 
       this.iniciarTemporizador();
-      this.iniciarProcesamientoMediaPipe();
+      await this.iniciarDeteccionManos();
 
     } catch (error: any) {
       this.error = 'Error al iniciar';

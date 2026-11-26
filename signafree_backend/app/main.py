@@ -7,10 +7,13 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from prometheus_fastapi_instrumentator import Instrumentator
 
 from app.utilidades.configuracion import configuracion
 from app.utilidades.base_datos import crear_tablas
 from app.utilidades.seguridad import verificar_csrf
+
+from app.servicios.scheduler import iniciar_scheduler, detener_scheduler
 
 
 def log(mensaje: str):
@@ -27,6 +30,7 @@ PREFIJOS_SIN_CACHE = (
     "/api/v1/archivos/video-dataset",
     "/api/v1/exportacion-dataset",
 )
+
 
 REGISTRO_ROUTERS = [
     ("autenticacion", "/api/v1"),
@@ -56,6 +60,9 @@ REGISTRO_ROUTERS = [
     ("tickets", "/api/v1"),
     ("tickets_admin", "/api/v1"),
     ("archivos", "/api/v1"),
+    ("diagnostico_confusiones", "/api/v1"),
+    ("catalogo", "/api/v1"),
+    ("frases", "/api/v1"),
 ]
 
 routers_disponibles = {}
@@ -80,6 +87,20 @@ app = FastAPI(
     dependencies=[Depends(verificar_csrf)],
 )
 
+Instrumentator().instrument(app).expose(app, include_in_schema=False)
+
+
+def respuesta_error_interno(exc: Exception, detalle_traceback: str) -> JSONResponse:
+    return JSONResponse(
+        status_code=500,
+        content={
+            "error": True,
+            "mensaje": f"Error interno: {str(exc)}" if DEBUG_ACTIVO else "Error interno del servidor",
+            "detalle": detalle_traceback if DEBUG_ACTIVO else None,
+            "codigo": 500,
+        },
+    )
+
 
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
@@ -91,14 +112,26 @@ async def log_requests(request: Request, call_next):
         path = f"{PREFIJO_ARCHIVO_FIRMADO}[token]"
 
     log(f"IN {method} {path} | Origin: {origin}")
-    response = await call_next(request)
+    try:
+        response = await call_next(request)
+    except Exception as exc:
+        detalle = traceback.format_exc()
+        log(f"Error no manejado en {method} {path}: {str(exc)}")
+        log(detalle)
+        response = respuesta_error_interno(exc, detalle)
     log(f"OUT {method} {path} | Status: {response.status_code}")
     return response
 
 
 @app.middleware("http")
 async def cabeceras_seguridad(request: Request, call_next):
-    response = await call_next(request)
+    try:
+        response = await call_next(request)
+    except Exception as exc:
+        detalle = traceback.format_exc()
+        log(f"Error no manejado: {str(exc)}")
+        log(detalle)
+        response = respuesta_error_interno(exc, detalle)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "no-referrer"
@@ -142,6 +175,7 @@ def crear_directorios():
         "archivos_subidos/frames_dataset",
         "archivos_subidos/senas_referencia",
         "archivos_subidos/secuencias_dataset",
+        "catalogos",
     ]
 
     for directorio in directorios:
@@ -248,7 +282,24 @@ async def startup_event():
     else:
         log("La inicialización sigue en curso o falló. Revisa los logs.")
 
+    try:
+        scheduler = iniciar_scheduler()
+        if scheduler is not None:
+            log("Scheduler APScheduler iniciado")
+        else:
+            log("Scheduler skipped (otro worker tiene el lock)")
+    except Exception as e:
+        log(f"Error iniciando scheduler: {e}")
+
+    try:
+        from app.servicios.precalentamiento import precalentar_en_segundo_plano
+        precalentar_en_segundo_plano()
+        log("Precalentamiento de modelos iniciado en segundo plano")
+    except Exception as e:
+        log(f"No se pudo iniciar el precalentamiento: {e}")
+
     log("SIGNAFREE API LISTA")
+
     log(f"Servidor: http://{configuracion.host}:{configuracion.port}")
     if not ES_PRODUCCION:
         log(f"Documentacion: http://{configuracion.host}:{configuracion.port}/docs")
@@ -313,15 +364,16 @@ async def general_exception_handler(request: Request, exc: Exception):
     log(f"Error no manejado: {str(exc)}")
     log(error_traceback)
 
-    return JSONResponse(
-        status_code=500,
-        content={
-            "error": True,
-            "mensaje": f"Error interno: {str(exc)}" if DEBUG_ACTIVO else "Error interno del servidor",
-            "detalle": error_traceback if DEBUG_ACTIVO else None,
-            "codigo": 500,
-        },
-    )
+    return respuesta_error_interno(exc, error_traceback)
+
+
+@app.on_event("shutdown")
+async def shutdown_event():
+    try:
+        detener_scheduler()
+        log("Scheduler APScheduler detenido")
+    except Exception as e:
+        log(f"Error deteniendo scheduler: {e}")
 
 
 if __name__ == "__main__":

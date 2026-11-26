@@ -1,4 +1,4 @@
-from typing import List, Tuple
+from typing import List, Set, Tuple
 
 CATALOGO_PERMISOS: List[Tuple[str, str, str]] = [
     ("admin.usuarios.listar", "admin_usuarios", "Listar todos los usuarios"),
@@ -25,6 +25,8 @@ CATALOGO_PERMISOS: List[Tuple[str, str, str]] = [
     ("examenes.ver", "examenes", "Ver y presentar exámenes"),
     ("progreso.ver", "progreso", "Ver el progreso propio"),
 
+    ("deletreo.usar", "deletreo", "Practicar deletreo con reconocimiento de letras (fingerspelling)"),
+
     ("tickets.crear", "tickets", "Crear tickets de soporte y comentar los propios"),
     ("tickets.ver_propios", "tickets", "Ver los tickets de soporte propios"),
 
@@ -49,6 +51,21 @@ CATALOGO_PERMISOS: List[Tuple[str, str, str]] = [
     ("traductor.usar", "traductor", "Usar el traductor de señas"),
 ]
 
+PERMISOS_EXCLUSIVOS_USUARIO: Set[str] = {
+    "lecciones.ver",
+    "practicas.registrar",
+    "examenes.ver",
+    "progreso.ver",
+    "deletreo.usar",
+    "tickets.crear",
+    "tickets.ver_propios",
+    "traductor.usar",
+}
 
-def codigos_validos() -> set:
+
+def codigos_validos() -> Set[str]:
     return {codigo for codigo, _, _ in CATALOGO_PERMISOS}
+
+
+def codigos_admin() -> Set[str]:
+    return codigos_validos() - PERMISOS_EXCLUSIVOS_USUARIO

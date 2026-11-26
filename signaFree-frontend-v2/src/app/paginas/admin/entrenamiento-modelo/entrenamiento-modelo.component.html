@@ -1,4 +1,5 @@
 <main class="pagina">
+
   <header class="encabezado">
     <h1>
       <i class="bi bi-brain" aria-hidden="true"></i>
@@ -35,13 +36,14 @@
     </header>
 
     <div class="tarjeta-cuerpo">
+
       <div class="progreso-bloque">
         <div class="progreso-cabecera">
           <strong id="etiqueta-progreso">Progreso general</strong>
           <span class="insignia insignia--primaria">{{ progresoActual.toFixed(1) }}%</span>
         </div>
-        <div class="barra" role="progressbar" aria-labelledby="etiqueta-progreso" aria-valuemin="0"
-          aria-valuemax="100" [attr.aria-valuenow]="progresoActual.toFixed(1)">
+        <div class="barra" role="progressbar" aria-labelledby="etiqueta-progreso" aria-valuemin="0" aria-valuemax="100"
+          [attr.aria-valuenow]="progresoActual.toFixed(1)">
           <div class="barra-relleno" [class.barra-relleno--completo]="progresoActual === 100"
             [style.width.%]="progresoActual">
             {{ progresoActual.toFixed(1) }}%
@@ -64,7 +66,8 @@
             <i class="bi" aria-hidden="true" [class.bi-check-circle-fill]="accuracyActual > 0.9"
               [class.bi-exclamation-triangle-fill]="accuracyActual > 0.7 && accuracyActual <= 0.9"
               [class.bi-dash-circle]="accuracyActual <= 0.7"></i>
-            <span class="sr-only">{{ accuracyActual > 0.9 ? 'Nivel alto' : (accuracyActual > 0.7 ? 'Nivel medio' : 'Nivel bajo') }}</span>
+            <span class="sr-only">{{ accuracyActual > 0.9 ? 'Nivel alto' : (accuracyActual > 0.7 ? 'Nivel medio' :
+              'Nivel bajo') }}</span>
           </p>
         </div>
 
@@ -77,7 +80,8 @@
             <i class="bi" aria-hidden="true" [class.bi-check-circle-fill]="trainAccuracyActual > 0.9"
               [class.bi-exclamation-triangle-fill]="trainAccuracyActual > 0.7 && trainAccuracyActual <= 0.9"
               [class.bi-dash-circle]="trainAccuracyActual <= 0.7"></i>
-            <span class="sr-only">{{ trainAccuracyActual > 0.9 ? 'Nivel alto' : (trainAccuracyActual > 0.7 ? 'Nivel medio' : 'Nivel bajo') }}</span>
+            <span class="sr-only">{{ trainAccuracyActual > 0.9 ? 'Nivel alto' : (trainAccuracyActual > 0.7 ? 'Nivel
+              medio' : 'Nivel bajo') }}</span>
           </p>
         </div>
 
@@ -126,8 +130,10 @@
   </section>
 
   <div class="contenido">
+
     <aside class="tarjeta menu">
       <div class="pestanas" role="tablist" aria-label="Secciones de entrenamiento">
+
         <button type="button" role="tab" id="pestana-resumen" class="pestana" aria-controls="panel-resumen"
           [attr.aria-selected]="seccionActiva === 'resumen'" (click)="cambiarSeccion('resumen')">
           <i class="bi bi-bar-chart-line" aria-hidden="true"></i>
@@ -168,11 +174,12 @@
 
     <div class="paneles">
 
-      <section *ngIf="seccionActiva === 'resumen'" role="tabpanel" id="panel-resumen"
-        aria-labelledby="pestana-resumen" class="panel">
+      <section *ngIf="seccionActiva === 'resumen'" role="tabpanel" id="panel-resumen" aria-labelledby="pestana-resumen"
+        class="panel">
         <h2 class="sr-only">Resumen del dataset</h2>
 
         <div class="rejilla-resumen">
+
           <article class="tarjeta tarjeta--estado" [class.tarjeta--estado-ok]="obtenerColorEstado() === 'success'"
             [class.tarjeta--estado-warn]="obtenerColorEstado() === 'warning'"
             [class.tarjeta--estado-error]="obtenerColorEstado() === 'danger'">
@@ -240,21 +247,160 @@
               <span>Subir videos de entrenamiento</span>
             </h3>
 
-            <div class="rejilla-campos">
+            <div class="acciones acciones--izquierda bloque-separado">
+              <button type="button" class="boton boton--pequeno" [class.boton--primario]="modoSubida === 'carpeta'"
+                [class.boton--secundario]="modoSubida !== 'carpeta'" (click)="modoSubida = 'carpeta'">
+                <i class="bi bi-folder2-open" aria-hidden="true"></i> Subir carpeta
+              </button>
+              <button type="button" class="boton boton--pequeno" [class.boton--primario]="modoSubida === 'individual'"
+                [class.boton--secundario]="modoSubida !== 'individual'" (click)="modoSubida = 'individual'">
+                <i class="bi bi-file-earmark-play" aria-hidden="true"></i> Subir una seña
+              </button>
+            </div>
+
+            <div *ngIf="modoSubida === 'carpeta'" class="rejilla-campos">
+
+              <div class="campo-grupo">
+                <label class="etiqueta" for="campo-categoria-carpeta">Categoría (opcional)</label>
+                <select id="campo-categoria-carpeta" class="campo" [ngModel]="categoriaSeleccionada"
+                  (ngModelChange)="cambiarCategoriaCarpeta($event)" [disabled]="subiendoCarpeta"
+                  aria-describedby="ayuda-categoria-carpeta">
+                  <option [ngValue]="null">Automática según carpeta</option>
+                  <option *ngFor="let categoria of categorias" [ngValue]="categoria.id">
+                    {{ categoria.nombre | titlecase }}
+                  </option>
+                </select>
+                <small id="ayuda-categoria-carpeta" class="ayuda-texto">
+                  Déjala automática si eliges la carpeta "videos" completa
+                </small>
+              </div>
+
+              <div class="campo-grupo" (dragover)="onDragOver($event)" (dragleave)="onDragLeave($event)"
+                (drop)="onDrop($event)" [style.outline]="arrastrando ? '2px dashed #2563eb' : 'none'"
+                [style.outline-offset.px]="4">
+                <label class="etiqueta" for="carpetaVideos">Carpetas de videos</label>
+                <input id="carpetaVideos" type="file" class="campo" webkitdirectory directory multiple
+                  [disabled]="subiendoCarpeta" (change)="onCarpetaSelect($event)">
+                <small class="ayuda-texto">
+                  Estructura esperada: Categoría / Seña / video.mp4. Puedes agregar varias carpetas: vuelve a elegir
+                  otra carpeta (se acumulan) o arrástralas todas aquí a la vez.
+                </small>
+              </div>
+
+              <div class="ancho-completo" *ngIf="videosCarpeta.length > 0">
+                <div class="aviso aviso--info aviso--sin-margen" role="status">
+                  <i class="bi bi-info-circle aviso-icono" aria-hidden="true"></i>
+                  <div class="aviso-cuerpo">
+                    <strong>{{ videosCarpeta.length }}</strong> video(s) en <strong>{{ resumenCarpeta.length }}</strong>
+                    seña(s) listos para subir
+                  </div>
+                </div>
+              </div>
+
+              <div class="ancho-completo" *ngIf="resumenCarpeta.length > 0">
+                <div class="tabla-contenedor">
+                  <table class="tabla">
+                    <caption class="sr-only">Resumen de videos por categoría y seña</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Categoría</th>
+                        <th scope="col">Seña</th>
+                        <th scope="col">Videos</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr *ngFor="let fila of resumenCarpeta">
+                        <td>{{ fila.categoria | titlecase }}</td>
+                        <td><strong>{{ fila.sena }}</strong></td>
+                        <td><span class="insignia insignia--primaria">{{ fila.total }}</span></td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="ancho-completo" *ngIf="omitidosCarpeta.length > 0">
+                <div class="aviso aviso--warn aviso--sin-margen" role="status">
+                  <i class="bi bi-exclamation-triangle aviso-icono" aria-hidden="true"></i>
+                  <div class="aviso-cuerpo">
+                    <strong>{{ omitidosCarpeta.length }}</strong> archivo(s) omitido(s) por no coincidir con ninguna
+                    categoría:
+                    <ul class="lista">
+                      <li *ngFor="let ruta of omitidosCarpeta | slice:0:10">{{ ruta }}</li>
+                      <li *ngIf="omitidosCarpeta.length > 10">... y {{ omitidosCarpeta.length - 10 }} más</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+
+              <div class="ancho-completo" *ngIf="subiendoCarpeta || progresoCarpeta.hechos > 0">
+                <div class="progreso-bloque">
+                  <div class="progreso-cabecera">
+                    <strong id="etiqueta-progreso-carpeta">Subiendo carpeta</strong>
+                    <span class="insignia insignia--primaria">
+                      {{ progresoCarpeta.hechos }} / {{ progresoCarpeta.total }}
+                    </span>
+                  </div>
+                  <div class="barra" role="progressbar" aria-labelledby="etiqueta-progreso-carpeta" aria-valuemin="0"
+                    aria-valuemax="100" [attr.aria-valuenow]="porcentajeCarpeta.toFixed(0)">
+                    <div class="barra-relleno" [style.width.%]="porcentajeCarpeta">
+                      {{ porcentajeCarpeta.toFixed(0) }}%
+                    </div>
+                  </div>
+                  <small class="ayuda-texto">
+                    Correctos: {{ progresoCarpeta.ok }} · Con error: {{ progresoCarpeta.error }}
+                  </small>
+                </div>
+              </div>
+
+              <div class="ancho-completo" *ngIf="erroresCarpeta.length > 0">
+                <div class="aviso aviso--error aviso--sin-margen" role="alert">
+                  <i class="bi bi-exclamation-circle aviso-icono" aria-hidden="true"></i>
+                  <div class="aviso-cuerpo">
+                    <strong>Errores:</strong>
+                    <ul class="lista">
+                      <li *ngFor="let e of erroresCarpeta | slice:0:15">{{ e }}</li>
+                      <li *ngIf="erroresCarpeta.length > 15">... y {{ erroresCarpeta.length - 15 }} más</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+
+              <div class="ancho-completo acciones">
+                <button type="button" class="boton boton--secundario" (click)="limpiarCarpeta()"
+                  [disabled]="subiendoCarpeta || (videosCarpeta.length === 0 && omitidosCarpeta.length === 0)">
+                  <i class="bi bi-x-circle" aria-hidden="true"></i> Limpiar
+                </button>
+                <button type="button" class="boton boton--primario" (click)="subirCarpeta()"
+                  [disabled]="subiendoCarpeta || videosCarpeta.length === 0">
+                  <span *ngIf="!subiendoCarpeta" class="boton-contenido">
+                    <i class="bi bi-cloud-arrow-up" aria-hidden="true"></i> Subir {{ videosCarpeta.length }} videos
+                  </span>
+                  <span *ngIf="subiendoCarpeta" class="boton-contenido" role="status">
+                    <span class="spinner spinner--mini" aria-hidden="true"></span>
+                    Subiendo...
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            <div *ngIf="modoSubida === 'individual'" class="rejilla-campos">
+
               <div class="campo-grupo">
                 <label class="etiqueta" for="campo-categoria-subida">Categoría</label>
                 <select id="campo-categoria-subida" class="campo" [(ngModel)]="categoriaSeleccionada" required>
-                  <option [value]="null" disabled selected>Selecciona una categoría</option>
-                  <option *ngFor="let categoria of categorias" [value]="categoria.id">
-                    {{ categoria.nombre | titlecase }}<ng-container *ngIf="categoria.descripcion"> - {{ categoria.descripcion }}</ng-container>
+                  <option [ngValue]="null" disabled>Selecciona una categoría</option>
+                  <option *ngFor="let categoria of categorias" [ngValue]="categoria.id">
+                    {{ categoria.nombre | titlecase }}
+                    <ng-container *ngIf="categoria.descripcion"> - {{ categoria.descripcion }}</ng-container>
                   </option>
                 </select>
               </div>
 
               <div class="campo-grupo">
                 <label class="etiqueta" for="campo-sena-subida">Seña / letra / número</label>
-                <input id="campo-sena-subida" type="text" class="campo campo--mayusculas"
-                  [(ngModel)]="senaSeleccionada" placeholder="Ej: A, HOLA, 1" maxlength="50" autocomplete="off">
+                <input id="campo-sena-subida" type="text" class="campo campo--mayusculas" [(ngModel)]="senaSeleccionada"
+                  placeholder="Ej: A, HOLA, 1" maxlength="50" autocomplete="off">
               </div>
 
               <div class="campo-grupo">
@@ -286,6 +432,73 @@
               </div>
             </div>
           </div>
+
+          <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" id="generarCopiasAlSubir" [(ngModel)]="generarCopiasAlSubir"
+              [ngModelOptions]="{ standalone: true }" />
+            <label class="form-check-label" for="generarCopiasAlSubir">
+              Generar copias aumentadas al subir (espejo, rotación, zoom y brillo)
+            </label>
+          </div>
+
+          <div class="card mb-4">
+            <div class="card-header">
+              <strong>Copias aumentadas de videos ya subidos</strong>
+            </div>
+            <div class="card-body">
+              <div class="row g-3">
+                <div class="col-md-4">
+                  <label class="form-label" for="categoriaCopias">Categoría</label>
+                  <select class="form-select" id="categoriaCopias" [(ngModel)]="categoriaCopias"
+                    [disabled]="generandoCopias">
+                    <option [ngValue]="null">Todas</option>
+                    <option *ngFor="let categoria of categorias" [ngValue]="categoria.id">
+                      {{ categoria.nombre }}
+                    </option>
+                  </select>
+                </div>
+
+                <div class="col-md-4">
+                  <label class="form-label" for="senaCopias">Seña (opcional)</label>
+                  <input class="form-control" id="senaCopias" type="text" placeholder="Todas las señas"
+                    [(ngModel)]="senaCopias" [disabled]="generandoCopias" />
+                </div>
+
+                <div class="col-md-4">
+                  <label class="form-label" for="copiasPorVideo">Copias por video (1 a 6)</label>
+                  <input class="form-control" id="copiasPorVideo" type="number" min="1" max="6"
+                    [(ngModel)]="copiasPorVideo" [disabled]="generandoCopias" />
+                </div>
+              </div>
+
+              <div class="form-check mt-3">
+                <input class="form-check-input" type="checkbox" id="sobrescribirCopias" [(ngModel)]="sobrescribirCopias"
+                  [disabled]="generandoCopias" />
+                <label class="form-check-label" for="sobrescribirCopias">
+                  Reemplazar las copias que ya existan
+                </label>
+              </div>
+
+              <button type="button" class="btn btn-primary mt-3" (click)="iniciarGeneracionCopias()"
+                [disabled]="generandoCopias || entrenando">
+                {{ generandoCopias ? 'Generando copias...' : 'Generar copias' }}
+              </button>
+
+              <div class="mt-3" *ngIf="estadoCopias">
+                <div class="progress" style="height: 1.25rem;">
+                  <div class="progress-bar" role="progressbar" [style.width.%]="porcentajeCopias"
+                    [attr.aria-valuenow]="porcentajeCopias" aria-valuemin="0" aria-valuemax="100">
+                    {{ porcentajeCopias | number: '1.0-0' }}%
+                  </div>
+                </div>
+                <small class="d-block mt-2">
+                  {{ estadoCopias.procesados }}/{{ estadoCopias.total }} videos ·
+                  {{ estadoCopias.copias_generadas }} copias generadas ·
+                  {{ estadoCopias.mensaje }}
+                </small>
+              </div>
+            </div>
+          </div>
         </article>
       </section>
 
@@ -303,11 +516,14 @@
 
           <div class="tarjeta-cuerpo">
             <div class="rejilla-campos">
+
               <div class="campo-grupo ancho-completo">
                 <label class="etiqueta" for="archivoModelo">Archivo del modelo (.pth o .pt)</label>
                 <input type="file" class="campo" id="archivoModelo" (change)="onModeloFileSelect($event)"
                   accept=".pth,.pt" aria-describedby="ayuda-archivo-modelo">
-                <small id="ayuda-archivo-modelo" class="ayuda-texto">Selecciona un archivo de modelo PyTorch entrenado</small>
+                <small id="ayuda-archivo-modelo" class="ayuda-texto">
+                  Selecciona un archivo de modelo PyTorch entrenado
+                </small>
               </div>
 
               <div class="campo-grupo">
@@ -319,8 +535,8 @@
               <div class="campo-grupo">
                 <label class="etiqueta" for="campo-descripcion-modelo-carga">Descripción (opcional)</label>
                 <input id="campo-descripcion-modelo-carga" type="text" class="campo"
-                  [(ngModel)]="descripcionModeloCarga" placeholder="Modelo entrenado externamente"
-                  autocomplete="off" [disabled]="!archivoModeloSeleccionado">
+                  [(ngModel)]="descripcionModeloCarga" placeholder="Modelo entrenado externamente" autocomplete="off"
+                  [disabled]="!archivoModeloSeleccionado">
               </div>
 
               <div class="ancho-completo" *ngIf="tieneClasesDetectadas">
@@ -332,7 +548,8 @@
                       <p><strong>Clases encontradas:</strong> {{ textoClasesDetectadas }}</p>
                       <small>Total: {{ clasesDetectadas.length }} clases detectadas</small>
                     </div>
-                    <button type="button" class="boton boton--secundario boton--pequeno" (click)="usarClasesDetectadas()">
+                    <button type="button" class="boton boton--secundario boton--pequeno"
+                      (click)="usarClasesDetectadas()">
                       <i class="bi bi-check-lg" aria-hidden="true"></i> Usar clases detectadas
                     </button>
                   </div>
@@ -347,12 +564,12 @@
                   aria-describedby="ayuda-clases-modelo-carga" [disabled]="!archivoModeloSeleccionado"></textarea>
                 <div id="ayuda-clases-modelo-carga" class="ayuda-grupo">
                   <small class="ayuda-texto">
-                    <i class="bi bi-info-circle" aria-hidden="true"></i> Formato: Array JSON de strings. Ejemplo:
-                    <code>["hola", "gracias", "adios"]</code>
+                    <i class="bi bi-info-circle" aria-hidden="true"></i>
+                    Formato: Array JSON de strings. Ejemplo: <code>["hola", "gracias", "adios"]</code>
                   </small>
                   <small class="ayuda-texto">
-                    <i class="bi bi-lightning" aria-hidden="true"></i> <strong>Tip:</strong> Las clases se detectarán
-                    automáticamente después de validar el modelo
+                    <i class="bi bi-lightning" aria-hidden="true"></i>
+                    <strong>Tip:</strong> Las clases se detectarán automáticamente después de validar el modelo
                   </small>
                 </div>
               </div>
@@ -393,7 +610,9 @@
                   <i class="bi aviso-icono" aria-hidden="true" [class.bi-check-circle-fill]="resultadoValidacion.valido"
                     [class.bi-x-circle-fill]="!resultadoValidacion.valido"></i>
                   <div class="aviso-cuerpo">
-                    <h4 class="aviso-titulo">{{ resultadoValidacion.valido ? 'Modelo válido' : 'Modelo inválido' }}</h4>
+                    <h4 class="aviso-titulo">
+                      {{ resultadoValidacion.valido ? 'Modelo válido' : 'Modelo inválido' }}
+                    </h4>
                     <hr class="aviso-separador">
                     <div *ngIf="resultadoValidacion.valido" class="rejilla-doble">
                       <div>
@@ -409,7 +628,8 @@
                           <strong>Clases detectadas:</strong> {{ clasesDetectadas.length }}
                         </p>
                         <p>
-                          <i class="bi bi-check-lg" aria-hidden="true"></i> El modelo es compatible con el sistema
+                          <i class="bi bi-check-lg" aria-hidden="true"></i>
+                          El modelo es compatible con el sistema
                         </p>
                       </div>
                     </div>
@@ -480,6 +700,11 @@
                   <label class="opcion-etiqueta" [for]="'categoria-' + categoria.id">
                     <strong>{{ categoria.nombre | titlecase }}</strong>
                     <span class="ayuda-texto">{{ categoria.total_videos }} videos</span>
+                    <span *ngIf="clasesFaltantes.has(categoria.id)" class="insignia insignia--warn"
+                      style="margin-top: 4px; display: inline-block;">
+                      <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+                      {{ clasesFaltantes.get(categoria.id) }} señas nuevas
+                    </span>
                   </label>
                 </div>
               </div>
@@ -556,7 +781,8 @@
                       </span>
                     </td>
                     <td>
-                      <span *ngIf="categoria.tiene_modelo && categoria.modelo_activo" class="estado-icono estado-icono--ok">
+                      <span *ngIf="categoria.tiene_modelo && categoria.modelo_activo"
+                        class="estado-icono estado-icono--ok">
                         <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
                         <span class="sr-only">Modelo activo</span>
                       </span>
@@ -596,12 +822,19 @@
                 <span>Modelos entrenados</span>
               </h3>
 
-              <div class="interruptor-grupo">
-                <input class="interruptor" type="checkbox" role="switch" id="modoEnsemble" [checked]="modoEnsemble"
-                  (click)="toggleModoEnsemble()">
-                <label class="etiqueta etiqueta--en-linea" for="modoEnsemble">
-                  <i class="bi bi-diagram-3" aria-hidden="true"></i> Modo ensemble
-                </label>
+              <div class="acciones acciones--izquierda">
+                <button type="button" class="boton boton--secundario boton--pequeno"
+                  (click)="verCatalogosConfusiones()">
+                  <i class="bi bi-diagram-3" aria-hidden="true"></i> Ver catálogos de confusiones
+                </button>
+
+                <div class="interruptor-grupo">
+                  <input class="interruptor" type="checkbox" role="switch" id="modoEnsemble" [checked]="modoEnsemble"
+                    (click)="toggleModoEnsemble()">
+                  <label class="etiqueta etiqueta--en-linea" for="modoEnsemble">
+                    <i class="bi bi-diagram-3" aria-hidden="true"></i> Modo ensemble
+                  </label>
+                </div>
               </div>
             </div>
 
@@ -638,8 +871,8 @@
 
                       <div *ngIf="estaModeloSeleccionadoEnsemble(modelo.nombre)" class="campo-grupo">
                         <label class="etiqueta etiqueta--pequena" [for]="'peso-' + modelo.nombre">Peso:</label>
-                        <input [id]="'peso-' + modelo.nombre" type="number" class="campo" min="0.1" max="10"
-                          step="0.1" [(ngModel)]="pesosEnsemble[modelo.nombre]"
+                        <input [id]="'peso-' + modelo.nombre" type="number" class="campo" min="0.1" max="10" step="0.1"
+                          [(ngModel)]="pesosEnsemble[modelo.nombre]"
                           (change)="actualizarPesoEnsemble(modelo.nombre, $event)" placeholder="1.0">
                       </div>
                     </div>
@@ -750,6 +983,28 @@
                       </span>
                     </td>
                     <td>
+                      <div class="acciones acciones--modelo" *ngIf="modelo.nombre">
+                        <button type="button" class="boton boton--pequeno boton--primario"
+                          (click)="descargarModelo(modelo)" [disabled]="descargandoModelo === modelo.nombre">
+                          <span *ngIf="descargandoModelo !== modelo.nombre">
+                            <i class="bi bi-download" aria-hidden="true"></i> Descargar .pth
+                          </span>
+                          <span *ngIf="descargandoModelo === modelo.nombre" role="status">
+                            <span class="spinner spinner--mini" aria-hidden="true"></span> Descargando...
+                          </span>
+                        </button>
+
+                        <button type="button" class="boton boton--pequeno boton--secundario"
+                          (click)="verConfusionesModelo(modelo)">
+                          <i class="bi bi-eye" aria-hidden="true"></i> Ver metadatos
+                        </button>
+
+                        <button type="button" class="boton boton--pequeno boton--secundario"
+                          (click)="descargarMetadatosModelo(modelo)">
+                          <i class="bi bi-file-earmark-arrow-down" aria-hidden="true"></i> .meta.json
+                        </button>
+                      </div>
+
                       <div class="acciones-modelo">
                         <button type="button" class="boton boton--secundario boton--pequeno"
                           (click)="alternarEstado(modelo)" [disabled]="modoEnsemble"
@@ -814,6 +1069,7 @@
       </header>
 
       <div class="modal-cuerpo">
+
         <div class="aviso aviso--info">
           <i class="bi bi-info-circle aviso-icono" aria-hidden="true"></i>
           <div class="aviso-cuerpo">
@@ -846,6 +1102,7 @@
               </thead>
               <tbody>
                 <tr *ngFor="let categoria of categoriasConModelos">
+
                   <td>
                     <div class="categoria-celda">
                       <i [class]="'bi ' + (categoria.icono || 'bi-folder') + ' icono-categoria'" aria-hidden="true"></i>
@@ -882,10 +1139,10 @@
                       (change)="seleccionarModeloParaCategoria(categoria.id, $any($event.target).value)">
                       <option value="">Sin cambios</option>
                       <option value="null">Desasignar modelo</option>
-                      <option *ngFor="let modelo of modelosDisponibles" [value]="modelo.id"
-                        [disabled]="!modelo.activo">
+                      <option *ngFor="let modelo of modelosDisponibles" [value]="modelo.id" [disabled]="!modelo.activo">
                         {{ modelo.nombre }}
-                        ({{ modelo.num_clases }} clases, {{ (modelo.accuracy * 100).toFixed(1) }}%)<ng-container *ngIf="!modelo.activo"> - Inactivo</ng-container>
+                        ({{ modelo.num_clases }} clases, {{ (modelo.accuracy * 100).toFixed(1) }}%)
+                        <ng-container *ngIf="!modelo.activo"> - Inactivo</ng-container>
                       </option>
                     </select>
                   </td>
@@ -924,4 +1181,5 @@
       </footer>
     </div>
   </div>
+
 </main>

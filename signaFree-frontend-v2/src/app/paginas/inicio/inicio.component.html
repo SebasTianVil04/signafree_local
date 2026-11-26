@@ -29,5 +29,31 @@
         <span class="info-link" *ngIf="esRolUsuario">{{ tarjeta.accion }} →</span>
       </button>
     </div>
+
+    <section class="impacto-section" aria-labelledby="impacto-titulo">
+      <div class="impacto-mensaje">
+        <h3 id="impacto-titulo">{{ mensajeTitulo }}</h3>
+        <p>{{ mensajeTexto }}</p>
+        <button type="button" class="btn-empezar" *ngIf="esRolUsuario" (click)="irA('/lecciones')">
+          Comenzar a aprender
+        </button>
+      </div>
+
+      <h4 class="impacto-subtitulo">La realidad en el Perú y en Piura</h4>
+
+      <ul class="cifras-grid">
+        <li class="cifra-card" [class.local]="cifra.local"
+            *ngFor="let cifra of cifras; trackBy: trackByEtiqueta">
+          <span class="cifra-chip" *ngIf="cifra.local">Piura</span>
+          <span class="cifra-icono" aria-hidden="true">{{ cifra.icono }}</span>
+          <span class="cifra-valor">{{ cifra.valor }}</span>
+          <span class="cifra-etiqueta">{{ cifra.etiqueta }}</span>
+          <span class="cifra-detalle" *ngIf="cifra.detalle">{{ cifra.detalle }}</span>
+          <a class="cifra-fuente" [href]="cifra.url" target="_blank" rel="noopener noreferrer">
+            Fuente: {{ cifra.fuente }}
+          </a>
+        </li>
+      </ul>
+    </section>
   </section>
 </main>

@@ -1,0 +1,122 @@
+﻿dataset.py:83  modelos_entrenados = relationship(
+entrenamiento.py:82  back_populates="modelos_entrenados"
+admin.py:61  torch.cuda.empty_cache()
+admin.py:263  from app.servicios.gestor_reconocimiento import limpiar_cache
+admin.py:264  limpiar_cache()
+admin.py:801  from app.servicios.gestor_reconocimiento import limpiar_cache
+admin.py:802  limpiar_cache()
+admin.py:879  from app.servicios.gestor_reconocimiento import limpiar_cache
+admin.py:880  limpiar_cache()
+admin.py:941  datos={"archivos_subidos": rutas_guardadas}
+admin.py:1089  temp_dir = "archivos_subidos/temp"
+admin.py:1261  from app.servicios.gestor_reconocimiento import limpiar_cache
+admin.py:1262  limpiar_cache()
+admin.py:1296  from app.servicios.gestor_reconocimiento import limpiar_cache
+admin.py:1297  limpiar_cache()
+dataset.py:877  modelos_dir = PathLib("modelos_entrenados")
+dataset.py:879  return RespuestaAPI(exito=True, mensaje="No hay carpeta modelos_entrenados", datos={"registrados": []})
+dataset.py:966  from app.servicios.gestor_reconocimiento import limpiar_cache
+dataset.py:967  limpiar_cache()
+dataset.py:1091  modelos_dir = PathLib("modelos_entrenados")
+reconocimiento_video.py:21  obtener_reconocedor_cacheado,
+reconocimiento_video.py:24  limpiar_cache,
+reconocimiento_video.py:26  info_cache,
+reconocimiento_video.py:600  cache_info = info_cache()
+reconocimiento_video.py:606  reconocedor = obtener_reconocedor_cacheado(modelo_id)
+reconocimiento_video.py:623  "modelos_en_cache": cache_info['modelos_cargados'],
+reconocimiento_video.py:635  def limpiar_cache_modelo(
+reconocimiento_video.py:639  mensaje = limpiar_cache()
+reconocimiento_video.py:643  torch.cuda.empty_cache()
+senas_categoria.py:18  DIRECTORIO_REFERENCIAS = Path("archivos_subidos") / "senas_referencia"
+traductor.py:20  limpiar_cache,
+traductor.py:21  info_cache,
+traductor.py:276  from ..servicios.gestor_reconocimiento import _cache
+traductor.py:289  cargado = modelo.id in _cache['reconocedores']
+traductor.py:291  reconocedor = _cache['reconocedores'][modelo.id]
+traductor.py:332  async def limpiar_cache_traductor(
+traductor.py:337  mensaje = limpiar_cache(modelo_id)
+dataset_service.py:38  self.video_dir = Path("archivos_subidos") / "videos_dataset"
+dataset_service.py:41  self.secuencias_dir = Path("archivos_subidos") / "secuencias_dataset"
+drive_service.py:64  global _credenciales
+drive_service.py:173  def respaldar_modelo_en_drive(ruta_local: Path, subcarpeta: str = "modelos_entrenados") -> Optional[dict]:
+gestor_reconocimiento.py:34  MODELOS_DIR = Path("modelos_entrenados")
+gestor_reconocimiento.py:36  _cache: dict = {
+gestor_reconocimiento.py:41  _lock_cache = Lock()
+gestor_reconocimiento.py:53  global _mediapipe_hands
+gestor_reconocimiento.py:66  global _mediapipe_hands
+gestor_reconocimiento.py:122  with _lock_cache:
+gestor_reconocimiento.py:123  if modelo_id in _cache['warmup_hecho']:
+gestor_reconocimiento.py:136  torch.cuda.empty_cache()
+gestor_reconocimiento.py:138  with _lock_cache:
+gestor_reconocimiento.py:139  _cache['warmup_hecho'].add(modelo_id)
+gestor_reconocimiento.py:280  def limpiar_cache(modelo_id: Optional[int] = None) -> str:
+gestor_reconocimiento.py:281  with _lock_cache:
+gestor_reconocimiento.py:283  _cache['reconocedores'].pop(modelo_id, None)
+gestor_reconocimiento.py:284  _cache['ultimo_acceso'].pop(modelo_id, None)
+gestor_reconocimiento.py:285  _cache['warmup_hecho'].discard(modelo_id)
+gestor_reconocimiento.py:288  _cache['reconocedores'].clear()
+gestor_reconocimiento.py:289  _cache['ultimo_acceso'].clear()
+gestor_reconocimiento.py:290  _cache['warmup_hecho'].clear()
+gestor_reconocimiento.py:294  torch.cuda.empty_cache()
+gestor_reconocimiento.py:300  def sincronizar_cache_con_bd(db: Session) -> None:
+gestor_reconocimiento.py:301  with _lock_cache:
+gestor_reconocimiento.py:302  ids_cacheados = set(_cache['reconocedores'].keys())
+gestor_reconocimiento.py:304  if not ids_cacheados:
+gestor_reconocimiento.py:311  modelos_obsoletos = ids_cacheados - activos_bd
+gestor_reconocimiento.py:318  limpiar_cache()
+gestor_reconocimiento.py:334  with _lock_cache:
+gestor_reconocimiento.py:335  if modelo.id in _cache['reconocedores']:
+gestor_reconocimiento.py:336  reconocedor_cacheado = _cache['reconocedores'][modelo.id]
+gestor_reconocimiento.py:337  cache_clases = set(reconocedor_cacheado.clases)
+gestor_reconocimiento.py:346  _cache['ultimo_acceso'][modelo.id] = datetime.now()
+gestor_reconocimiento.py:347  return reconocedor_cacheado
+gestor_reconocimiento.py:353  _cache['reconocedores'].pop(modelo.id, None)
+gestor_reconocimiento.py:354  _cache['warmup_hecho'].discard(modelo.id)
+gestor_reconocimiento.py:368  raise FileNotFoundError("No hay carpeta modelos_entrenados")
+gestor_reconocimiento.py:392  with _lock_cache:
+gestor_reconocimiento.py:393  _cache['reconocedores'][modelo.id] = reconocedor
+gestor_reconocimiento.py:394  _cache['ultimo_acceso'][modelo.id] = datetime.now()
+gestor_reconocimiento.py:401  sincronizar_cache_con_bd(db)
+gestor_reconocimiento.py:423  sincronizar_cache_con_bd(db)
+gestor_reconocimiento.py:474  def obtener_reconocedor_cacheado(modelo_id: int) -> Optional["ServicioReconocimiento"]:
+gestor_reconocimiento.py:475  with _lock_cache:
+gestor_reconocimiento.py:476  return _cache['reconocedores'].get(modelo_id)
+gestor_reconocimiento.py:479  def info_cache() -> dict:
+gestor_reconocimiento.py:480  with _lock_cache:
+gestor_reconocimiento.py:482  'modelos_cargados': list(_cache['reconocedores'].keys()),
+gestor_reconocimiento.py:483  'modelos_precalentados': list(_cache['warmup_hecho']),
+gestor_reconocimiento.py:484  'ultimo_acceso': {k: v.isoformat() for k, v in _cache['ultimo_acceso'].items()},
+servicio_entrenamiento.py:274  self.modelo_dir = Path('modelos_entrenados')
+servicio_entrenamiento.py:276  self.secuencias_dir = Path("archivos_subidos") / "secuencias_dataset"
+servicio_entrenamiento.py:309  torch.cuda.empty_cache()
+servicio_entrenamiento.py:616  torch.cuda.empty_cache()
+servicio_entrenamiento.py:772  torch.cuda.empty_cache()
+servicio_entrenamiento.py:852  torch.cuda.empty_cache()
+servicio_entrenamiento.py:890  from app.servicios.gestor_reconocimiento import limpiar_cache
+servicio_entrenamiento.py:891  limpiar_cache()
+servicio_entrenamiento.py:913  torch.cuda.empty_cache()
+servicio_entrenamiento.py:919  torch.cuda.empty_cache()
+servicio_reconocimiento.py:76  self.modelo_dir = Path('modelos_entrenados')
+servicio_reconocimiento.py:93  torch.cuda.empty_cache()
+servicio_reconocimiento.py:145  torch.cuda.empty_cache()
+__init__.py:18  obtener_reconocedor_cacheado,
+__init__.py:22  limpiar_cache,
+__init__.py:24  info_cache,
+__init__.py:28  obtener_reconocedor_cacheado = None
+__init__.py:32  limpiar_cache = None
+__init__.py:34  info_cache = None
+__init__.py:46  "obtener_reconocedor_cacheado",
+__init__.py:50  "limpiar_cache",
+__init__.py:52  "info_cache",
+archivos_firmados.py:20  "ruta": (Path("archivos_subidos") / "senas_referencia").resolve(),
+archivos_firmados.py:25  "ruta": (Path("archivos_subidos") / "videos_dataset").resolve(),
+configuracion.py:52  upload_dir: str = "archivos_subidos"
+configuracion.py:53  temp_dir: str = "archivos_subidos/temp"
+main.py:24  PREFIJOS_SIN_CACHE = (
+main.py:61  routers_disponibles = {}
+main.py:107  if request.url.path.startswith(PREFIJOS_SIN_CACHE):
+main.py:140  "archivos_subidos",
+main.py:141  "archivos_subidos/videos_dataset",
+main.py:142  "archivos_subidos/frames_dataset",
+main.py:143  "archivos_subidos/senas_referencia",
+main.py:144  "archivos_subidos/secuencias_dataset",

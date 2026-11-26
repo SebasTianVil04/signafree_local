@@ -1,0 +1,56 @@
+global:
+  scrape_interval: 2s
+  evaluation_interval: 2s
+
+scrape_configs:
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  - job_name: 'cadvisor'
+    static_configs:
+      - targets: ['mon-cadvisor:8080']
+
+  - job_name: 'windows-exporter'
+    static_configs:
+      - targets: ['host.docker.internal:9182']
+
+  - job_name: 'postgres-exporter'
+    static_configs:
+      - targets: ['mon-postgres-exporter:9187']
+
+  - job_name: 'signafree-backend'
+    scrape_interval: 1s
+    metrics_path: '/metrics'
+    static_configs:
+      - targets: ['signafree-local-backend-1:8001']
+
+  - job_name: 'blackbox-web'
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets:
+          - http://host.docker.internal:8080
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: mon-blackbox-exporter:9115
+
+  - job_name: 'blackbox-backend-health'
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets:
+          - http://signafree-local-backend-1:8001/health
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: mon-blackbox-exporter:9115

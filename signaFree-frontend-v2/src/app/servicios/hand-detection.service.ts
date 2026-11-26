@@ -1,7 +1,7 @@
 import { Injectable, NgZone } from '@angular/core';
 
 const MEDIAPIPE_HANDS_VERSION = '0.4.1675469240';
-const RUTA_LOCAL_MEDIAPIPE = '';
+const RUTA_LOCAL_MEDIAPIPE = '/assets/mediapipe/hands/';
 
 declare global {
   interface Window {
@@ -12,6 +12,15 @@ declare global {
     Camera?: any;
     SelfieSegmentation?: any;
   }
+}
+
+export type EstadoEncuadre = 'ok' | 'sin-mano' | 'muy-cerca' | 'incompleto';
+
+export interface OpcionesDeteccion {
+  modelComplexity: 0 | 1;
+  minDetectionConfidence: number;
+  minTrackingConfidence: number;
+  maxNumHands: number;
 }
 
 @Injectable({
@@ -41,15 +50,102 @@ export class HandDetectionService {
   private calentado: boolean = false;
   private inicializando: Promise<any> | null = null;
   private precarga: Promise<void> | null = null;
+  private reinicios: number = 0;
+
+  private intervaloMinimoEnvioMs: number = 0;
+  private ultimoEnvioMs: number = 0;
+  private ultimaManoMs: number = 0;
+
+  private opciones: OpcionesDeteccion;
+  private umbralMano: number;
+
+  private avisoMarcoMostrado: boolean = false;
+  private tamanoManoSuavizado: number = 0;
+  private ultimoLogTamanoMs: number = 0;
+
+  private manosEsperadas: 1 | 2 = 2;
 
   private readonly TIMEOUT_ENVIO_MS = 3000;
-  private readonly TIMEOUT_PRIMER_ENVIO_MS = 20000;
+  private readonly TIMEOUT_CALENTADO_MS = 10000;
+  private readonly TIMEOUT_PRIMER_ENVIO_MS = 45000;
   private readonly VIGENCIA_RESULTADOS_MS = 500;
+  private readonly MAX_REINICIOS = 2;
+  private readonly MARGEN_BORDE = 0.02;
+  private readonly TAMANO_MAX_MANO = 0.65;
+  private readonly TAMANO_MIN_MANO = 0.07;
+  private readonly RATIO_MIN_MANO_SECUNDARIA = 0.75;
 
-  constructor(private ngZone: NgZone) {}
+  private readonly ASPECTO_REFERENCIA = 16 / 9;
+  private readonly TOLERANCIA_ASPECTO = 0.02;
+
+  private readonly TAMANO_MANO_REFERENCIA = 0;
+  private readonly LOG_TAMANO_MANO = true;
+  private readonly FACTOR_ESCALA_MIN = 0.7;
+  private readonly FACTOR_ESCALA_MAX = 2.5;
+  private readonly ZONA_MUERTA_ESCALA = 0.08;
+  private readonly SUAVIZADO_TAMANO = 0.15;
+
+  constructor(private ngZone: NgZone) {
+    const esMovil = this.esDispositivoMovil();
+    this.opciones = {
+      modelComplexity: 1,
+      minDetectionConfidence: 0.3,
+      minTrackingConfidence: 0.3,
+      maxNumHands: 4
+    };
+    this.umbralMano = esMovil ? 0.45 : 0.5;
+  }
+
+  private esDispositivoMovil(): boolean {
+    if (typeof window === 'undefined') return false;
+    const pantallaChica = window.matchMedia?.('(max-width: 768px)').matches ?? false;
+    const tactil = (navigator.maxTouchPoints || 0) > 0;
+    return pantallaChica && tactil;
+  }
 
   setDibujarLandmarks(valor: boolean): void {
     this.dibujarActivo = valor;
+  }
+
+  setManosEsperadas(n: 1 | 2): void {
+    this.manosEsperadas = n;
+  }
+
+  setIntervaloMinimoEnvio(ms: number): void {
+    this.intervaloMinimoEnvioMs = Math.max(0, ms);
+  }
+
+  setUmbralMano(valor: number): void {
+    this.umbralMano = Math.min(1, Math.max(0, valor));
+  }
+
+  obtenerUmbralMano(): number {
+    return this.umbralMano;
+  }
+
+  setOpcionesDeteccion(parcial: Partial<OpcionesDeteccion>): void {
+    this.opciones = { ...this.opciones, ...parcial };
+    if (this.hands && this.isInitialized) {
+      try {
+        this.hands.setOptions(this.opciones);
+      } catch (error) {
+        console.warn('No se pudieron aplicar las opciones del detector:', error);
+      }
+    }
+  }
+
+  obtenerOpcionesDeteccion(): OpcionesDeteccion {
+    return { ...this.opciones };
+  }
+
+  msSinMano(): number {
+    return performance.now() - this.ultimaManoMs;
+  }
+
+  obtenerAspectoVideo(): number {
+    const video = this.videoElement;
+    if (!video || !video.videoWidth || !video.videoHeight) return 0;
+    return video.videoWidth / video.videoHeight;
   }
 
   precargar(): Promise<void> {
@@ -79,11 +175,10 @@ export class HandDetectionService {
 
     try {
       await this.ngZone.runOutsideAngular(() => this.hands.send({ image: lienzo }));
+      this.calentado = true;
     } catch (error) {
       console.warn('No se pudo calentar el detector:', error);
     }
-
-    this.calentado = true;
   }
 
   inicializarDetector(): Promise<any> {
@@ -116,12 +211,7 @@ export class HandDetectionService {
         }
       }));
 
-      hands.setOptions({
-        maxNumHands: 2,
-        modelComplexity: 0,
-        minDetectionConfidence: 0.5,
-        minTrackingConfidence: 0.5
-      });
+      hands.setOptions(this.opciones);
 
       hands.onResults((results: any) => this.alRecibirResultados(results));
 
@@ -157,10 +247,14 @@ export class HandDetectionService {
     this.onResultsCallback = onResultsCallback || null;
     this.ultimosResultados = null;
     this.ultimoResultadoMs = 0;
+    this.ultimaManoMs = performance.now();
     this.ultimoTiempoVideo = -1;
     this.ultimoTiempoDibujado = -1;
     this.huboResultado = false;
     this.recuperando = false;
+    this.avisoMarcoMostrado = false;
+    this.tamanoManoSuavizado = 0;
+    this.ultimoLogTamanoMs = 0;
 
     if (!this.canvasCtx) {
       throw new Error('No se pudo obtener el contexto 2D del canvas');
@@ -172,11 +266,56 @@ export class HandDetectionService {
     this.ngZone.runOutsideAngular(() => this.procesarFrames());
   }
 
-  private alRecibirResultados(results: any): void {
+  private tamanoMano(mano: any[]): number {
+    const aspecto = this.obtenerAspectoVideo() || 1;
+    const dist = (a: any, b: any) => Math.hypot((a.x - b.x) * aspecto, a.y - b.y);
+    return (dist(mano[0], mano[9]) + dist(mano[5], mano[17])) / 2;
+  }
+
+  private filtrarManosPrincipales(results: any): any {
+    const lms: any[][] = results?.multiHandLandmarks ?? [];
+    if (lms.length === 0) return results;
+
+    const handedness: any[] = results?.multiHandedness ?? [];
+
+    const candidatas = lms
+      .map((mano, i) => ({
+        mano,
+        lateralidad: handedness[i],
+        tamano: mano.length >= 21 ? this.tamanoMano(mano) : 0
+      }))
+      .filter(c => c.tamano >= this.TAMANO_MIN_MANO)
+      .sort((a, b) => b.tamano - a.tamano);
+
+    if (candidatas.length === 0) {
+      return { ...results, multiHandLandmarks: [], multiHandedness: [] };
+    }
+
+    const mayor = candidatas[0].tamano;
+    const elegidas = candidatas
+      .filter((c, idx) => idx === 0 || c.tamano >= mayor * this.RATIO_MIN_MANO_SECUNDARIA)
+      .slice(0, this.manosEsperadas);
+
+    return {
+      ...results,
+      multiHandLandmarks: elegidas.map(c => c.mano),
+      multiHandedness: elegidas.map(c => c.lateralidad)
+    };
+  }
+
+  private alRecibirResultados(resultsCrudos: any): void {
     if (!this.isDetecting || this.cerrando) return;
+
+    const results = this.filtrarManosPrincipales(resultsCrudos);
+
     this.huboResultado = true;
+    this.reinicios = 0;
     this.ultimosResultados = results;
     this.ultimoResultadoMs = performance.now();
+
+    if (results?.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+      this.ultimaManoMs = this.ultimoResultadoMs;
+    }
 
     const callback = this.onResultsCallback;
     if (callback) {
@@ -211,22 +350,28 @@ export class HandDetectionService {
       this.ajustarTamañoCanvas();
       this.dibujarFrame();
 
-      if (this.envioEnCurso) {
-        const limite = (this.huboResultado || this.calentado) ? this.TIMEOUT_ENVIO_MS : this.TIMEOUT_PRIMER_ENVIO_MS;
+      if (this.envioEnCurso && this.reinicios < this.MAX_REINICIOS) {
+        const limite = this.huboResultado
+          ? this.TIMEOUT_ENVIO_MS
+          : (this.calentado ? this.TIMEOUT_CALENTADO_MS : this.TIMEOUT_PRIMER_ENVIO_MS);
         if (performance.now() - this.inicioEnvioMs > limite) {
           void this.recuperarDetector();
         }
       }
 
+      const ahora = performance.now();
+
       if (
         this.hands &&
         !this.envioEnCurso &&
         !this.recuperando &&
+        ahora - this.ultimoEnvioMs >= this.intervaloMinimoEnvioMs &&
         video.readyState === video.HAVE_ENOUGH_DATA &&
         video.currentTime !== this.ultimoTiempoVideo
       ) {
         this.ultimoTiempoVideo = video.currentTime;
-        this.inicioEnvioMs = performance.now();
+        this.inicioEnvioMs = ahora;
+        this.ultimoEnvioMs = ahora;
 
         const envio: Promise<void> = this.hands.send({ image: video })
           .catch((error: any) => {
@@ -253,6 +398,7 @@ export class HandDetectionService {
     if (this.recuperando || this.cerrando) return;
 
     this.recuperando = true;
+    this.reinicios++;
     console.warn('MediaPipe dejó de responder. Reiniciando el detector...');
 
     const anterior = this.hands;
@@ -323,7 +469,7 @@ export class HandDetectionService {
       const handedness = results.multiHandedness?.[index]?.label || 'Unknown';
       const score = results.multiHandedness?.[index]?.score ?? 0;
 
-      const esConfiable = score >= 0.75;
+      const esConfiable = score >= this.umbralMano;
       const connectionColor = !esConfiable ? '#888888' : (handedness === 'Right' ? '#00FF00' : '#00FFFF');
       const landmarkColor = !esConfiable ? '#555555' : (handedness === 'Right' ? '#FF0000' : '#FF00FF');
 
@@ -409,9 +555,12 @@ export class HandDetectionService {
     this.onResultsCallback = null;
     this.ultimosResultados = null;
     this.ultimoResultadoMs = 0;
+    this.ultimaManoMs = 0;
     this.ultimoTiempoVideo = -1;
     this.ultimoTiempoDibujado = -1;
     this.recuperando = false;
+    this.intervaloMinimoEnvioMs = 0;
+    this.ultimoEnvioMs = 0;
     this.cerrando = false;
   }
 
@@ -421,7 +570,61 @@ export class HandDetectionService {
     }
 
     const scores = results.multiHandedness?.map((h: any) => h.score ?? 0) ?? [];
-    return scores.some((s: number) => s >= 0.75);
+    return scores.some((s: number) => s >= this.umbralMano);
+  }
+
+  evaluarEncuadre(results: any, requiereDosManos: boolean = false): EstadoEncuadre {
+    const manos: any[][] = results?.multiHandLandmarks || [];
+    if (manos.length === 0) return 'sin-mano';
+
+    let cortada = false;
+    let demasiadoGrande = false;
+
+    for (const mano of manos) {
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minY = Infinity;
+      let maxY = -Infinity;
+
+      for (const punto of mano) {
+        if (punto.x < minX) minX = punto.x;
+        if (punto.x > maxX) maxX = punto.x;
+        if (punto.y < minY) minY = punto.y;
+        if (punto.y > maxY) maxY = punto.y;
+      }
+
+      if (
+        minX < this.MARGEN_BORDE ||
+        maxX > 1 - this.MARGEN_BORDE ||
+        minY < this.MARGEN_BORDE ||
+        maxY > 1 - this.MARGEN_BORDE
+      ) {
+        cortada = true;
+      }
+
+      if (Math.max(maxX - minX, maxY - minY) > this.TAMANO_MAX_MANO) {
+        demasiadoGrande = true;
+      }
+    }
+
+    if (cortada || demasiadoGrande) return 'muy-cerca';
+    if (requiereDosManos && manos.length < 2) return 'incompleto';
+    return 'ok';
+  }
+
+  obtenerMensajeEncuadre(estado: EstadoEncuadre, requiereDosManos: boolean = false): string {
+    switch (estado) {
+      case 'muy-cerca':
+        return 'Aleja un poco el celular: tu mano debe verse completa';
+      case 'incompleto':
+        return 'Se necesitan ambas manos dentro del encuadre';
+      case 'sin-mano':
+        return requiereDosManos
+          ? 'No se ven tus manos: aleja el celular hasta ver tu torso y ambas manos'
+          : 'No se ve tu mano: aleja el celular hasta ver tu torso y tu mano completa';
+      default:
+        return '';
+    }
   }
 
   obtenerLandmarksConSlotsFijos(results: any): any[] {
@@ -432,25 +635,121 @@ export class HandDetectionService {
 
     for (let i = 0; i < lms.length; i++) {
       const label = (handedness[i]?.label || '').toString();
-      if (label === 'Right' && slots[0].length === 0) {
-        slots[0] = lms[i];
-      } else if (label === 'Left' && slots[1].length === 0) {
-        slots[1] = lms[i];
+      let slot = label === 'Right' ? 0 : 1;
+      if (slots[slot].length > 0 && slots[1 - slot].length === 0) {
+        slot = 1 - slot;
+      }
+      if (slots[slot].length === 0) {
+        slots[slot] = lms[i];
       }
     }
 
     return slots;
   }
 
+  private obtenerTransformacionMarco(): { sx: number; sy: number; ox: number; oy: number } | null {
+    if (!this.ASPECTO_REFERENCIA) return null;
+
+    const aspecto = this.obtenerAspectoVideo();
+    if (!aspecto) return null;
+
+    const ref = this.ASPECTO_REFERENCIA;
+    if (Math.abs(aspecto - ref) <= this.TOLERANCIA_ASPECTO) return null;
+
+    if (aspecto > ref) {
+      const sy = ref / aspecto;
+      return { sx: 1, sy, ox: 0, oy: (1 - sy) / 2 };
+    }
+
+    const sx = aspecto / ref;
+    return { sx, sy: 1, ox: (1 - sx) / 2, oy: 0 };
+  }
+
   convertirSlotsASimplificados(slots: any[]): any[] {
-    return slots.map(mano => {
+    const t = this.obtenerTransformacionMarco();
+
+    if (t && !this.avisoMarcoMostrado) {
+      this.avisoMarcoMostrado = true;
+      console.info(
+        `[HandDetection] Video ${this.obtenerAspectoVideo().toFixed(3)}:1 → landmarks reubicados en marco ` +
+        `${this.ASPECTO_REFERENCIA.toFixed(3)}:1`
+      );
+    }
+
+    const manos = slots.map(mano => {
       const puntos = Array.isArray(mano) ? mano : [];
-      return puntos.slice(0, 21).map((punto: any) => ({
-        x: Number(punto.x) || 0,
-        y: Number(punto.y) || 0,
-        z: Number(punto.z) || 0
-      }));
+      return puntos.slice(0, 21).map((punto: any) => {
+        const x = Number(punto.x) || 0;
+        const y = Number(punto.y) || 0;
+        const z = Number(punto.z) || 0;
+
+        if (!t) return { x, y, z };
+
+        return {
+          x: t.ox + x * t.sx,
+          y: t.oy + y * t.sy,
+          z: z * t.sx
+        };
+      });
     });
+
+    this.normalizarTamanoManos(manos);
+    return manos;
+  }
+
+  private normalizarTamanoManos(manos: { x: number; y: number; z: number }[][]): void {
+    const conPuntos = manos.filter(m => m.length >= 21);
+    if (conPuntos.length === 0) {
+      this.tamanoManoSuavizado = 0;
+      return;
+    }
+
+    const aspecto = this.ASPECTO_REFERENCIA || this.obtenerAspectoVideo() || 1;
+
+    let suma = 0;
+    for (const m of conPuntos) {
+      suma += Math.hypot((m[9].x - m[0].x) * aspecto, m[9].y - m[0].y);
+    }
+    const tamano = suma / conPuntos.length;
+
+    this.tamanoManoSuavizado = this.tamanoManoSuavizado === 0
+      ? tamano
+      : this.tamanoManoSuavizado + this.SUAVIZADO_TAMANO * (tamano - this.tamanoManoSuavizado);
+
+    if (this.LOG_TAMANO_MANO) {
+      const ahora = performance.now();
+      if (ahora - this.ultimoLogTamanoMs > 1500) {
+        this.ultimoLogTamanoMs = ahora;
+        console.info(`[HandDetection] tamaño de mano: ${this.tamanoManoSuavizado.toFixed(3)}`);
+      }
+    }
+
+    if (!this.TAMANO_MANO_REFERENCIA || this.tamanoManoSuavizado <= 0) return;
+
+    let factor = this.TAMANO_MANO_REFERENCIA / this.tamanoManoSuavizado;
+    factor = Math.min(this.FACTOR_ESCALA_MAX, Math.max(this.FACTOR_ESCALA_MIN, factor));
+    if (Math.abs(factor - 1) < this.ZONA_MUERTA_ESCALA) return;
+
+    let cx = 0;
+    let cy = 0;
+    let n = 0;
+    for (const m of conPuntos) {
+      for (const p of m) {
+        cx += p.x;
+        cy += p.y;
+        n++;
+      }
+    }
+    cx /= n;
+    cy /= n;
+
+    for (const m of conPuntos) {
+      for (const p of m) {
+        p.x = cx + (p.x - cx) * factor;
+        p.y = cy + (p.y - cy) * factor;
+        p.z = p.z * factor;
+      }
+    }
   }
 
   calcularCentroMano(landmarks: any[]): { x: number, y: number } {

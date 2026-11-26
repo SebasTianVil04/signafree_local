@@ -1,0 +1,198 @@
+# Catálogo de señas.
+# Las clases van SIEMPRE entre comillas ('NO', '0', 'Y').
+# Sube `version` en cada cambio.
+categoria: NUMEROS
+version: 1
+tipo: ESTATICA
+clases: ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']
+umbral_por_clase:
+  '0': 0.65
+  '1': 0.65
+  '2': 0.65
+  '3': 0.65
+  '4': 0.65
+  '5': 0.65
+  '6': 0.65
+  '7': 0.65
+  '8': 0.65
+  '9': 0.65
+confusiones:
+  '0': [O, C, Q, G, E]
+  '1': [I, L, J, B, D, T, '7', Z]
+  '2': [V, U, N, Z, K, Q, '3']
+  '3': [E, M, C, W, A, '2']
+  '4': [Y, X, B, K]
+  '5': [S, A, '8']
+  '6': [G, Q, W]
+  '7': [T, J, I, '1', L, Z]
+  '8': [H, S, U, B, '5']
+  '9': [F, P, R, G]
+augmentacion:
+  rotation_range: 10.0
+  brightness_range: [0.8, 1.2]
+  no_flip: true
+oversampling:
+  base: 2.5
+penalizacion: 3.0
+detalle:
+  '0':
+    perfil: numerico
+    confusiones_principales: [C, O, Q, G]
+    caracteristicas_clave: [forma_circular_completa, pulgar_junto_dedos, apertura_minima]
+    penalizacion: 3.0
+    diferencias_criticas:
+      vs_C: C tiene apertura lateral, 0 es círculo cerrado
+      vs_O: O tiene dedos más juntos, 0 forma perfecta
+      vs_Q: Q tiene índice hacia abajo, 0 no
+    augmentacion:
+      rotation_range: 1.5
+      brightness_range: [0.95, 1.05]
+      contrast_range: [0.98, 1.02]
+      no_flip: true
+      no_zoom: true
+  '1':
+    perfil: numerico
+    confusiones_principales: [D, I, L, J, T, B]
+    caracteristicas_clave: [dedo_indice_solo, vertical_estricto, otros_dedos_cerrados]
+    penalizacion: 3.0
+    diferencias_criticas:
+      vs_D: D forma círculo con índice, 1 solo índice recto
+      vs_I: I meñique solo, 1 es índice
+      vs_L: L tiene pulgar perpendicular, 1 no
+      vs_B: 1 extiende solo el índice, B extiende los cuatro dedos juntos
+    augmentacion:
+      rotation_range: 1.0
+      brightness_range: [0.95, 1.05]
+      contrast_range: [0.98, 1.02]
+      no_flip: true
+      no_zoom: true
+  '2':
+    perfil: numerico
+    confusiones_principales: [V, U, N, K, Z, '3']
+    caracteristicas_clave: [dos_dedos_separados, forma_V, palma_orientacion]
+    penalizacion: 3.5
+    diferencias_criticas:
+      vs_V: V letras más cerradas, 2 más abierto
+      vs_U: U dedos juntos, 2 separados
+      vs_K: K tiene índice y medio en ángulo diferente
+      vs_3: 3 tiene el pulgar extendido, 2 no
+    augmentacion:
+      rotation_range: 2.0
+      brightness_range: [0.93, 1.07]
+      contrast_range: [0.96, 1.04]
+      no_flip: true
+      no_zoom: true
+  '3':
+    perfil: numerico
+    confusiones_principales: [E, M, W, C, '2']
+    caracteristicas_clave: [tres_dedos_extendidos, pulgar_meñique_juntos]
+    penalizacion: 3.5
+    diferencias_criticas:
+      vs_E: E dedos más doblados, 3 más extendidos
+      vs_W: W tiene separación diferente entre dedos
+      vs_M: M mano más cerrada
+      vs_2: 2 no tiene pulgar extendido, 3 sí
+    augmentacion:
+      rotation_range: 2.0
+      brightness_range: [0.93, 1.07]
+      contrast_range: [0.96, 1.04]
+      no_flip: true
+      no_zoom: true
+  '4':
+    perfil: numerico
+    confusiones_principales: [B, Y, X, K]
+    caracteristicas_clave: [cuatro_dedos_separados, pulgar_cruzado]
+    penalizacion: 2.0
+    diferencias_criticas:
+      vs_B: 4 separa los cuatro dedos, B los mantiene juntos
+      vs_Y: Y meñique y pulgar extendidos
+    augmentacion:
+      rotation_range: 2.5
+      brightness_range: [0.92, 1.08]
+      contrast_range: [0.95, 1.05]
+      no_flip: true
+      no_zoom: false
+  '5':
+    perfil: numerico
+    confusiones_principales: [S, A, '8', B]
+    caracteristicas_clave: [cinco_dedos_extendidos, mano_abierta_completa]
+    penalizacion: 2.0
+    diferencias_criticas:
+      vs_S: S mano cerrada, 5 abierta
+      vs_8: 8 posición y orientación diferente
+    augmentacion:
+      rotation_range: 3.0
+      brightness_range: [0.9, 1.1]
+      contrast_range: [0.94, 1.06]
+      no_flip: true
+      no_zoom: false
+  '6':
+    perfil: numerico
+    confusiones_principales: [G, W, Q, F]
+    caracteristicas_clave: [pulgar_meñique_unidos, tres_dedos_medio_extendidos]
+    penalizacion: 2.0
+    diferencias_criticas:
+      vs_G: G índice extendido lateral, 6 diferente orientación
+      vs_W: W tres dedos separados uniformes
+    augmentacion:
+      rotation_range: 2.5
+      brightness_range: [0.92, 1.08]
+      contrast_range: [0.95, 1.05]
+      no_flip: true
+      no_zoom: false
+  '7':
+    perfil: numerico
+    confusiones_principales: [T, J, I, '1', L]
+    caracteristicas_clave: [pulgar_entre_indice_medio, orientacion_especifica]
+    penalizacion: 2.5
+    diferencias_criticas:
+      vs_T: T pulgar bajo puño, 7 entre dedos
+      vs_1: 1 solo índice, 7 configuración compleja
+    augmentacion:
+      rotation_range: 1.5
+      brightness_range: [0.94, 1.06]
+      contrast_range: [0.96, 1.04]
+      no_flip: true
+      no_zoom: true
+  '8':
+    perfil: numerico
+    confusiones_principales: [H, S, U, '5', B]
+    caracteristicas_clave: [indice_medio_extendidos_juntos, orientacion_horizontal]
+    penalizacion: 2.0
+    diferencias_criticas:
+      vs_H: H similar pero orientación y separación diferente
+      vs_U: U vertical, 8 horizontal
+    augmentacion:
+      rotation_range: 2.0
+      brightness_range: [0.92, 1.08]
+      contrast_range: [0.95, 1.05]
+      no_flip: true
+      no_zoom: false
+  '9':
+    perfil: numerico
+    confusiones_principales: [F, P, R, G]
+    caracteristicas_clave: [pulgar_indice_circulo, otros_dedos_juntos]
+    penalizacion: 2.0
+    diferencias_criticas:
+      vs_F: F círculo más pequeño, orientación diferente
+    augmentacion:
+      rotation_range: 2.5
+      brightness_range: [0.92, 1.08]
+      contrast_range: [0.95, 1.05]
+      no_flip: true
+      no_zoom: false
+grupos_alta_confusion:
+- orden: 1
+  clases: ['1', B, D, I, L, P]
+- orden: 2
+  clases: ['0', C, E, G, O, Q]
+- orden: 3
+  clases: ['2', '3', H, N, U, V, W]
+- orden: 5
+  clases: ['1', '7', I, J, L, T]
+- orden: 6
+  clases: ['2', '3', E, M, W]
+- orden: 7
+  clases: ['5', '8', A, S]
+- orden: 8
+  clases: ['6', '9', F, G]

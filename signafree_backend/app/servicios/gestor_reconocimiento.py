@@ -22,7 +22,7 @@ from ..servicios.config_tipo_senas import (
     detectar_tipo_por_movimiento,
     redimensionar_manteniendo_aspecto,
 )
-from ..servicios.extractor_secuencias import normalizar_fila
+from ..servicios.extractor_secuencias import landmarks_de_frame
 
 if TYPE_CHECKING:
     from ..servicios.servicio_reconocimiento import ServicioReconocimiento
@@ -42,6 +42,7 @@ _lock_cache = Lock()
 
 _mediapipe_hands = None
 _lock_mediapipe = Lock()
+_lock_proceso = Lock()
 
 
 def _importar_servicio_reconocimiento():
@@ -55,7 +56,7 @@ def obtener_mediapipe_hands() -> "mp.solutions.hands.Hands":
         if _mediapipe_hands is None:
             _mediapipe_hands = mp.solutions.hands.Hands(
                 static_image_mode=True,
-                max_num_hands=2,
+                max_num_hands=4,
                 min_detection_confidence=0.4,
                 min_tracking_confidence=0.4,
             )
@@ -65,9 +66,10 @@ def obtener_mediapipe_hands() -> "mp.solutions.hands.Hands":
 def cerrar_mediapipe_hands():
     global _mediapipe_hands
     with _lock_mediapipe:
-        if _mediapipe_hands is not None:
-            _mediapipe_hands.close()
-            _mediapipe_hands = None
+        with _lock_proceso:
+            if _mediapipe_hands is not None:
+                _mediapipe_hands.close()
+                _mediapipe_hands = None
 
 
 def procesar_frame_base64(frame_base64: str) -> Optional[np.ndarray]:
@@ -90,29 +92,11 @@ def procesar_frame_base64(frame_base64: str) -> Optional[np.ndarray]:
 def extraer_keypoints_frame(frame: np.ndarray) -> Optional[np.ndarray]:
     try:
         hands = obtener_mediapipe_hands()
-        resultado = hands.process(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
-        if not resultado.multi_hand_landmarks:
+        with _lock_proceso:
+            fila, presencia = landmarks_de_frame(frame, hands)
+        if not presencia.any():
             return None
-
-        keypoints = np.zeros(FEATURES_TOTALES, dtype=np.float32)
-        hay_mano = False
-
-        for landmarks, lateralidad in zip(resultado.multi_hand_landmarks, resultado.multi_handedness):
-            etiqueta = lateralidad.classification[0].label
-            slot = 0 if etiqueta == 'Right' else 1
-            base = slot * FEATURES_POR_MANO
-
-            for j, punto in enumerate(landmarks.landmark):
-                keypoints[base + j * 3] = punto.x
-                keypoints[base + j * 3 + 1] = punto.y
-                keypoints[base + j * 3 + 2] = punto.z
-
-            hay_mano = True
-
-        if not hay_mano:
-            return None
-
-        return normalizar_fila(keypoints)
+        return fila.astype(np.float32)
     except Exception as e:
         logger.warning(f"Error extrayendo keypoints: {e}")
         return None
@@ -308,13 +292,20 @@ def sincronizar_cache_con_bd(db: Session) -> None:
         r[0] for r in db.query(ModeloIA.id).filter(ModeloIA.activo == True).all()
     }
 
-    modelos_obsoletos = ids_cacheados - activos_bd
+    try:
+        from ..modelos.deployment_modelo import CanaryDeployment
+        canary_ids = {
+            r[0] for r in db.query(CanaryDeployment.modelo_id).filter(
+                CanaryDeployment.estado == "activo"
+            ).all()
+        }
+        activos_bd |= canary_ids
+    except Exception as e:
+        logger.debug(f"[CACHE] Sin tabla canary: {e}")
 
+    modelos_obsoletos = ids_cacheados - activos_bd
     if modelos_obsoletos:
-        logger.info(
-            f"[CACHE] Detectados modelos obsoletos en cache: {modelos_obsoletos}. "
-            "Limpiando cache de reconocimiento."
-        )
+        logger.info(f"[CACHE] Modelos obsoletos: {modelos_obsoletos}. Limpiando.")
         limpiar_cache()
 
 
@@ -323,14 +314,6 @@ def _cargar_reconocedor(
     modelo: ModeloIA,
     permitir_fallback_disco: bool = True,
 ) -> "ServicioReconocimiento":
-    """
-    Devuelve el reconocedor del modelo indicado, usando la caché si sigue vigente
-    (mismas clases que en BD) o cargándolo desde disco.
-
-    permitir_fallback_disco=True mantiene el comportamiento original: si el modelo no
-    tiene archivo válido, se toma el .pth más reciente de la carpeta. Para una selección
-    manual se pasa False, porque cargar otro archivo distinto al elegido sería engañoso.
-    """
     with _lock_cache:
         if modelo.id in _cache['reconocedores']:
             reconocedor_cacheado = _cache['reconocedores'][modelo.id]
@@ -414,19 +397,18 @@ def obtener_reconocedor(db: Session, categoria_id: Optional[int] = None) -> Tupl
         )
 
 
-def obtener_reconocedor_por_modelo(db: Session, modelo_id: int) -> Tuple["ServicioReconocimiento", int]:
-    """
-    Reconocedor de un modelo elegido explícitamente por el usuario.
-    Lanza ValueError (con mensaje apto para mostrar) si el modelo no existe,
-    no está activo, no tiene archivo en disco o no se puede cargar.
-    """
+def obtener_reconocedor_por_modelo(
+    db: Session,
+    modelo_id: int,
+    permitir_inactivo: bool = False,
+) -> Tuple["ServicioReconocimiento", int]:
     sincronizar_cache_con_bd(db)
 
     modelo = db.query(ModeloIA).filter(ModeloIA.id == modelo_id).first()
 
     if modelo is None:
         raise ValueError("El modelo seleccionado no existe")
-    if not modelo.activo:
+    if not modelo.activo and not permitir_inactivo:
         raise ValueError(f"El modelo '{modelo.nombre}' ya no está activo")
     if not modelo.ruta_archivo or not os.path.exists(modelo.ruta_archivo):
         raise ValueError(f"El archivo del modelo '{modelo.nombre}' no existe en disco")
@@ -437,7 +419,7 @@ def obtener_reconocedor_por_modelo(db: Session, modelo_id: int) -> Tuple["Servic
         logger.error(f"[CACHE] Error cargando modelo {modelo_id}: {e}", exc_info=True)
         raise ValueError(f"No se pudo cargar el modelo '{modelo.nombre}': {e}")
 
-    logger.info(f"[SELECCION] Selección manual -> modelo '{modelo.nombre}' (id={modelo.id})")
+    logger.info(f"[SELECCION] modelo '{modelo.nombre}' (id={modelo.id}, inactivo_ok={permitir_inactivo})")
     return reconocedor, modelo.id
 
 

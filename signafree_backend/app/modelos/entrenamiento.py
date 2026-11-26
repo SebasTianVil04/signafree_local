@@ -53,6 +53,7 @@ class ModeloIA(AuditoriaMixin, Base):
 
     num_clases = Column(Integer, nullable=True)
     clases_json = Column(Text, nullable=True)
+    clases_por_categoria = Column(JSON, nullable=True)
     total_imagenes = Column(Integer, nullable=True)
     epocas_entrenamiento = Column(Integer, nullable=True)
 
@@ -66,6 +67,8 @@ class ModeloIA(AuditoriaMixin, Base):
     num_layers = Column(Integer, nullable=True)
     bidirectional = Column(Boolean, default=True)
     num_frames = Column(Integer, default=24)
+    
+    extractor_version = Column(String(20), nullable=True, default="3")
 
     arquitectura = Column(String(100), nullable=True)
     tamaño_mb = Column(Float, nullable=True)

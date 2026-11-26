@@ -1,4 +1,4 @@
-<main class="clase-contenedor" *ngIf="!cargando && claseActual">
+<main class="clase-contenedor" [class.en-practica]="practicaEnCurso" *ngIf="!cargando && claseActual">
   <header class="clase-encabezado">
     <button type="button" class="btn-volver" (click)="volverALecciones()">
       <i class="fas fa-arrow-left" aria-hidden="true"></i> Volver a lecciones
@@ -11,7 +11,8 @@
 
     <div class="clase-progreso-header">
       <div class="progreso-badge" [class.completada]="claseCompletada">
-        <i class="fas" [class.fa-check-circle]="claseCompletada" [class.fa-circle]="!claseCompletada" aria-hidden="true"></i>
+        <i class="fas" [class.fa-check-circle]="claseCompletada" [class.fa-circle]="!claseCompletada"
+          aria-hidden="true"></i>
         <span>{{ mensajeProgreso }}</span>
       </div>
 
@@ -32,8 +33,10 @@
       <div class="menu-header">
         <h2>Clases de la lección</h2>
         <button type="button" class="btn-toggle-menu" (click)="toggleMenu()" [attr.aria-expanded]="menuAbierto"
-          aria-controls="menu-clases-contenido" aria-label="Mostrar u ocultar menú de clases">
-          <i class="fas" [class.fa-times]="menuAbierto" [class.fa-bars]="!menuAbierto" aria-hidden="true"></i>
+          aria-controls="menu-clases-contenido">
+          <i class="fas" [class.fa-chevron-up]="menuAbierto" [class.fa-chevron-down]="!menuAbierto"
+            aria-hidden="true"></i>
+          <span>{{ menuAbierto ? 'Ocultar' : 'Ver clases' }}</span>
         </button>
       </div>
 
@@ -41,10 +44,8 @@
         <div class="lista-clases">
           <button type="button" class="clase-item" *ngFor="let clase of clasesDeLeccion"
             [class.activa]="clase.id === claseId" [class.completada]="estaClaseCompletada(clase.id!)"
-            [class.bloqueada]="estaClaseBloqueada(clase.id!)"
-            [attr.aria-current]="clase.id === claseId ? 'step' : null"
-            [attr.aria-disabled]="estaClaseBloqueada(clase.id!) ? 'true' : null"
-            (click)="navegarAClase(clase.id!)">
+            [class.bloqueada]="estaClaseBloqueada(clase.id!)" [attr.aria-current]="clase.id === claseId ? 'step' : null"
+            [attr.aria-disabled]="estaClaseBloqueada(clase.id!) ? 'true' : null" (click)="navegarAClase(clase.id!)">
             <span class="clase-numero">{{ clase.orden }}</span>
             <span class="clase-detalles">
               <span class="clase-titulo">{{ clase.titulo }}</span>
@@ -148,7 +149,8 @@
 
             <div class="stat-item">
               <span class="stat-label">Progreso total:</span>
-              <span class="stat-value">{{ (totalClases > 0 ? clasesCompletadas / totalClases * 100 : 0) | number:'1.0-0' }}%</span>
+              <span class="stat-value">{{ (totalClases > 0 ? clasesCompletadas / totalClases * 100 : 0) | number:'1.0-0'
+                }}%</span>
             </div>
 
             <div class="stat-item puntos-acumulados" *ngIf="puntosObtenidos > 0">
@@ -159,9 +161,9 @@
             </div>
           </div>
           <div class="progreso-bar" role="progressbar" aria-label="Progreso de la lección" aria-valuemin="0"
-            aria-valuemax="100"
-            [attr.aria-valuenow]="totalClases > 0 ? (clasesCompletadas / totalClases) * 100 : 0">
-            <div class="progreso-fill" [style.width.%]="totalClases > 0 ? (clasesCompletadas / totalClases) * 100 : 0"></div>
+            aria-valuemax="100" [attr.aria-valuenow]="totalClases > 0 ? (clasesCompletadas / totalClases) * 100 : 0">
+            <div class="progreso-fill" [style.width.%]="totalClases > 0 ? (clasesCompletadas / totalClases) * 100 : 0">
+            </div>
           </div>
         </div>
       </div>
@@ -272,7 +274,8 @@
                 </li>
                 <li>
                   <i class="fas fa-circle" aria-hidden="true"></i>
-                  <span>Alcanzar una precisión mínima del {{ ((claseActual?.precision_minima || 0.7) * 100).toFixed(0) }}%</span>
+                  <span>Alcanzar una precisión mínima del {{ ((claseActual?.precision_minima || 0.7) * 100).toFixed(0)
+                    }}%</span>
                 </li>
                 <li>
                   <i class="fas fa-circle" aria-hidden="true"></i>
@@ -297,7 +300,8 @@
               <div class="stats-grid">
                 <div class="stat">
                   <span class="label">Intentos:</span>
-                  <span class="valor">{{ progresoClase.intentos_realizados }}/{{ claseActual?.intentos_minimos || 3 }}</span>
+                  <span class="valor">{{ progresoClase.intentos_realizados }}/{{ claseActual?.intentos_minimos || 3
+                    }}</span>
                 </div>
                 <div class="stat">
                   <span class="label">Mejor precisión:</span>
@@ -339,7 +343,8 @@
                   [class.media]="resultadoPractica.precision >= 0.6 && resultadoPractica.precision < 0.8"
                   [class.baja]="resultadoPractica.precision < 0.6">
                   {{ (resultadoPractica.precision * 100).toFixed(1) }}%
-                  <span class="etiqueta">({{ resultadoPractica.precision >= 0.8 ? 'Alta' : resultadoPractica.precision >= 0.6 ? 'Media' : 'Baja' }})</span>
+                  <span class="etiqueta">({{ resultadoPractica.precision >= 0.8 ? 'Alta' : resultadoPractica.precision
+                    >= 0.6 ? 'Media' : 'Baja' }})</span>
                 </span>
               </div>
 
@@ -348,8 +353,8 @@
                 <span class="valor sena" [class.correcta]="senaReconocidaCoincide"
                   [class.incorrecta]="!senaReconocidaCoincide">
                   {{ resultadoPractica.sena_reconocida || 'Ninguna' }}
-                  <i class="fas" [class.fa-check]="senaReconocidaCoincide"
-                    [class.fa-times]="!senaReconocidaCoincide" aria-hidden="true"></i>
+                  <i class="fas" [class.fa-check]="senaReconocidaCoincide" [class.fa-times]="!senaReconocidaCoincide"
+                    aria-hidden="true"></i>
                   <span class="sr-only">{{ senaReconocidaCoincide ? 'Coincide' : 'No coincide' }}</span>
                 </span>
               </div>
@@ -392,7 +397,8 @@
                   *ngIf="resultadoPractica.precision < (claseActual?.precision_minima || 0.7)">
                   <i class="fas fa-chart-line" aria-hidden="true"></i>
                   <span>
-                    Necesitas mejorar tu precisión. Requerido: {{ ((claseActual?.precision_minima || 0.7) * 100).toFixed(0) }}%
+                    Necesitas mejorar tu precisión. Requerido: {{ ((claseActual?.precision_minima || 0.7) *
+                    100).toFixed(0) }}%
                   </span>
                 </div>
 

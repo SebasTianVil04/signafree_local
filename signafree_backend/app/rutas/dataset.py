@@ -1,22 +1,29 @@
 import os
 import re
 import json
+import zipfile
 import tempfile
 import logging
+import threading
 from pathlib import Path as PathLib
 from datetime import datetime, timezone, timedelta
+from enum import Enum
 from typing import List, Optional
 
 import torch
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status, UploadFile, File, Form
-from sqlalchemy import func, case
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse
+from starlette.background import BackgroundTask
+from sqlalchemy import func, case, and_
 from sqlalchemy.orm import Session, joinedload
 from pydantic import BaseModel, Field
 
 from app.modelos.entrenamiento import ModeloIA
-from app.servicios.servicio_entrenamiento import servicio_entrenamiento
+from app.servicios.servicio_entrenamiento import servicio_entrenamiento, progresos_entrenamiento
 from app.servicios.dataset_service import dataset_service
 from app.servicios.drive_service import eliminar_archivo_de_drive
+from app.servicios.trazabilidad_entrenamiento import ModoEntrenamiento, resolver_modo
 from ..utilidades.base_datos import obtener_bd
 from ..dependencias.permisos import requiere_permiso
 from ..modelos.usuario import Usuario
@@ -24,6 +31,8 @@ from ..modelos.dataset import CategoriaDataset, VideoDataset
 from ..modelos.categoria import Categoria
 from ..modelos.tipo_categoria import TipoCategoria
 from ..esquemas.respuestas import RespuestaAPI, RespuestaLista
+from app.servicios.detector_clases_faltantes import detectar_clases_faltantes
+from app.servicios.precalentamiento import precalentar_en_segundo_plano
 
 VENTANA_DEDUP_SEGUNDOS = 30
 PATRON_NOMBRE_MODELO = re.compile(r"^[A-Za-z0-9_\-]{3,60}$")
@@ -33,6 +42,7 @@ TAMANO_MINIMO_ARCHIVO = 1024
 TAMANO_MAXIMO_VIDEO = 50 * 1024 * 1024
 TAMANO_MAXIMO_MODELO = 200 * 1024 * 1024
 
+_lock_inicio_entrenamiento = threading.Lock()
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/dataset", tags=["Dataset de Entrenamiento"])
 
@@ -49,22 +59,17 @@ class VideoDatasetAprobar(BaseModel):
     notas: Optional[str] = Field(default=None, max_length=1000)
 
 
+class ModoEntrenamientoEnum(str, Enum):
+    MODELO_UNICO = "modelo_unico"
+    MULTI_MODELO = "multi_modelo"
+
+
 class ConfiguracionEntrenamiento(BaseModel):
     nombre_modelo: Optional[str] = Field(default=None, pattern=r"^[A-Za-z0-9_\-]{3,60}$")
     categoria_ids: List[int] = Field(..., min_length=1)
     epochs: int = Field(default=150, ge=10, le=500)
     desactivar_otros: bool = True
-
-    model_config = {
-        "json_schema_extra": {
-            "example": {
-                "nombre_modelo": "modelo_senas_v1",
-                "categoria_ids": [1, 2],
-                "epochs": 150,
-                "desactivar_otros": True
-            }
-        }
-    }
+    modo_entrenamiento: ModoEntrenamientoEnum = Field(default=ModoEntrenamientoEnum.MODELO_UNICO)
 
 
 class AprobacionMasivaRequest(BaseModel):
@@ -73,9 +78,27 @@ class AprobacionMasivaRequest(BaseModel):
     notas: Optional[str] = Field(default=None, max_length=1000)
 
 
+class GenerarCopiasRequest(BaseModel):
+    categoria_ids: Optional[List[int]] = None
+    sena: Optional[str] = Field(default=None, max_length=100)
+    copias: int = Field(default=3, ge=1, le=6)
+    sobrescribir: bool = False
+
+
+def _ejecutar_generacion_copias_en_hilo(videos, copias, sobrescribir):
+    try:
+        dataset_service.generar_copias_lote(videos, copias, sobrescribir)
+    except Exception as e:
+        logger.error(f"Error en hilo de generación de copias: {e}", exc_info=True)
+        try:
+            dataset_service.marcar_error_copias(str(e))
+        except Exception as inner:
+            logger.error(f"No se pudo registrar el error en el estado: {inner}")
+
+
 def _error_interno(mensaje: str, error: Exception) -> HTTPException:
     logger.error(f"{mensaje}: {error}", exc_info=True)
-    return HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=mensaje)
+    return HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"{mensaje}: {str(error)}")
 
 
 def _extension(archivo: UploadFile) -> str:
@@ -101,6 +124,94 @@ def _eliminar_archivo_video(video: VideoDataset):
             os.remove(video.ruta_video)
         except Exception as e:
             logger.warning(f"No se pudo eliminar archivo físico: {e}")
+
+    try:
+        dataset_service.eliminar_copias(video.id)
+    except Exception as e:
+        logger.warning(f"No se pudieron eliminar las copias aumentadas del video {video.id}: {e}")
+
+
+def _hay_entrenamiento_activo() -> bool:
+    ahora = datetime.now()
+    for nombre, p in list(progresos_entrenamiento.items()):
+        if p.get("entrenando"):
+            inicio = p.get("fecha_inicio")
+            if inicio:
+                try:
+                    fecha_inicio = datetime.fromisoformat(inicio)
+                    if (ahora - fecha_inicio).total_seconds() > 7200:
+                        progresos_entrenamiento[nombre]["entrenando"] = False
+                        progresos_entrenamiento[nombre]["estado"] = "error"
+                        progresos_entrenamiento[nombre]["mensaje"] = "Timeout: el entrenamiento se quedó colgado"
+                except Exception:
+                    pass
+    return any(p.get("entrenando") for p in list(progresos_entrenamiento.values()))
+
+
+def _normalizar_sena(sena: Optional[str]) -> Optional[str]:
+    valor = (sena or "").strip().upper()
+    return valor or None
+
+
+def _aplicar_filtro_estado(query, estado: Optional[str]):
+    if not estado:
+        return query
+    if estado == 'aprobado':
+        return query.filter(VideoDataset.aprobado == True)
+    if estado == 'pendiente':
+        return query.filter(VideoDataset.aprobado == False, VideoDataset.rechazado == False)
+    if estado == 'rechazado':
+        return query.filter(VideoDataset.rechazado == True)
+    raise HTTPException(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        detail="Estado inválido. Use: 'aprobado', 'pendiente' o 'rechazado'"
+    )
+
+
+def _aplicar_filtros_video(query, categoria_id: Optional[int], sena: Optional[str], estado: Optional[str]):
+    if categoria_id:
+        query = query.filter(VideoDataset.categoria_id == categoria_id)
+
+    sena_normalizada = _normalizar_sena(sena)
+    if sena_normalizada:
+        query = query.filter(func.upper(VideoDataset.sena) == sena_normalizada)
+
+    return _aplicar_filtro_estado(query, estado)
+
+
+def _nombre_seguro(texto: str) -> str:
+    return re.sub(r"[^A-Za-z0-9_\-]+", "_", texto or "").strip("_") or "sin_nombre"
+
+
+def _crear_zip_videos(videos: List[VideoDataset]):
+    descriptor, ruta_zip = tempfile.mkstemp(suffix=".zip")
+    os.close(descriptor)
+
+    incluidos = 0
+    omitidos: List[VideoDataset] = []
+
+    try:
+        with zipfile.ZipFile(ruta_zip, "w", compression=zipfile.ZIP_STORED, allowZip64=True) as zf:
+            for video in videos:
+                if video.ruta_video and os.path.isfile(video.ruta_video):
+                    carpeta = _nombre_seguro(video.sena)
+                    extension = os.path.splitext(video.ruta_video)[1] or ".mp4"
+                    zf.write(video.ruta_video, arcname=f"{carpeta}/{carpeta}_{video.id}{extension}")
+                    incluidos += 1
+                else:
+                    omitidos.append(video)
+
+            if omitidos:
+                lineas = ["Videos que no están en el servidor y no se incluyeron en el ZIP:", ""]
+                for video in omitidos:
+                    lineas.append(f"id={video.id} | seña={video.sena} | drive_url={video.drive_url or 'no disponible'}")
+                zf.writestr("LEEME.txt", "\n".join(lineas))
+    except Exception:
+        if os.path.exists(ruta_zip):
+            os.remove(ruta_zip)
+        raise
+
+    return ruta_zip, incluidos, len(omitidos)
 
 
 @router.post("/categorias", response_model=RespuestaAPI)
@@ -264,6 +375,7 @@ async def subir_video_dataset(
     archivo: UploadFile = File(...),
     categoria_id: int = Form(...),
     sena: str = Form(...),
+    generar_copias: bool = Form(True),
     db: Session = Depends(obtener_bd),
     usuario_actual: Usuario = Depends(requiere_permiso("dataset.videos.gestionar"))
 ):
@@ -313,31 +425,42 @@ async def subir_video_dataset(
             )
             return RespuestaAPI(
                 exito=True,
-                mensaje="Video ya fue subido (duplicado evitado)",
+                mensaje="Video duplicado: no se subió",
                 datos={
                     "id": duplicado.id,
+                    "duplicado": True,
                     "sena": duplicado.sena,
                     "categoria_id": duplicado.categoria_id,
                     "duracion": duplicado.duracion_segundos,
                     "frames_extraidos": duplicado.frames_extraidos,
-                    "requiere_aprobacion": not duplicado.aprobado
+                    "aprobado": duplicado.aprobado,
+                    "requiere_aprobacion": not duplicado.aprobado,
+                    "advertencia": None,
+                    "copias_generadas": 0
                 }
             )
 
         video = await dataset_service.subir_video_dataset(
-            db=db, archivo=archivo, categoria_id=categoria_id, sena=nombre_sena, usuario_id=usuario_actual.id
+            db=db, archivo=archivo, categoria_id=categoria_id, sena=nombre_sena,
+            usuario_id=usuario_actual.id, generar_copias=generar_copias
         )
+
+        advertencia = getattr(video, "advertencia", None)
 
         return RespuestaAPI(
             exito=True,
-            mensaje="Video subido exitosamente",
+            mensaje="Video subido exitosamente" if not advertencia else f"Video guardado con aviso: {advertencia}",
             datos={
                 "id": video.id,
+                "duplicado": False,
                 "sena": video.sena,
                 "categoria_id": video.categoria_id,
                 "duracion": video.duracion_segundos,
                 "frames_extraidos": video.frames_extraidos,
-                "requiere_aprobacion": not video.aprobado
+                "aprobado": video.aprobado,
+                "requiere_aprobacion": not video.aprobado,
+                "advertencia": advertencia,
+                "copias_generadas": getattr(video, "copias_generadas", 0)
             }
         )
     except HTTPException:
@@ -345,6 +468,93 @@ async def subir_video_dataset(
     except Exception as e:
         db.rollback()
         raise _error_interno("Error al subir video", e)
+
+
+@router.post("/videos/generar-copias", status_code=status.HTTP_202_ACCEPTED, response_model=RespuestaAPI)
+async def generar_copias_aumentadas(
+    datos: GenerarCopiasRequest,
+    db: Session = Depends(obtener_bd),
+    usuario_actual: Usuario = Depends(requiere_permiso("dataset.videos.gestionar"))
+):
+    try:
+        if _hay_entrenamiento_activo():
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Hay un entrenamiento en curso. Espera a que termine para generar copias"
+            )
+
+        query = db.query(VideoDataset).filter(VideoDataset.aprobado == True)
+        if datos.categoria_ids:
+            query = query.filter(VideoDataset.categoria_id.in_(datos.categoria_ids))
+
+        sena_normalizada = _normalizar_sena(datos.sena)
+        if sena_normalizada:
+            query = query.filter(func.upper(VideoDataset.sena) == sena_normalizada)
+
+        videos = query.order_by(VideoDataset.id).all()
+        if not videos:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="No hay videos aprobados que coincidan con los filtros"
+            )
+
+        db.expunge_all()
+
+        reservado = await run_in_threadpool(dataset_service.reservar_generacion_copias, len(videos))
+        if not reservado:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Ya hay una generación de copias en curso"
+            )
+
+        hilo = threading.Thread(
+            target=_ejecutar_generacion_copias_en_hilo,
+            args=(videos, datos.copias, datos.sobrescribir),
+            daemon=True,
+            name=f"generacion-copias-{int(datetime.now().timestamp())}"
+        )
+        hilo.start()
+
+        logger.info(
+            f"Generación de copias iniciada por usuario {usuario_actual.id}: "
+            f"{len(videos)} videos, {datos.copias} copias por video, "
+            f"hilo={hilo.name} (daemon)"
+        )
+
+        return RespuestaAPI(
+            exito=True,
+            mensaje="Generación de copias iniciada",
+            datos={
+                "total_videos": len(videos),
+                "copias_por_video": datos.copias,
+                "sobrescribir": datos.sobrescribir,
+                "estado_inicial": {
+                    "en_curso": True,
+                    "total": len(videos),
+                    "procesados": 0,
+                    "copias_generadas": 0
+                }
+            }
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise _error_interno("Error al iniciar la generación de copias", e)
+
+
+@router.get("/videos/generar-copias/estado", response_model=RespuestaAPI)
+async def estado_generacion_copias(
+    usuario_actual: Usuario = Depends(requiere_permiso("dataset.ver"))
+):
+    try:
+        estado = await run_in_threadpool(dataset_service.obtener_estado_copias)
+        return RespuestaAPI(
+            exito=True,
+            mensaje="Estado obtenido",
+            datos=estado
+        )
+    except Exception as e:
+        raise _error_interno("Error obteniendo el estado de las copias", e)
 
 
 @router.get("/videos/pendientes", response_model=RespuestaLista)
@@ -586,34 +796,124 @@ async def listar_videos_categoria(
         raise _error_interno("Error al listar videos", e)
 
 
-@router.get("/videos/todos", response_model=RespuestaLista)
-async def listar_todos_los_videos(
+@router.get("/videos/senas", response_model=RespuestaLista)
+async def listar_senas_dataset(
     db: Session = Depends(obtener_bd),
     usuario_actual: Usuario = Depends(requiere_permiso("dataset.ver")),
     categoria_id: Optional[int] = None,
     estado: Optional[str] = None
 ):
     try:
+        sena_mayuscula = func.upper(VideoDataset.sena)
+
+        query = db.query(
+            sena_mayuscula,
+            func.count(VideoDataset.id),
+            func.coalesce(func.sum(case((VideoDataset.aprobado == True, 1), else_=0)), 0),
+            func.coalesce(func.sum(case(
+                (and_(VideoDataset.aprobado == False, VideoDataset.rechazado == False), 1), else_=0
+            )), 0),
+            func.coalesce(func.sum(case((VideoDataset.rechazado == True, 1), else_=0)), 0),
+        )
+        query = _aplicar_filtros_video(query, categoria_id, None, estado)
+
+        filas = query.group_by(sena_mayuscula).order_by(sena_mayuscula).all()
+
+        senas_data = [{
+            "sena": f[0],
+            "total_videos": int(f[1]),
+            "aprobados": int(f[2]),
+            "pendientes": int(f[3]),
+            "rechazados": int(f[4])
+        } for f in filas if f[0]]
+
+        return RespuestaLista(
+            exito=True,
+            mensaje=f"Se encontraron {len(senas_data)} señas",
+            datos=senas_data,
+            total=len(senas_data),
+            pagina=1,
+            por_pagina=len(senas_data)
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise _error_interno("Error al listar señas", e)
+
+
+@router.get("/videos/descargar")
+async def descargar_videos_dataset(
+    db: Session = Depends(obtener_bd),
+    usuario_actual: Usuario = Depends(requiere_permiso("dataset.ver")),
+    sena: Optional[str] = None,
+    categoria_id: Optional[int] = None,
+    estado: Optional[str] = None
+):
+    ruta_zip = None
+    try:
+        query = _aplicar_filtros_video(db.query(VideoDataset), categoria_id, sena, estado)
+        videos = query.order_by(VideoDataset.sena, VideoDataset.fecha_subida).all()
+
+        if not videos:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="No hay videos que coincidan con los filtros seleccionados"
+            )
+
+        ruta_zip, incluidos, omitidos = await run_in_threadpool(_crear_zip_videos, videos)
+
+        if incluidos == 0:
+            os.remove(ruta_zip)
+            ruta_zip = None
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Los videos encontrados no están almacenados en el servidor"
+            )
+
+        sena_normalizada = _normalizar_sena(sena)
+        nombre_base = _nombre_seguro(sena_normalizada) if sena_normalizada else "dataset_completo"
+        marca_tiempo = datetime.now().strftime('%Y%m%d_%H%M%S')
+
+        logger.info(
+            f"Descarga de videos por usuario {usuario_actual.id}: sena={sena_normalizada or 'todas'}, "
+            f"incluidos={incluidos}, omitidos={omitidos}"
+        )
+
+        return FileResponse(
+            ruta_zip,
+            media_type="application/zip",
+            filename=f"videos_{nombre_base}_{marca_tiempo}.zip",
+            headers={
+                "X-Videos-Incluidos": str(incluidos),
+                "X-Videos-Omitidos": str(omitidos)
+            },
+            background=BackgroundTask(os.remove, ruta_zip)
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        if ruta_zip and os.path.exists(ruta_zip):
+            try:
+                os.remove(ruta_zip)
+            except Exception as cleanup_error:
+                logger.error(f"Error al limpiar ZIP temporal: {cleanup_error}")
+        raise _error_interno("Error al descargar videos", e)
+
+
+@router.get("/videos/todos", response_model=RespuestaLista)
+async def listar_todos_los_videos(
+    db: Session = Depends(obtener_bd),
+    usuario_actual: Usuario = Depends(requiere_permiso("dataset.ver")),
+    categoria_id: Optional[int] = None,
+    estado: Optional[str] = None,
+    sena: Optional[str] = None
+):
+    try:
         query = db.query(VideoDataset).options(
             joinedload(VideoDataset.categoria),
             joinedload(VideoDataset.usuario)
         )
-
-        if categoria_id:
-            query = query.filter(VideoDataset.categoria_id == categoria_id)
-
-        if estado:
-            if estado == 'aprobado':
-                query = query.filter(VideoDataset.aprobado == True)
-            elif estado == 'pendiente':
-                query = query.filter(VideoDataset.aprobado == False, VideoDataset.rechazado == False)
-            elif estado == 'rechazado':
-                query = query.filter(VideoDataset.rechazado == True)
-            else:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Estado inválido. Use: 'aprobado', 'pendiente' o 'rechazado'"
-                )
+        query = _aplicar_filtros_video(query, categoria_id, sena, estado)
 
         videos = query.order_by(VideoDataset.fecha_subida.desc()).all()
 
@@ -736,21 +1036,13 @@ async def entrenar_modelo_endpoint(
         categoria_ids = configuracion.categoria_ids
         epocas = configuracion.epochs
         desactivar_otros = configuracion.desactivar_otros
-        nombre_modelo = configuracion.nombre_modelo or servicio_entrenamiento.generar_nombre_modelo()
+        nombre_base = configuracion.nombre_modelo
+        modo_str = configuracion.modo_entrenamiento.value
 
-        if not PATRON_NOMBRE_MODELO.fullmatch(nombre_modelo):
+        if nombre_base and not PATRON_NOMBRE_MODELO.fullmatch(nombre_base):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="El nombre del modelo solo puede contener letras, números, guiones y guiones bajos (3 a 60 caracteres)"
-            )
-
-        modelo_existente = db.query(ModeloIA).filter(
-            ModeloIA.nombre == nombre_modelo, ModeloIA.activo == True
-        ).first()
-        if modelo_existente:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail=f"Ya existe un modelo activo con el nombre '{nombre_modelo}'"
             )
 
         ids_validos = {
@@ -767,41 +1059,87 @@ async def entrenar_modelo_endpoint(
 
         validacion = servicio_entrenamiento.validar_dataset_entrenamiento(categoria_ids, db)
 
-        if not validacion["valido"]:
+        if not validacion.get("valido"):
+            cumple = validacion.get("cumple_requisitos", {})
             error_msg = "Dataset no válido: "
-            if not validacion["cumple_requisitos"]["videos_totales"]:
-                error_msg += f"{validacion['total_videos']} videos (mín. {validacion['minimo_videos_requerido']}). "
-            if not validacion["cumple_requisitos"]["senas_suficientes"]:
-                error_msg += f"{len(validacion['senas_con_minimo'])} señas (mín. 2). "
+            if not cumple.get("videos_totales", False):
+                error_msg += f"{validacion.get('total_videos', 0)} videos (mín. {validacion.get('minimo_videos_requerido', 40)}). "
+            if not cumple.get("senas_suficientes", False):
+                error_msg += f"{len(validacion.get('senas_con_minimo', []))} señas (mín. 2). "
             if validacion.get("senas_sin_minimo"):
                 error_msg += f"Señas insuficientes: [{', '.join(validacion['senas_sin_minimo'])}]. "
+            if "error" in validacion:
+                error_msg += f"Detalle: {validacion['error']}"
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=error_msg.strip())
 
+        modo_resuelto = resolver_modo(modo_str)
+        plan = servicio_entrenamiento.planificar_segun_modo(
+            categoria_ids=categoria_ids,
+            modo=modo_str,
+            nombre_base=nombre_base
+        )
+
+        with _lock_inicio_entrenamiento:
+            if _hay_entrenamiento_activo():
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Ya hay un entrenamiento en curso"
+                )
+
+            if dataset_service.obtener_estado_copias().get("en_curso"):
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Se están generando copias aumentadas. Espera a que termine para entrenar"
+                )
+
+            for item in plan["modelos"]:
+                nombre = item["nombre"]
+                progresos_entrenamiento[nombre] = {
+                    "nombre_modelo": nombre,
+                    "estado": "iniciando",
+                    "entrenando": True,
+                    "progreso": 0.0,
+                    "mensaje": "Entrenamiento en cola...",
+                    "total_epochs": epocas,
+                    "fecha_inicio": datetime.now().isoformat()
+                }
+
         logger.info(
-            f"Entrenamiento iniciado: {nombre_modelo}, {validacion['total_videos']} videos, "
-            f"{epocas} épocas, desactivar_otros={desactivar_otros}"
+            f"Entrenamiento iniciado: modo={modo_resuelto.value}, {validacion.get('total_videos', 0)} videos, "
+            f"{epocas} épocas, desactivar_otros={desactivar_otros}, modelos={len(plan['modelos'])}"
         )
 
         def tarea_entrenamiento():
             try:
-                servicio_entrenamiento.entrenar(nombre_modelo, categoria_ids, epocas, desactivar_otros)
+                servicio_entrenamiento.ejecutar_plan(
+                    plan=plan,
+                    epochs=epocas,
+                    desactivar_otros=desactivar_otros,
+                    vincular_categorias=(modo_resuelto is ModoEntrenamiento.MULTI_MODELO)
+                )
             except Exception as e:
-                logger.error(f"Error en entrenamiento {nombre_modelo}: {e}", exc_info=True)
+                logger.error(f"Error en ejecucion del plan de entrenamiento: {e}", exc_info=True)
+                for item in plan["modelos"]:
+                    nombre = item["nombre"]
+                    if nombre in progresos_entrenamiento:
+                        progresos_entrenamiento[nombre].update({
+                            "estado": "error",
+                            "entrenando": False,
+                            "mensaje": f"Error fatal: {str(e)}"
+                        })
 
         background_tasks.add_task(tarea_entrenamiento)
 
         return RespuestaAPI(
             exito=True,
-            mensaje=f"Entrenamiento iniciado: {nombre_modelo}",
+            mensaje=f"Entrenamiento iniciado en modo {modo_resuelto.value}",
             datos={
-                "nombre_modelo": nombre_modelo,
-                "videos_a_procesar": validacion["total_videos"],
-                "estado": "en_procesamiento",
+                "modo": modo_resuelto.value,
                 "epocas": epocas,
-                "categorias": categoria_ids,
-                "senas": validacion["senas_con_minimo"],
-                "desactivar_otros": desactivar_otros,
-                "endpoint_progreso": f"/api/v1/dataset/entrenamiento/progreso/{nombre_modelo}"
+                "modelos": plan["modelos"],
+                "total_videos": validacion.get("total_videos", 0),
+                "senas": validacion.get("senas_con_minimo", []),
+                "desactivar_otros": desactivar_otros
             }
         )
     except HTTPException:
@@ -852,6 +1190,8 @@ async def listar_modelos(
             "existe_archivo": bool(m.ruta_archivo and os.path.exists(m.ruta_archivo)),
             "epocas_entrenamiento": m.epocas_entrenamiento,
             "total_imagenes": m.total_imagenes,
+            "parametros": getattr(m, "parametros", 0),
+            "tamaño_mb": getattr(m, "tamaño_mb", 0.0),
             "fecha_entrenamiento": m.fecha_entrenamiento.isoformat() if m.fecha_entrenamiento else None,
             "fecha_creacion": m.fecha_creacion.isoformat() if getattr(m, 'fecha_creacion', None) else None
         } for m in modelos]
@@ -967,6 +1307,8 @@ async def activar_modelo(
             limpiar_cache()
         except Exception as e:
             logger.warning(f"No se pudo limpiar cache tras activar: {e}")
+
+        precalentar_en_segundo_plano()
 
         return RespuestaAPI(
             exito=True,
@@ -1291,3 +1633,16 @@ async def validar_modelo_preentrenado(
                 os.remove(temp_path)
             except Exception as cleanup_error:
                 logger.error(f"Error al limpiar archivo temporal: {cleanup_error}")
+
+
+@router.get("/categorias/{categoria_id}/clases-faltantes")
+async def obtener_clases_faltantes(
+    categoria_id: int,
+    db: Session = Depends(obtener_bd),
+    usuario_actual: Usuario = Depends(requiere_permiso("dataset.ver"))
+):
+    try:
+        resultado = detectar_clases_faltantes(db, categoria_id)
+        return RespuestaAPI(exito=True, mensaje="Análisis completado", datos=resultado)
+    except Exception as e:
+        raise _error_interno("Error al detectar clases faltantes", e)

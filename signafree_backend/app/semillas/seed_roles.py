@@ -4,7 +4,7 @@ from typing import Dict, List, Union
 from sqlalchemy.orm import Session
 
 from ..modelos.rol import Permiso, Rol
-from ..utilidades.permisos_catalogo import codigos_validos
+from ..utilidades.permisos_catalogo import codigos_admin, codigos_validos
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +27,7 @@ ROLES_SISTEMA: List[Dict[str, Union[str, List[str]]]] = [
     {
         "codigo": "admin",
         "nombre": "Administrador",
-        "descripcion": "Acceso total al sistema",
+        "descripcion": "Acceso total a la administración del sistema",
         "permisos": "*",
     },
 ]
@@ -47,6 +47,10 @@ def _resolver_permisos(db: Session, codigos: List[str]) -> List[Permiso]:
         )
 
     return db.query(Permiso).filter(Permiso.codigo.in_(codigos)).all()
+
+
+def _permisos_admin(db: Session) -> List[Permiso]:
+    return _resolver_permisos(db, sorted(codigos_admin()))
 
 
 def _liberar_roles_legados(db: Session) -> None:
@@ -77,7 +81,7 @@ def seed_roles(db: Session) -> None:
                 db.flush()
 
                 if data["permisos"] == "*":
-                    rol.permisos = db.query(Permiso).all()
+                    rol.permisos = _permisos_admin(db)
                 else:
                     rol.permisos = _resolver_permisos(db, list(data["permisos"]))
 
@@ -88,7 +92,7 @@ def seed_roles(db: Session) -> None:
                 rol.es_sistema = True
 
             if data["permisos"] == "*":
-                rol.permisos = db.query(Permiso).all()
+                rol.permisos = _permisos_admin(db)
 
         _liberar_roles_legados(db)
 

@@ -1,0 +1,9 @@
+categoria: alfabeto
+actualizado_en: '2026-11-15T17:58:09'
+confusiones:
+- origen: B
+  confundida: A
+  frecuencia: 0.4545
+  severidad: 0.2066
+  modelo_origen: prueba_rechazo_sabotaje
+  aplicado_en: '2026-11-15T17:58:09'
