@@ -1,0 +1,1801 @@
+{
+    "annotations": {
+        "list": [
+            {
+                "builtIn": 1,
+                "datasource": {
+                    "type": "grafana",
+                    "uid": "-- Grafana --"
+                },
+                "enable": true,
+                "hide": true,
+                "iconColor": "rgba(0, 211, 255, 1)",
+                "name": "Annotations & Alerts",
+                "type": "dashboard"
+            }
+        ]
+    },
+    "description": "Rendimiento y precisión del reconocimiento de señas de SignaFree",
+    "editable": true,
+    "graphTooltip": 1,
+    "links": [],
+    "panels": [
+        {
+            "id": 1,
+            "type": "stat",
+            "title": "Intentos",
+            "description": "Total de intentos de reconocimiento en el rango de tiempo seleccionado.",
+            "datasource": {
+                "type": "prometheus",
+                "uid": "PBFA97CFB590B2093"
+            },
+            "gridPos": {
+                "x": 0,
+                "y": 0,
+                "w": 4,
+                "h": 5
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "none",
+                    "color": {
+                        "mode": "thresholds"
+                    },
+                    "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                            {
+                                "color": "blue",
+                                "value": null
+                            }
+                        ]
+                    },
+                    "noValue": "0",
+                    "mappings": [],
+                    "decimals": 0
+                },
+                "overrides": []
+            },
+            "options": {
+                "colorMode": "value",
+                "graphMode": "none",
+                "justifyMode": "center",
+                "textMode": "value",
+                "orientation": "auto",
+                "reduceOptions": {
+                    "calcs": [
+                        "lastNotNull"
+                    ],
+                    "fields": "",
+                    "values": false
+                }
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "PBFA97CFB590B2093"
+                    },
+                    "expr": "sum(increase(signafree_reco_intentos_total{usuario=~\"$usuario\"}[$__range])) or vector(0)",
+                    "legendFormat": "Intentos",
+                    "refId": "A",
+                    "instant": true,
+                    "range": false
+                }
+            ]
+        },
+        {
+            "id": 2,
+            "type": "gauge",
+            "title": "Precisión",
+            "description": "Intentos correctos sobre intentos con seña esperada (correctos + incorrectos).",
+            "datasource": {
+                "type": "prometheus",
+                "uid": "PBFA97CFB590B2093"
+            },
+            "gridPos": {
+                "x": 4,
+                "y": 0,
+                "w": 4,
+                "h": 5
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "percentunit",
+                    "min": 0,
+                    "max": 1,
+                    "decimals": 1,
+                    "color": {
+                        "mode": "thresholds"
+                    },
+                    "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                            {
+                                "color": "red",
+                                "value": null
+                            },
+                            {
+                                "color": "orange",
+                                "value": 0.7
+                            },
+                            {
+                                "color": "green",
+                                "value": 0.85
+                            }
+                        ]
+                    },
+                    "noValue": "Sin datos",
+                    "mappings": []
+                },
+                "overrides": []
+            },
+            "options": {
+                "showThresholdLabels": false,
+                "showThresholdMarkers": true,
+                "orientation": "auto",
+                "reduceOptions": {
+                    "calcs": [
+                        "lastNotNull"
+                    ],
+                    "fields": "",
+                    "values": false
+                }
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "PBFA97CFB590B2093"
+                    },
+                    "expr": "sum(increase(signafree_reco_intentos_total{usuario=~\"$usuario\",resultado=\"correcta\"}[$__range])) / sum(increase(signafree_reco_intentos_total{usuario=~\"$usuario\",resultado=~\"correcta|incorrecta\"}[$__range]))",
+                    "legendFormat": "Precisión",
+                    "refId": "A",
+                    "instant": true,
+                    "range": false
+                }
+            ]
+        },
+        {
+            "id": 3,
+            "type": "stat",
+            "title": "Intentos fallidos",
+            "description": "Intentos que no llegaron a reconocerse (pocos frames, manos insuficientes o seña desconocida). 0 es lo ideal.",
+            "datasource": {
+                "type": "prometheus",
+                "uid": "PBFA97CFB590B2093"
+            },
+            "gridPos": {
+                "x": 8,
+                "y": 0,
+                "w": 4,
+                "h": 5
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "none",
+                    "color": {
+                        "mode": "thresholds"
+                    },
+                    "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                            {
+                                "color": "green",
+                                "value": null
+                            },
+                            {
+                                "color": "orange",
+                                "value": 1
+                            },
+                            {
+                                "color": "red",
+                                "value": 5
+                            }
+                        ]
+                    },
+                    "noValue": "0",
+                    "mappings": [],
+                    "decimals": 0
+                },
+                "overrides": []
+            },
+            "options": {
+                "colorMode": "value",
+                "graphMode": "none",
+                "justifyMode": "center",
+                "textMode": "value",
+                "orientation": "auto",
+                "reduceOptions": {
+                    "calcs": [
+                        "lastNotNull"
+                    ],
+                    "fields": "",
+                    "values": false
+                }
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "PBFA97CFB590B2093"
+                    },
+                    "expr": "sum(increase(signafree_reco_intentos_total{usuario=~\"$usuario\",resultado=\"fallida\"}[$__range])) or vector(0)",
+                    "legendFormat": "Intentos fallidos",
+                    "refId": "A",
+                    "instant": true,
+                    "range": false
+                }
+            ]
+        },
+        {
+            "id": 4,
+            "type": "stat",
+            "title": "Latencia media del servidor",
+            "description": "Tiempo promedio que tarda el servidor en procesar un intento.",
+            "datasource": {
+                "type": "prometheus",
+                "uid": "PBFA97CFB590B2093"
+            },
+            "gridPos": {
+                "x": 12,
+                "y": 0,
+                "w": 4,
+                "h": 5
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "s",
+                    "color": {
+                        "mode": "thresholds"
+                    },
+                    "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                            {
+                                "color": "green",
+                                "value": null
+                            },
+                            {
+                                "color": "yellow",
+                                "value": 0.8
+                            },
+                            {
+                                "color": "red",
+                                "value": 1.5
+                            }
+                        ]
+                    },
+                    "noValue": "Sin datos",
+                    "mappings": [],
+                    "decimals": 1
+                },
+                "overrides": []
+            },
+            "options": {
+                "colorMode": "value",
+                "graphMode": "none",
+                "justifyMode": "center",
+                "textMode": "value",
+                "orientation": "auto",
+                "reduceOptions": {
+                    "calcs": [
+                        "lastNotNull"
+                    ],
+                    "fields": "",
+                    "values": false
+                }
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "PBFA97CFB590B2093"
+                    },
+                    "expr": "sum(increase(signafree_reco_servidor_seconds_sum{usuario=~\"$usuario\"}[$__range])) / sum(increase(signafree_reco_servidor_seconds_count{usuario=~\"$usuario\"}[$__range]))",
+                    "legendFormat": "Latencia media del servidor",
+                    "refId": "A",
+                    "instant": true,
+                    "range": false
+                }
+            ]
+        },
+        {
+            "id": 5,
+            "type": "stat",
+            "title": "p95 servidor",
+            "description": "El 95% de los intentos se procesa en este tiempo o menos.",
+            "datasource": {
+                "type": "prometheus",
+                "uid": "PBFA97CFB590B2093"
+            },
+            "gridPos": {
+                "x": 16,
+                "y": 0,
+                "w": 4,
+                "h": 5
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "s",
+                    "color": {
+                        "mode": "thresholds"
+                    },
+                    "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                            {
+                                "color": "green",
+                                "value": null
+                            },
+                            {
+                                "color": "yellow",
+                                "value": 0.8
+                            },
+                            {
+                                "color": "red",
+                                "value": 1.5
+                            }
+                        ]
+                    },
+                    "noValue": "Sin datos",
+                    "mappings": [],
+                    "decimals": 1
+                },
+                "overrides": []
+            },
+            "options": {
+                "colorMode": "value",
+                "graphMode": "none",
+                "justifyMode": "center",
+                "textMode": "value",
+                "orientation": "auto",
+                "reduceOptions": {
+                    "calcs": [
+                        "lastNotNull"
+                    ],
+                    "fields": "",
+                    "values": false
+                }
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "PBFA97CFB590B2093"
+                    },
+                    "expr": "histogram_quantile(0.95, sum by (le) (increase(signafree_reco_servidor_seconds_bucket{usuario=~\"$usuario\"}[$__range])))",
+                    "legendFormat": "p95 servidor",
+                    "refId": "A",
+                    "instant": true,
+                    "range": false
+                }
+            ]
+        },
+        {
+            "id": 6,
+            "type": "stat",
+            "title": "p95 percibido",
+            "description": "Tiempo que ve el usuario, desde el envío hasta el resultado. Incluye red y navegador.",
+            "datasource": {
+                "type": "prometheus",
+                "uid": "PBFA97CFB590B2093"
+            },
+            "gridPos": {
+                "x": 20,
+                "y": 0,
+                "w": 4,
+                "h": 5
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "s",
+                    "color": {
+                        "mode": "thresholds"
+                    },
+                    "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                            {
+                                "color": "green",
+                                "value": null
+                            },
+                            {
+                                "color": "yellow",
+                                "value": 0.8
+                            },
+                            {
+                                "color": "red",
+                                "value": 1.5
+                            }
+                        ]
+                    },
+                    "noValue": "Sin datos",
+                    "mappings": [],
+                    "decimals": 1
+                },
+                "overrides": []
+            },
+            "options": {
+                "colorMode": "value",
+                "graphMode": "none",
+                "justifyMode": "center",
+                "textMode": "value",
+                "orientation": "auto",
+                "reduceOptions": {
+                    "calcs": [
+                        "lastNotNull"
+                    ],
+                    "fields": "",
+                    "values": false
+                }
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "PBFA97CFB590B2093"
+                    },
+                    "expr": "histogram_quantile(0.95, sum by (le) (increase(signafree_reco_percibido_seconds_bucket{usuario=~\"$usuario\"}[$__range])))",
+                    "legendFormat": "p95 percibido",
+                    "refId": "A",
+                    "instant": true,
+                    "range": false
+                }
+            ]
+        },
+        {
+            "id": 7,
+            "type": "row",
+            "title": "Latencia",
+            "collapsed": false,
+            "gridPos": {
+                "x": 0,
+                "y": 5,
+                "w": 24,
+                "h": 1
+            },
+            "panels": []
+        },
+        {
+            "id": 8,
+            "type": "timeseries",
+            "title": "Latencia p95 por etapa",
+            "description": "Percentil 95 calculado sobre ventanas de 2 minutos. Los huecos significan que no hubo intentos.",
+            "datasource": {
+                "type": "prometheus",
+                "uid": "PBFA97CFB590B2093"
+            },
+            "gridPos": {
+                "x": 0,
+                "y": 6,
+                "w": 12,
+                "h": 9
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "s",
+                    "color": {
+                        "mode": "palette-classic"
+                    },
+                    "custom": {
+                        "drawStyle": "line",
+                        "lineInterpolation": "smooth",
+                        "lineWidth": 2,
+                        "fillOpacity": 12,
+                        "gradientMode": "opacity",
+                        "showPoints": "auto",
+                        "pointSize": 5,
+                        "spanNulls": 180000,
+                        "axisBorderShow": false,
+                        "stacking": {
+                            "mode": "none",
+                            "group": "A"
+                        },
+                        "thresholdsStyle": {
+                            "mode": "off"
+                        }
+                    },
+                    "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                            {
+                                "color": "green",
+                                "value": null
+                            }
+                        ]
+                    },
+                    "noValue": "Sin datos"
+                },
+                "overrides": []
+            },
+            "options": {
+                "legend": {
+                    "displayMode": "table",
+                    "placement": "bottom",
+                    "showLegend": true,
+                    "calcs": [
+                        "mean",
+                        "max",
+                        "lastNotNull"
+                    ]
+                },
+                "tooltip": {
+                    "mode": "multi",
+                    "sort": "desc"
+                }
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "PBFA97CFB590B2093"
+                    },
+                    "expr": "histogram_quantile(0.95, sum by (le) (rate(signafree_reco_servidor_seconds_bucket{usuario=~\"$usuario\"}[2m])))",
+                    "legendFormat": "Servidor (total)",
+                    "refId": "A"
+                },
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "PBFA97CFB590B2093"
+                    },
+                    "expr": "histogram_quantile(0.95, sum by (le) (rate(signafree_reco_inferencia_seconds_bucket{usuario=~\"$usuario\"}[2m])))",
+                    "legendFormat": "Inferencia del modelo",
+                    "refId": "B"
+                },
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "PBFA97CFB590B2093"
+                    },
+                    "expr": "histogram_quantile(0.95, sum by (le) (rate(signafree_reco_percibido_seconds_bucket{usuario=~\"$usuario\"}[2m])))",
+                    "legendFormat": "Percibido por el usuario",
+                    "refId": "C"
+                }
+            ]
+        },
+        {
+            "id": 9,
+            "type": "timeseries",
+            "title": "Desglose del tiempo en el servidor",
+            "description": "Promedio apilado: inferencia más preparación forman el tiempo del servidor. La línea del usuario incluye además red y navegador.",
+            "datasource": {
+                "type": "prometheus",
+                "uid": "PBFA97CFB590B2093"
+            },
+            "gridPos": {
+                "x": 12,
+                "y": 6,
+                "w": 12,
+                "h": 9
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "s",
+                    "color": {
+                        "mode": "palette-classic"
+                    },
+                    "custom": {
+                        "drawStyle": "line",
+                        "lineInterpolation": "smooth",
+                        "lineWidth": 2,
+                        "fillOpacity": 35,
+                        "gradientMode": "opacity",
+                        "showPoints": "auto",
+                        "pointSize": 5,
+                        "spanNulls": 180000,
+                        "axisBorderShow": false,
+                        "stacking": {
+                            "mode": "normal",
+                            "group": "A"
+                        },
+                        "thresholdsStyle": {
+                            "mode": "off"
+                        }
+                    },
+                    "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                            {
+                                "color": "green",
+                                "value": null
+                            }
+                        ]
+                    },
+                    "noValue": "Sin datos"
+                },
+                "overrides": [
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Percibido por el usuario"
+                        },
+                        "properties": [
+                            {
+                                "id": "custom.stacking",
+                                "value": {
+                                    "mode": "none",
+                                    "group": "A"
+                                }
+                            },
+                            {
+                                "id": "custom.fillOpacity",
+                                "value": 0
+                            },
+                            {
+                                "id": "custom.lineStyle",
+                                "value": {
+                                    "fill": "dash",
+                                    "dash": [
+                                        10,
+                                        10
+                                    ]
+                                }
+                            }
+                        ]
+                    }
+                ]
+            },
+            "options": {
+                "legend": {
+                    "displayMode": "table",
+                    "placement": "bottom",
+                    "showLegend": true,
+                    "calcs": [
+                        "mean",
+                        "max"
+                    ]
+                },
+                "tooltip": {
+                    "mode": "multi",
+                    "sort": "desc"
+                }
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "PBFA97CFB590B2093"
+                    },
+                    "expr": "sum(rate(signafree_reco_inferencia_seconds_sum{usuario=~\"$usuario\"}[2m])) / sum(rate(signafree_reco_inferencia_seconds_count{usuario=~\"$usuario\"}[2m]))",
+                    "legendFormat": "Inferencia del modelo",
+                    "refId": "A"
+                },
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "PBFA97CFB590B2093"
+                    },
+                    "expr": "sum(rate(signafree_reco_servidor_seconds_sum{usuario=~\"$usuario\"}[2m])) / sum(rate(signafree_reco_servidor_seconds_count{usuario=~\"$usuario\"}[2m])) - sum(rate(signafree_reco_inferencia_seconds_sum{usuario=~\"$usuario\"}[2m])) / sum(rate(signafree_reco_inferencia_seconds_count{usuario=~\"$usuario\"}[2m]))",
+                    "legendFormat": "Preparación de datos y otros",
+                    "refId": "B"
+                },
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "PBFA97CFB590B2093"
+                    },
+                    "expr": "sum(rate(signafree_reco_percibido_seconds_sum{usuario=~\"$usuario\"}[2m])) / sum(rate(signafree_reco_percibido_seconds_count{usuario=~\"$usuario\"}[2m]))",
+                    "legendFormat": "Percibido por el usuario",
+                    "refId": "C"
+                }
+            ]
+        },
+        {
+            "id": 10,
+            "type": "row",
+            "title": "Precisión de los intentos",
+            "collapsed": false,
+            "gridPos": {
+                "x": 0,
+                "y": 15,
+                "w": 24,
+                "h": 1
+            },
+            "panels": []
+        },
+        {
+            "id": 11,
+            "type": "timeseries",
+            "title": "Intentos por resultado",
+            "description": "Cantidad de intentos por minuto, separados por resultado.",
+            "datasource": {
+                "type": "prometheus",
+                "uid": "PBFA97CFB590B2093"
+            },
+            "gridPos": {
+                "x": 0,
+                "y": 16,
+                "w": 12,
+                "h": 8
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "none",
+                    "color": {
+                        "mode": "palette-classic"
+                    },
+                    "custom": {
+                        "drawStyle": "bars",
+                        "lineInterpolation": "smooth",
+                        "lineWidth": 2,
+                        "fillOpacity": 80,
+                        "gradientMode": "none",
+                        "showPoints": "never",
+                        "pointSize": 5,
+                        "spanNulls": false,
+                        "axisBorderShow": false,
+                        "stacking": {
+                            "mode": "normal",
+                            "group": "A"
+                        },
+                        "thresholdsStyle": {
+                            "mode": "off"
+                        }
+                    },
+                    "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                            {
+                                "color": "green",
+                                "value": null
+                            }
+                        ]
+                    },
+                    "noValue": "Sin datos"
+                },
+                "overrides": [
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "correcta"
+                        },
+                        "properties": [
+                            {
+                                "id": "color",
+                                "value": {
+                                    "mode": "fixed",
+                                    "fixedColor": "green"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "incorrecta"
+                        },
+                        "properties": [
+                            {
+                                "id": "color",
+                                "value": {
+                                    "mode": "fixed",
+                                    "fixedColor": "red"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "fallida"
+                        },
+                        "properties": [
+                            {
+                                "id": "color",
+                                "value": {
+                                    "mode": "fixed",
+                                    "fixedColor": "orange"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "sin_esperada"
+                        },
+                        "properties": [
+                            {
+                                "id": "color",
+                                "value": {
+                                    "mode": "fixed",
+                                    "fixedColor": "gray"
+                                }
+                            }
+                        ]
+                    }
+                ]
+            },
+            "options": {
+                "legend": {
+                    "displayMode": "table",
+                    "placement": "bottom",
+                    "showLegend": true,
+                    "calcs": [
+                        "sum"
+                    ]
+                },
+                "tooltip": {
+                    "mode": "multi",
+                    "sort": "desc"
+                }
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "PBFA97CFB590B2093"
+                    },
+                    "expr": "sum by (resultado) (increase(signafree_reco_intentos_total{usuario=~\"$usuario\"}[$__interval]))",
+                    "legendFormat": "{{resultado}}",
+                    "refId": "A",
+                    "interval": "1m"
+                }
+            ]
+        },
+        {
+            "id": 12,
+            "type": "bargauge",
+            "title": "Resultado de intentos",
+            "description": "Distribución de los intentos en el rango seleccionado.",
+            "datasource": {
+                "type": "prometheus",
+                "uid": "PBFA97CFB590B2093"
+            },
+            "gridPos": {
+                "x": 12,
+                "y": 16,
+                "w": 6,
+                "h": 8
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "none",
+                    "min": 0,
+                    "color": {
+                        "mode": "thresholds"
+                    },
+                    "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                            {
+                                "color": "blue",
+                                "value": null
+                            }
+                        ]
+                    },
+                    "noValue": "Sin datos",
+                    "mappings": [],
+                    "decimals": 0
+                },
+                "overrides": [
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "correcta"
+                        },
+                        "properties": [
+                            {
+                                "id": "color",
+                                "value": {
+                                    "mode": "fixed",
+                                    "fixedColor": "green"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "incorrecta"
+                        },
+                        "properties": [
+                            {
+                                "id": "color",
+                                "value": {
+                                    "mode": "fixed",
+                                    "fixedColor": "red"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "fallida"
+                        },
+                        "properties": [
+                            {
+                                "id": "color",
+                                "value": {
+                                    "mode": "fixed",
+                                    "fixedColor": "orange"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "sin_esperada"
+                        },
+                        "properties": [
+                            {
+                                "id": "color",
+                                "value": {
+                                    "mode": "fixed",
+                                    "fixedColor": "gray"
+                                }
+                            }
+                        ]
+                    }
+                ]
+            },
+            "options": {
+                "orientation": "horizontal",
+                "displayMode": "basic",
+                "valueMode": "color",
+                "showUnfilled": true,
+                "namePlacement": "auto",
+                "sizing": "auto",
+                "minVizHeight": 16,
+                "minVizWidth": 8,
+                "reduceOptions": {
+                    "calcs": [
+                        "lastNotNull"
+                    ],
+                    "fields": "",
+                    "values": false
+                }
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "PBFA97CFB590B2093"
+                    },
+                    "expr": "sum by (resultado) (increase(signafree_reco_intentos_total{usuario=~\"$usuario\"}[$__range]))",
+                    "legendFormat": "{{resultado}}",
+                    "refId": "A",
+                    "instant": true,
+                    "range": false
+                }
+            ]
+        },
+        {
+            "id": 13,
+            "type": "bargauge",
+            "title": "Precisión por usuario",
+            "description": "Porcentaje de aciertos de cada usuario.",
+            "datasource": {
+                "type": "prometheus",
+                "uid": "PBFA97CFB590B2093"
+            },
+            "gridPos": {
+                "x": 18,
+                "y": 16,
+                "w": 6,
+                "h": 8
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "percentunit",
+                    "min": 0,
+                    "color": {
+                        "mode": "thresholds"
+                    },
+                    "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                            {
+                                "color": "red",
+                                "value": null
+                            },
+                            {
+                                "color": "orange",
+                                "value": 0.7
+                            },
+                            {
+                                "color": "green",
+                                "value": 0.85
+                            }
+                        ]
+                    },
+                    "noValue": "Sin datos",
+                    "mappings": [],
+                    "max": 1,
+                    "decimals": 1
+                },
+                "overrides": []
+            },
+            "options": {
+                "orientation": "horizontal",
+                "displayMode": "basic",
+                "valueMode": "color",
+                "showUnfilled": true,
+                "namePlacement": "auto",
+                "sizing": "auto",
+                "minVizHeight": 16,
+                "minVizWidth": 8,
+                "reduceOptions": {
+                    "calcs": [
+                        "lastNotNull"
+                    ],
+                    "fields": "",
+                    "values": false
+                }
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "PBFA97CFB590B2093"
+                    },
+                    "expr": "sum by (usuario) (increase(signafree_reco_intentos_total{usuario=~\"$usuario\",resultado=\"correcta\"}[$__range])) / (sum by (usuario) (increase(signafree_reco_intentos_total{usuario=~\"$usuario\",resultado=~\"correcta|incorrecta\"}[$__range])) > 0)",
+                    "legendFormat": "{{usuario}}",
+                    "refId": "A",
+                    "instant": true,
+                    "range": false
+                }
+            ]
+        },
+        {
+            "id": 14,
+            "type": "row",
+            "title": "Origen y detalle",
+            "collapsed": false,
+            "gridPos": {
+                "x": 0,
+                "y": 24,
+                "w": 24,
+                "h": 1
+            },
+            "panels": []
+        },
+        {
+            "id": 15,
+            "type": "bargauge",
+            "title": "Origen de keypoints",
+            "description": "Cliente: la cámara envía los puntos de la mano ya calculados. Servidor: el backend los extrae del video.",
+            "datasource": {
+                "type": "prometheus",
+                "uid": "PBFA97CFB590B2093"
+            },
+            "gridPos": {
+                "x": 0,
+                "y": 25,
+                "w": 6,
+                "h": 7
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "none",
+                    "min": 0,
+                    "color": {
+                        "mode": "thresholds"
+                    },
+                    "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                            {
+                                "color": "blue",
+                                "value": null
+                            }
+                        ]
+                    },
+                    "noValue": "Sin datos",
+                    "mappings": [],
+                    "decimals": 0
+                },
+                "overrides": []
+            },
+            "options": {
+                "orientation": "horizontal",
+                "displayMode": "basic",
+                "valueMode": "color",
+                "showUnfilled": true,
+                "namePlacement": "auto",
+                "sizing": "auto",
+                "minVizHeight": 16,
+                "minVizWidth": 8,
+                "reduceOptions": {
+                    "calcs": [
+                        "lastNotNull"
+                    ],
+                    "fields": "",
+                    "values": false
+                }
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "PBFA97CFB590B2093"
+                    },
+                    "expr": "sum by (fuente) (increase(signafree_reco_intentos_total{usuario=~\"$usuario\"}[$__range]))",
+                    "legendFormat": "{{fuente}}",
+                    "refId": "A",
+                    "instant": true,
+                    "range": false
+                }
+            ]
+        },
+        {
+            "id": 16,
+            "type": "bargauge",
+            "title": "Tipo de seña",
+            "description": "Intentos reconocidos como señas estáticas o dinámicas.",
+            "datasource": {
+                "type": "prometheus",
+                "uid": "PBFA97CFB590B2093"
+            },
+            "gridPos": {
+                "x": 6,
+                "y": 25,
+                "w": 6,
+                "h": 7
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "none",
+                    "min": 0,
+                    "color": {
+                        "mode": "thresholds"
+                    },
+                    "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                            {
+                                "color": "blue",
+                                "value": null
+                            }
+                        ]
+                    },
+                    "noValue": "Sin datos",
+                    "mappings": [],
+                    "decimals": 0
+                },
+                "overrides": []
+            },
+            "options": {
+                "orientation": "horizontal",
+                "displayMode": "basic",
+                "valueMode": "color",
+                "showUnfilled": true,
+                "namePlacement": "auto",
+                "sizing": "auto",
+                "minVizHeight": 16,
+                "minVizWidth": 8,
+                "reduceOptions": {
+                    "calcs": [
+                        "lastNotNull"
+                    ],
+                    "fields": "",
+                    "values": false
+                }
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "PBFA97CFB590B2093"
+                    },
+                    "expr": "sum by (modo) (increase(signafree_reco_servidor_seconds_count{usuario=~\"$usuario\"}[$__range]))",
+                    "legendFormat": "{{modo}}",
+                    "refId": "A",
+                    "instant": true,
+                    "range": false
+                }
+            ]
+        },
+        {
+            "id": 17,
+            "type": "table",
+            "title": "Resumen por usuario",
+            "description": "Intentos, precisión y latencia media de cada usuario en el rango seleccionado.",
+            "datasource": {
+                "type": "prometheus",
+                "uid": "PBFA97CFB590B2093"
+            },
+            "gridPos": {
+                "x": 12,
+                "y": 25,
+                "w": 12,
+                "h": 7
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "custom": {
+                        "align": "auto",
+                        "cellOptions": {
+                            "type": "auto"
+                        },
+                        "inspect": false
+                    },
+                    "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                            {
+                                "color": "green",
+                                "value": null
+                            }
+                        ]
+                    },
+                    "noValue": "-"
+                },
+                "overrides": [
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Intentos"
+                        },
+                        "properties": [
+                            {
+                                "id": "unit",
+                                "value": "none"
+                            },
+                            {
+                                "id": "decimals",
+                                "value": 0
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Precisión"
+                        },
+                        "properties": [
+                            {
+                                "id": "unit",
+                                "value": "percentunit"
+                            },
+                            {
+                                "id": "decimals",
+                                "value": 1
+                            },
+                            {
+                                "id": "min",
+                                "value": 0
+                            },
+                            {
+                                "id": "max",
+                                "value": 1
+                            },
+                            {
+                                "id": "thresholds",
+                                "value": {
+                                    "mode": "absolute",
+                                    "steps": [
+                                        {
+                                            "color": "red",
+                                            "value": null
+                                        },
+                                        {
+                                            "color": "orange",
+                                            "value": 0.7
+                                        },
+                                        {
+                                            "color": "green",
+                                            "value": 0.85
+                                        }
+                                    ]
+                                }
+                            },
+                            {
+                                "id": "custom.cellOptions",
+                                "value": {
+                                    "type": "color-text"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Latencia media"
+                        },
+                        "properties": [
+                            {
+                                "id": "unit",
+                                "value": "s"
+                            },
+                            {
+                                "id": "decimals",
+                                "value": 1
+                            },
+                            {
+                                "id": "thresholds",
+                                "value": {
+                                    "mode": "absolute",
+                                    "steps": [
+                                        {
+                                            "color": "green",
+                                            "value": null
+                                        },
+                                        {
+                                            "color": "yellow",
+                                            "value": 0.8
+                                        },
+                                        {
+                                            "color": "red",
+                                            "value": 1.5
+                                        }
+                                    ]
+                                }
+                            },
+                            {
+                                "id": "custom.cellOptions",
+                                "value": {
+                                    "type": "color-text"
+                                }
+                            }
+                        ]
+                    }
+                ]
+            },
+            "options": {
+                "showHeader": true,
+                "cellHeight": "sm",
+                "sortBy": [
+                    {
+                        "displayName": "Intentos",
+                        "desc": true
+                    }
+                ]
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "PBFA97CFB590B2093"
+                    },
+                    "expr": "sum by (usuario) (increase(signafree_reco_intentos_total{usuario=~\"$usuario\"}[$__range]))",
+                    "legendFormat": "",
+                    "refId": "A",
+                    "instant": true,
+                    "range": false,
+                    "format": "table"
+                },
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "PBFA97CFB590B2093"
+                    },
+                    "expr": "sum by (usuario) (increase(signafree_reco_intentos_total{usuario=~\"$usuario\",resultado=\"correcta\"}[$__range])) / (sum by (usuario) (increase(signafree_reco_intentos_total{usuario=~\"$usuario\",resultado=~\"correcta|incorrecta\"}[$__range])) > 0)",
+                    "legendFormat": "",
+                    "refId": "B",
+                    "instant": true,
+                    "range": false,
+                    "format": "table"
+                },
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "PBFA97CFB590B2093"
+                    },
+                    "expr": "sum by (usuario) (increase(signafree_reco_servidor_seconds_sum{usuario=~\"$usuario\"}[$__range])) / sum by (usuario) (increase(signafree_reco_servidor_seconds_count{usuario=~\"$usuario\"}[$__range]))",
+                    "legendFormat": "",
+                    "refId": "C",
+                    "instant": true,
+                    "range": false,
+                    "format": "table"
+                }
+            ],
+            "transformations": [
+                {
+                    "id": "joinByField",
+                    "options": {
+                        "byField": "usuario",
+                        "mode": "outer"
+                    }
+                },
+                {
+                    "id": "organize",
+                    "options": {
+                        "excludeByName": {
+                            "Time": true,
+                            "Time 1": true,
+                            "Time 2": true,
+                            "Time 3": true
+                        },
+                        "renameByName": {
+                            "usuario": "Usuario",
+                            "Value #A": "Intentos",
+                            "Value #B": "Precisión",
+                            "Value #C": "Latencia media"
+                        },
+                        "indexByName": {
+                            "usuario": 0,
+                            "Value #A": 1,
+                            "Value #B": 2,
+                            "Value #C": 3
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "id": 22,
+            "type": "row",
+            "title": "MLOps (Modelos e IA)",
+            "collapsed": false,
+            "gridPos": {
+                "x": 0,
+                "y": 32,
+                "w": 24,
+                "h": 1
+            },
+            "panels": []
+        },
+        {
+            "id": 23,
+            "type": "timeseries",
+            "title": "Accuracy real por Modelo",
+            "description": "Porcentaje de aciertos en producción separado por modelo. Si un modelo baja de 0.7, considera hacer rollback.",
+            "datasource": {
+                "type": "prometheus",
+                "uid": "PBFA97CFB590B2093"
+            },
+            "gridPos": {
+                "x": 0,
+                "y": 33,
+                "w": 12,
+                "h": 8
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "percentunit",
+                    "min": 0,
+                    "max": 1,
+                    "color": {
+                        "mode": "palette-classic"
+                    },
+                    "custom": {
+                        "drawStyle": "line",
+                        "lineInterpolation": "smooth",
+                        "lineWidth": 2,
+                        "fillOpacity": 12,
+                        "showPoints": "never",
+                        "spanNulls": 180000,
+                        "stacking": {
+                            "mode": "none",
+                            "group": "A"
+                        }
+                    },
+                    "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                            {
+                                "color": "red",
+                                "value": null
+                            },
+                            {
+                                "color": "orange",
+                                "value": 0.7
+                            },
+                            {
+                                "color": "green",
+                                "value": 0.85
+                            }
+                        ]
+                    }
+                },
+                "overrides": []
+            },
+            "options": {
+                "legend": {
+                    "displayMode": "table",
+                    "placement": "bottom",
+                    "showLegend": true,
+                    "calcs": [
+                        "lastNotNull"
+                    ]
+                },
+                "tooltip": {
+                    "mode": "multi",
+                    "sort": "desc"
+                }
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "PBFA97CFB590B2093"
+                    },
+                    "expr": "sum by (modelo) (rate(signafree_reco_predictions_total{resultado=\"correcta\"}[2m])) / sum by (modelo) (rate(signafree_reco_predictions_total[2m]))",
+                    "legendFormat": "{{modelo}}",
+                    "refId": "A"
+                }
+            ]
+        },
+        {
+            "id": 24,
+            "type": "timeseries",
+            "title": "Latencia de Inferencia p95 por Modelo",
+            "description": "Tiempo que tarda el modelo en predecir. Si sube de 1s, el modelo o la GPU están saturados.",
+            "datasource": {
+                "type": "prometheus",
+                "uid": "PBFA97CFB590B2093"
+            },
+            "gridPos": {
+                "x": 12,
+                "y": 33,
+                "w": 12,
+                "h": 8
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "s",
+                    "color": {
+                        "mode": "palette-classic"
+                    },
+                    "custom": {
+                        "drawStyle": "line",
+                        "lineInterpolation": "smooth",
+                        "lineWidth": 2,
+                        "fillOpacity": 12,
+                        "showPoints": "never",
+                        "spanNulls": 180000,
+                        "stacking": {
+                            "mode": "none",
+                            "group": "A"
+                        }
+                    },
+                    "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                            {
+                                "color": "green",
+                                "value": null
+                            },
+                            {
+                                "color": "yellow",
+                                "value": 0.8
+                            },
+                            {
+                                "color": "red",
+                                "value": 1.5
+                            }
+                        ]
+                    }
+                },
+                "overrides": []
+            },
+            "options": {
+                "legend": {
+                    "displayMode": "table",
+                    "placement": "bottom",
+                    "showLegend": true,
+                    "calcs": [
+                        "lastNotNull"
+                    ]
+                },
+                "tooltip": {
+                    "mode": "multi",
+                    "sort": "desc"
+                }
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "PBFA97CFB590B2093"
+                    },
+                    "expr": "histogram_quantile(0.95, sum by (le, modelo) (rate(signafree_reco_latency_seconds_bucket[2m])))",
+                    "legendFormat": "{{modelo}}",
+                    "refId": "A"
+                }
+            ]
+        },
+        {
+            "id": 25,
+            "type": "heatmap",
+            "title": "Distribución de Confianza por Clase",
+            "description": "Muestra en qué nivel de confianza suele predecir el modelo para cada clase. Un pico a la izquierda indica que el modelo no está seguro de esa seña.",
+            "datasource": {
+                "type": "prometheus",
+                "uid": "PBFA97CFB590B2093"
+            },
+            "gridPos": {
+                "x": 0,
+                "y": 41,
+                "w": 12,
+                "h": 8
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "custom": {
+                        "hideFrom": {
+                            "legend": false,
+                            "tooltip": false,
+                            "viz": false
+                        },
+                        "scaleDistribution": {
+                            "type": "linear"
+                        }
+                    }
+                },
+                "overrides": []
+            },
+            "options": {
+                "calculate": false,
+                "cellGap": 1,
+                "color": {
+                    "exponent": 0.5,
+                    "fill": "dark-orange",
+                    "mode": "scheme",
+                    "reverse": false,
+                    "scale": "exponential",
+                    "scheme": "Oranges",
+                    "steps": 64
+                },
+                "exemplars": {
+                    "color": "rgba(255,0,255,0.7)"
+                },
+                "filterValues": {
+                    "le": 1e-9
+                },
+                "legend": {
+                    "show": true
+                },
+                "rowsFrame": {
+                    "layout": "auto"
+                },
+                "tooltip": {
+                    "showColorScale": false,
+                    "yHistogram": false
+                },
+                "yAxis": {
+                    "axisPlacement": "left",
+                    "reverse": false,
+                    "unit": "short"
+                }
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "PBFA97CFB590B2093"
+                    },
+                    "expr": "sum by (le, clase) (increase(signafree_reco_confidence_bucket[$__rate_interval]))",
+                    "format": "heatmap",
+                    "legendFormat": "{{clase}}",
+                    "refId": "A"
+                }
+            ]
+        },
+        {
+            "id": 26,
+            "type": "bargauge",
+            "title": "Rechazos por Umbral (Clases Problemáticas)",
+            "description": "Cuántas veces el sistema rechazó una seña porque no superó el umbral de confianza. Si una clase tiene muchos rechazos, puede ser por mala iluminación o cámara.",
+            "datasource": {
+                "type": "prometheus",
+                "uid": "PBFA97CFB590B2093"
+            },
+            "gridPos": {
+                "x": 12,
+                "y": 41,
+                "w": 12,
+                "h": 8
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "none",
+                    "min": 0,
+                    "color": {
+                        "mode": "thresholds"
+                    },
+                    "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                            {
+                                "color": "green",
+                                "value": null
+                            },
+                            {
+                                "color": "orange",
+                                "value": 10
+                            },
+                            {
+                                "color": "red",
+                                "value": 50
+                            }
+                        ]
+                    },
+                    "noValue": "0",
+                    "mappings": [],
+                    "decimals": 0
+                },
+                "overrides": []
+            },
+            "options": {
+                "orientation": "horizontal",
+                "displayMode": "basic",
+                "valueMode": "color",
+                "showUnfilled": true,
+                "namePlacement": "auto",
+                "sizing": "auto",
+                "minVizHeight": 16,
+                "minVizWidth": 8,
+                "reduceOptions": {
+                    "calcs": [
+                        "lastNotNull"
+                    ],
+                    "fields": "",
+                    "values": false
+                }
+            },
+            "targets": [
+                {
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "PBFA97CFB590B2093"
+                    },
+                    "expr": "sum by (clase) (increase(signafree_reco_umbral_rechazo_total[$__range]))",
+                    "legendFormat": "{{clase}}",
+                    "refId": "A",
+                    "instant": true,
+                    "range": false
+                }
+            ]
+        }
+    ],
+    "refresh": "10s",
+    "schemaVersion": 39,
+    "tags": [
+        "signafree",
+        "reconocimiento"
+    ],
+    "templating": {
+        "list": [
+            {
+                "name": "usuario",
+                "label": "Usuario",
+                "type": "query",
+                "datasource": {
+                    "type": "prometheus",
+                    "uid": "PBFA97CFB590B2093"
+                },
+                "query": {
+                    "query": "label_values(signafree_reco_intentos_total, usuario)",
+                    "refId": "q"
+                },
+                "definition": "label_values(signafree_reco_intentos_total, usuario)",
+                "includeAll": true,
+                "allValue": ".*",
+                "multi": true,
+                "refresh": 2,
+                "sort": 1,
+                "current": {
+                    "selected": true,
+                    "text": [
+                        "All"
+                    ],
+                    "value": [
+                        "$__all"
+                    ]
+                }
+            }
+        ]
+    },
+    "time": {
+        "from": "now-30m",
+        "to": "now"
+    },
+    "timepicker": {
+        "refresh_intervals": [
+            "5s",
+            "10s",
+            "30s",
+            "1m"
+        ]
+    },
+    "timezone": "browser",
+    "title": "SignaFree · Reconocimiento en vivo",
+    "uid": "signafree-reco-live",
+    "version": 4
+}

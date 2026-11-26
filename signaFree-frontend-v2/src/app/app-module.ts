@@ -58,6 +58,7 @@ import { CapturaUnificadaComponent } from './paginas/admin/captura-unificada/cap
 import { GestionRolesComponent } from './paginas/admin/gestion-roles/gestion-roles.component';
 
 import { TraductorComponent } from './paginas/traductor/traductor.component';
+import { DeletreoComponent } from './paginas/deletreo/deletreo.component';
 
 import { SafePipe } from './pipes/safe.pipe';
 import { TienePermisoDirective } from './directivas/tiene-permiso.directive';
@@ -112,6 +113,7 @@ import { GestionMenuComponent } from './paginas/admin/gestion-menu/gestion-menu.
     OlvidasteContrasenaComponent,
     RestablecerContrasenaComponent,
     TraductorComponent,
+    DeletreoComponent,
     GestionImagenesDatasetComponent,
     GestionClasesComponent,
     ClaseVistaComponent,

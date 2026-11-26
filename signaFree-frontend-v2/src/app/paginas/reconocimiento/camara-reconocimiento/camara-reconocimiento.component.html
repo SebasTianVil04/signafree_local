@@ -5,7 +5,7 @@
     <small>Por favor, permite el acceso cuando el navegador lo solicite</small>
   </div>
 
-  <div class="cargando-overlay" *ngIf="cargandoCategorias && !error" role="status" aria-live="polite">
+  <div class="cargando-overlay" *ngIf="cargandoCategorias && !error && !cargando && !camaraActiva" role="status" aria-live="polite">
     <div class="spinner" aria-hidden="true"></div>
     <p>Cargando categorías y modelos disponibles...</p>
   </div>
@@ -52,9 +52,22 @@
   <div class="contenido-principal" [class.oculto]="!camaraActiva || error || cargando">
     <div class="columna-video">
       <div class="video-panel">
-        <div class="video-container">
-          <video #videoElement autoplay playsinline muted class="video-feed" aria-label="Vista de tu cámara"></video>
+        <!-- En celular el contenedor es vertical y toma la proporción real del video:
+             se ve todo el encuadre (torso + manos), sin recortes ni franjas negras -->
+        <div class="video-container" [class.movil]="esMovil" [style.--ratio]="ratioVideo">
+          <video #videoElement autoplay playsinline muted class="video-feed" aria-label="Vista de tu cámara"
+                 (resize)="onVideoResize()"></video>
           <canvas #canvasElement class="canvas-overlay" aria-hidden="true"></canvas>
+
+          <div class="detector-cargando" *ngIf="cargandoDetector" role="status" aria-live="polite">
+            <div class="spinner-fase" aria-hidden="true"></div>
+            <span>Preparando detector de manos...</span>
+          </div>
+
+          <div class="aviso-distancia" *ngIf="modoContinuo && avisoDistancia && !pausado" role="status" aria-live="polite">
+            <i class="fas fa-arrows-alt-h" aria-hidden="true"></i>
+            <span>{{ avisoDistancia }}</span>
+          </div>
 
           <div class="guia-mano" *ngIf="camaraActiva && modoContinuo && !manoDetectada">
             <div class="guia-contenido">
@@ -64,8 +77,10 @@
             </div>
           </div>
 
-          <div class="guia-overlay" *ngIf="camaraActiva && !modoContinuo && fase === 'posicionando'">
-            <svg viewBox="0 0 640 480" preserveAspectRatio="none" aria-hidden="true" focusable="false" [class.ok]="posicionOk">
+          <div class="guia-overlay" *ngIf="camaraActiva && !modoContinuo && fase === 'posicionando'"
+               [class.ok]="posicionOk">
+            <svg [attr.viewBox]="videoVertical ? '0 0 480 640' : '0 0 640 480'" preserveAspectRatio="xMidYMid meet"
+                 aria-hidden="true" focusable="false" [class.ok]="posicionOk">
               <defs>
                 <g id="guia-mano">
                   <rect x="-36" y="0" width="72" height="72" rx="26"/>
@@ -76,14 +91,21 @@
                   <rect x="34" y="10" width="17" height="56" rx="8.5" transform="rotate(35 42.5 38)"/>
                 </g>
               </defs>
-              <ellipse class="rostro" cx="320" cy="170" rx="68" ry="86"/>
-              <use href="#guia-mano" class="mano" transform="translate(120 265) scale(1.4)"/>
-              <use href="#guia-mano" class="mano" transform="translate(520 265) scale(-1.4 1.4)"/>
-              <line class="torso" x1="190" y1="430" x2="450" y2="430"/>
+
+              <ng-container *ngIf="videoVertical; else guiaHorizontal">
+                <ellipse class="rostro" cx="240" cy="200" rx="88" ry="112"/>
+                <use href="#guia-mano" class="mano" transform="translate(72 360) scale(1.2)"/>
+                <use href="#guia-mano" class="mano" transform="translate(408 360) scale(-1.2 1.2)"/>
+                <line class="torso" x1="110" y1="590" x2="370" y2="590"/>
+              </ng-container>
+
+              <ng-template #guiaHorizontal>
+                <ellipse class="rostro" cx="320" cy="190" rx="100" ry="125"/>
+                <use href="#guia-mano" class="mano" transform="translate(110 270) scale(1.4)"/>
+                <use href="#guia-mano" class="mano" transform="translate(530 270) scale(-1.4 1.4)"/>
+                <line class="torso" x1="170" y1="440" x2="470" y2="440"/>
+              </ng-template>
             </svg>
-            <p class="guia-texto" role="status" aria-live="polite">
-              {{ posicionOk ? '¡Perfecto! No te muevas' : (requiereDosManos ? 'Ubica tu rostro en el óvalo y tus manos abiertas a los lados' : 'Ubica tu rostro en el óvalo y tu mano dentro del encuadre') }}
-            </p>
           </div>
 
           <div class="cuenta-overlay" *ngIf="!modoContinuo && fase === 'cuenta'" role="status" aria-live="polite">
@@ -145,6 +167,9 @@
           </div>
         </div>
       </div>
+
+      <p class="guia-texto" *ngIf="camaraActiva && !modoContinuo && fase === 'posicionando'"
+         [class.ok]="posicionOk" role="status" aria-live="polite">{{ textoGuia }}</p>
 
       <div class="detecciones-consecutivas" *ngIf="modoContinuo && deteccionesConsecutivas > 0">
         <div class="consecutivas-badge">
@@ -278,6 +303,7 @@
       <ul>
         <li><i class="fas fa-lightbulb" aria-hidden="true"></i> <span>Asegúrate de tener buena iluminación frontal</span></li>
         <li><i class="fas fa-user" aria-hidden="true"></i> <span>Ubícate a unos 80 cm de la cámara, con torso, manos y cabeza visibles</span></li>
+        <li *ngIf="esMovil"><i class="fas fa-mobile-alt" aria-hidden="true"></i> <span>En celular, apóyalo a distancia o aleja el brazo hasta ver tu mano completa en pantalla</span></li>
         <li *ngIf="requiereDosManos"><i class="fas fa-hands" aria-hidden="true"></i> <span>Coloca <strong>ambas manos</strong> abiertas a los lados de tu rostro</span></li>
         <li *ngIf="!requiereDosManos"><i class="fas fa-hand-paper" aria-hidden="true"></i> <span>Mantén tu mano visible dentro del encuadre</span></li>
         <li *ngIf="!modoContinuo"><i class="fas fa-check-circle" aria-hidden="true"></i> <span>Cuando la guía se ponga <strong>verde</strong>, no te muevas hasta que inicie la cuenta 3, 2, 1</span></li>

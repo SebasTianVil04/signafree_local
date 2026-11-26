@@ -1,20 +1,28 @@
 import os
 import time
+import json
 import logging
 from datetime import datetime
 from typing import List, Dict, Any, Optional, Tuple
 
 import numpy as np
 import torch
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ..utilidades.base_datos import obtener_bd
 from ..utilidades.seguridad import obtener_usuario_actual
+from ..utilidades.metricas_reco import (
+    registrar_reconocimiento,
+    registrar_fallo,
+    registrar_percibido,
+)
 from ..dependencias.permisos import requiere_permiso
 from ..modelos.usuario import Usuario
 from ..modelos.entrenamiento import ModeloIA
+from ..modelos.categoria import Categoria
+from ..modelos.dataset import CategoriaDataset
 from ..servicios.gestor_reconocimiento import (
     obtener_reconocedor,
     obtener_reconocedor_por_modelo,
@@ -25,14 +33,59 @@ from ..servicios.gestor_reconocimiento import (
     cerrar_mediapipe_hands,
     info_cache,
 )
-from ..servicios.config_tipo_senas import detectar_tipo_sena
-from ..servicios.extractor_secuencias import normalizar_fila
+from ..servicios.config_tipo_senas import detectar_tipo_sena, es_confusion_numerica
+from ..servicios.extractor_secuencias import normalizar_fila, VERSION_SECUENCIAS
+from ..servicios.umbral_clase import (
+    cargar_umbrales,
+    combinar_umbrales,
+    supera_umbral,
+    umbral_habilitado,
+)
+from ..utilidades.normalizar_manos import normalizar_para_sena, listar_senas_una_mano
+from ..servicios.precalentamiento import precalentar_modelos_activos
 
 router = APIRouter(prefix="/reconocimiento-video", tags=["Reconocimiento Video"])
 logger = logging.getLogger(__name__)
 
 FEATURES_POR_MANO = 63
 FEATURES_TOTALES = 126
+
+NUMEROS_TEXTO = {
+    "CERO": "0",
+    "UNO": "1",
+    "UN": "1",
+    "DOS": "2",
+    "TRES": "3",
+    "CUATRO": "4",
+    "CINCO": "5",
+    "SEIS": "6",
+    "SIETE": "7",
+    "OCHO": "8",
+    "NUEVE": "9",
+    "DIEZ": "10",
+}
+
+NUMEROS_INVERSO = {
+    "0": ["CERO", "ZERO"],
+    "1": ["UNO", "UN", "ONE"],
+    "2": ["DOS", "TWO"],
+    "3": ["TRES", "THREE"],
+    "4": ["CUATRO", "FOUR"],
+    "5": ["CINCO", "FIVE"],
+    "6": ["SEIS", "SIX"],
+    "7": ["SIETE", "SEVEN"],
+    "8": ["OCHO", "EIGHT"],
+    "9": ["NUEVE", "NINE"],
+}
+
+
+def _canonica(valor: Optional[str]) -> Optional[str]:
+    if valor is None:
+        return None
+    texto = " ".join(str(valor).strip().upper().split())
+    if not texto:
+        return None
+    return NUMEROS_TEXTO.get(texto, texto)
 
 
 class FrameData(BaseModel):
@@ -50,6 +103,16 @@ class SolicitudVideoSecuencia(BaseModel):
     tipo_sena: Optional[str] = None
 
 
+class SolicitudPrecalentar(BaseModel):
+    categoria_id: Optional[int] = None
+
+
+class MetricaCliente(BaseModel):
+    t_total_ms: float = Field(ge=0, le=60000)
+    modo: Optional[str] = "DINAMICA"
+    correcto: Optional[bool] = None
+
+
 CATEGORIAS_CALIDAD = (
     (0.80, "excelente", "Alta confianza"),
     (0.70, "buena", "Buena confianza"),
@@ -61,14 +124,11 @@ MAX_FRAMES_ENTRADA = 120
 MIN_FRAMES_CON_MANO = 4
 TIPOS_SENA = ("DINAMICA", "ESTATICA")
 
-# --- Parámetros del modo automático (provisionales: calibrar con las líneas de diagnóstico) ---
-# El movimiento se mide como desplazamiento medio por paso entre frames, en "tamaños de mano",
-# dentro de la ventana MÁS QUIETA de la captura (así entrar y salir con la mano no cuenta).
-VENTANA_QUIETA = 0.4             # fracción de la captura que forma la ventana
-UMBRAL_QUIETA_DINAMICA = 0.08    # >= esto en la ventana más quieta => movimiento sostenido
-UMBRAL_QUIETA_ESTATICA = 0.04    # <= esto => la mano se quedó quieta en algún tramo
-CONF_SATURADA = 0.90             # por encima, el softmax ya no distingue entre cabezas
-DIF_CONF_DECISIVA = 0.15         # si una cabeza gana por más que esto, manda la confianza
+VENTANA_QUIETA = 0.4
+UMBRAL_QUIETA_DINAMICA = 0.08
+UMBRAL_QUIETA_ESTATICA = 0.04
+CONF_SATURADA = 0.90
+DIF_CONF_DECISIVA = 0.15
 CONFIANZA_MINIMA_PREFERIDO = 0.35
 
 
@@ -102,10 +162,7 @@ def _landmarks_a_fila(landmarks: Any) -> Optional[np.ndarray]:
     if not hay_datos:
         return None
 
-    try:
-        return normalizar_fila(fila)
-    except Exception:
-        return fila
+    return fila
 
 
 def _xy(punto) -> Tuple[float, float]:
@@ -115,7 +172,6 @@ def _xy(punto) -> Tuple[float, float]:
 
 
 def _minimo_ventana(pasos: np.ndarray, fraccion: float) -> float:
-    # Promedio de movimiento de la ventana contigua más quieta.
     n = len(pasos)
     if n == 0:
         return 0.0
@@ -125,11 +181,6 @@ def _minimo_ventana(pasos: np.ndarray, fraccion: float) -> float:
 
 
 def _movimiento_manos(frames: List[FrameData]) -> Dict[str, float]:
-    # Devuelve el movimiento de las manos en "tamaños de mano" por paso entre frames:
-    #  - quieta: movimiento medio en la ventana más quieta (muñeca + dedos). Es el valor de decisión.
-    #  - forma_quieta: lo mismo pero solo la forma de la mano (relativa a la muñeca).
-    #  - medio / pico: movimiento medio y máximo de toda la captura (informativos).
-    # Con varias manos se toma la que más se mueve.
     series: List[List[np.ndarray]] = [[], []]
 
     for frame in frames:
@@ -146,9 +197,9 @@ def _movimiento_manos(frames: List[FrameData]) -> Dict[str, float]:
     for serie in series:
         if len(serie) < MIN_FRAMES_CON_MANO:
             continue
-        arr = np.stack(serie)                                        # (n, 21, 2)
-        extension = arr.max(axis=1) - arr.min(axis=1)                # (n, 2)
-        escala = float(np.median(np.linalg.norm(extension, axis=1)))  # tamaño típico de la mano
+        arr = np.stack(serie)
+        extension = arr.max(axis=1) - arr.min(axis=1)
+        escala = float(np.median(np.linalg.norm(extension, axis=1)))
         if escala < 1e-4:
             continue
         arr = arr / escala
@@ -193,8 +244,26 @@ def _iso(valor) -> Optional[str]:
     return valor.isoformat() if valor else None
 
 
+def _umbrales_del_reconocedor(db: Session, reconocedor, modelo_id) -> Dict[str, float]:
+    try:
+        ids: List[int] = []
+        if getattr(reconocedor, "es_ensemble", False):
+            ids = [m.modelo_id for m in getattr(reconocedor, "miembros", [])]
+        if not ids and modelo_id is not None:
+            ids = [modelo_id]
+
+        tablas = []
+        for mid in ids:
+            ruta = db.query(ModeloIA.ruta_metadatos).filter(ModeloIA.id == mid).scalar()
+            if ruta:
+                tablas.append(cargar_umbrales(ruta))
+        return combinar_umbrales(tablas)
+    except Exception as e:
+        logger.warning(f"No se pudieron cargar los umbrales por clase: {e}")
+        return {}
+
+
 def _tipo_por_nombre(sena: str, reconocedor, tipo_defecto: str) -> str:
-    # Prioridad: el tipo con el que se entrenó la clase; la heurística por nombre solo es respaldo.
     tipo = None
     try:
         tipo = (getattr(reconocedor, "tipos_senas", None) or {}).get(sena)
@@ -218,6 +287,34 @@ def _logits_cabeza(reconocedor, tensor, tipo: str) -> Tuple[Optional[float], Opt
         return float(valores[0]), margen
     except Exception:
         return None, None
+
+
+def _aplicar_prior_esperada(
+    probabilidades: np.ndarray,
+    clases: List[str],
+    sena_esperada: Optional[str],
+    factor_positivo: float = 3.0,
+    factor_negativo: float = 0.5,
+) -> np.ndarray:
+    if not sena_esperada or probabilidades is None or len(probabilidades) != len(clases):
+        return probabilidades
+
+    esperada = _canonica(sena_esperada)
+    if not esperada:
+        return probabilidades
+
+    probs = np.array(probabilidades, dtype=np.float64)
+
+    for i, clase in enumerate(clases):
+        clase_canonica = _canonica(clase)
+        if clase_canonica == esperada:
+            probs[i] *= factor_positivo
+        elif es_confusion_numerica(esperada, clase_canonica) or es_confusion_numerica(clase_canonica, esperada):
+            probs[i] *= factor_negativo
+
+    if probs.sum() > 1e-9:
+        probs = probs / probs.sum()
+    return probs
 
 
 def _predecir_probando_ambos_tipos(
@@ -250,7 +347,6 @@ def _predecir_probando_ambos_tipos(
     if not candidatos:
         return "desconocido", 0.0, {"error": "No se pudo reconocer la seña", "alternativas": []}, "DINAMICA"
 
-    # 1) Qué tipo sugiere el movimiento (en la ventana más quieta de la captura)
     quieta = float(movimiento.get("quieta", 0.0))
     if quieta >= UMBRAL_QUIETA_DINAMICA:
         tipo_favorecido = "DINAMICA"
@@ -262,7 +358,6 @@ def _predecir_probando_ambos_tipos(
     elegido = None
     motivo = ""
 
-    # 2) Si el movimiento es claro, decide el movimiento (las cabezas saturan al 100% y no sirven)
     if tipo_favorecido:
         del_tipo = [
             c for c in candidatos
@@ -272,7 +367,6 @@ def _predecir_probando_ambos_tipos(
             elegido = max(del_tipo, key=lambda c: c["confianza"])
             motivo = "movimiento"
 
-    # 3) Si es ambiguo: confianza si hay diferencia clara; si no, logit máximo
     if elegido is None:
         coherentes = [c for c in candidatos if c["coherente"]]
         pool = coherentes or candidatos
@@ -341,6 +435,37 @@ def _predecir_probando_ambos_tipos(
     return elegido["sena"], elegido["confianza"], detalles, elegido["tipo"]
 
 
+def _buscar_modelo_por_sena(db: Session, sena_esperada: str) -> Optional[int]:
+    sena_upper = sena_esperada.strip().upper()
+
+    candidatos = {sena_upper}
+    if sena_upper in NUMEROS_INVERSO:
+        candidatos.update(NUMEROS_INVERSO[sena_upper])
+    for num, textos in NUMEROS_INVERSO.items():
+        if sena_upper in textos:
+            candidatos.add(num)
+            candidatos.update(textos)
+            break
+
+    modelos_activos = db.query(ModeloIA).filter(
+        ModeloIA.activo == True,
+        ModeloIA.ruta_archivo.isnot(None)
+    ).all()
+
+    for modelo in modelos_activos:
+        if not modelo.clases_json:
+            continue
+        try:
+            clases = json.loads(modelo.clases_json)
+            clases_upper = [c.upper() for c in clases]
+            if any(c in clases_upper for c in candidatos):
+                logger.info(f"[RECO] Modelo encontrado para '{sena_upper}' ({candidatos}): {modelo.nombre}")
+                return modelo.id
+        except Exception:
+            continue
+    return None
+
+
 @router.get("/modelos-activos")
 def listar_modelos_activos(
     db: Session = Depends(obtener_bd),
@@ -406,13 +531,98 @@ def reconocer_secuencia_video(
                 solicitud.categoria_id
             )
 
-        try:
-            if solicitud.modelo_id:
-                reconocedor, modelo_id = obtener_reconocedor_por_modelo(db, solicitud.modelo_id)
+        modelo_id_a_usar = solicitud.modelo_id
+        canary_id_aplicado: Optional[int] = None
+
+        if not modelo_id_a_usar and solicitud.categoria_id:
+            try:
+                from ..servicios.canary import asignar_modelo_a_usuario
+                modelo_canary = asignar_modelo_a_usuario(db, usuario_actual.id, solicitud.categoria_id)
+                if modelo_canary:
+                    modelo_id_a_usar = modelo_canary
+                    canary_id_aplicado = modelo_canary
+                    logger.info(
+                        f"[CANARY] usuario={usuario_actual.id} cat={solicitud.categoria_id} "
+                        f"-> modelo {modelo_canary}"
+                    )
+            except Exception as e:
+                logger.warning(f"[CANARY] Fallo asignacion (se ignora): {e}")
+
+        if not modelo_id_a_usar and solicitud.categoria_id:
+            categoria_resuelta = None
+            cat_dataset = db.query(CategoriaDataset).filter(CategoriaDataset.id == solicitud.categoria_id).first()
+            if cat_dataset and cat_dataset.categoria_id:
+                categoria_resuelta = db.query(Categoria).filter(Categoria.id == cat_dataset.categoria_id).first()
             else:
+                categoria_resuelta = db.query(Categoria).filter(Categoria.id == solicitud.categoria_id).first()
+            if categoria_resuelta and categoria_resuelta.modelo_ia_id:
+                modelo_id_a_usar = categoria_resuelta.modelo_ia_id
+                logger.info(
+                    f"[RECO] Categoría '{categoria_resuelta.nombre}' -> modelo ID={modelo_id_a_usar}"
+                )
+
+        if not modelo_id_a_usar and solicitud.sena_esperada:
+            modelo_id_a_usar = _buscar_modelo_por_sena(db, solicitud.sena_esperada)
+
+        try:
+            if modelo_id_a_usar:
+                logger.info(f"[RECO] Usando modelo ID={modelo_id_a_usar} para sena='{solicitud.sena_esperada}' categoria={solicitud.categoria_id}")
+                reconocedor, modelo_id = obtener_reconocedor_por_modelo(
+                    db, modelo_id_a_usar,
+                    permitir_inactivo=(canary_id_aplicado is not None),
+                )
+            else:
+                logger.info(f"[RECO] No se encontró modelo específico. Usando fallback/ensemble para categoria={solicitud.categoria_id}")
                 reconocedor, modelo_id = obtener_reconocedor(db, solicitud.categoria_id)
         except ValueError as e:
             return _respuesta_fallida(str(e), solicitud.categoria_id)
+
+        modelo_db_check = db.query(ModeloIA).filter(ModeloIA.id == modelo_id).first()
+        if modelo_db_check:
+            version_modelo = modelo_db_check.extractor_version
+            if version_modelo is not None and str(version_modelo) != str(VERSION_SECUENCIAS):
+                logger.warning(f"[RECO] Modelo {modelo_db_check.nombre} obsoleto (extractor v{version_modelo} != v{VERSION_SECUENCIAS}).")
+
+                if modelo_id_a_usar:
+                    logger.error(
+                        f"[RECO] El modelo '{modelo_db_check.nombre}' fue elegido de forma dirigida "
+                        f"(modelo/categoría/seña) y está obsoleto; no se cambia por otro modelo."
+                    )
+                    raise HTTPException(
+                        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                        detail=f"El modelo '{modelo_db_check.nombre}' usa una versión anterior del extractor. Re-entrenar."
+                    )
+
+                modelos_validos = db.query(ModeloIA).filter(
+                    ModeloIA.activo == True,
+                    ModeloIA.id != modelo_id,
+                    ModeloIA.ruta_archivo.isnot(None)
+                ).all()
+
+                fallback_encontrado = None
+                for m in modelos_validos:
+                    if m.extractor_version is None or str(m.extractor_version) == str(VERSION_SECUENCIAS):
+                        fallback_encontrado = m
+                        break
+
+                if fallback_encontrado:
+                    logger.info(f"[RECO] Haciendo fallback al modelo {fallback_encontrado.nombre} (válido).")
+                    modelo_id_a_usar = fallback_encontrado.id
+                    canary_id_aplicado = None
+                    reconocedor, modelo_id = obtener_reconocedor_por_modelo(db, modelo_id_a_usar)
+                    modelo_db_check = fallback_encontrado
+                else:
+                    logger.error("[RECO] No hay modelos compatibles activos.")
+                    raise HTTPException(
+                        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                        detail="Modelo incompatible con la versión actual del extractor. Re-entrenar."
+                    )
+
+        modelo_db_nombre = modelo_db_check.nombre if modelo_db_check else f"id_{modelo_id}"
+        nombre_modelo_metrica = modelo_db_nombre
+
+        aplicar_umbral_clase = umbral_habilitado()
+        umbrales_clase = _umbrales_del_reconocedor(db, reconocedor, modelo_id) if aplicar_umbral_clase else {}
 
         keypoints_cliente: List[np.ndarray] = []
         for frame_data in solicitud.frames:
@@ -422,6 +632,7 @@ def reconocer_secuencia_video(
                     keypoints_cliente.append(fila)
 
         usar_landmarks = len(keypoints_cliente) >= MIN_FRAMES_CON_MANO
+        fuente_keypoints = "cliente" if usar_landmarks else "servidor"
 
         if usar_landmarks:
             resultado_secuencia = reconocedor._resultado_desde_keypoints(keypoints_cliente)
@@ -433,6 +644,7 @@ def reconocer_secuencia_video(
                     frames_validos.append(frame)
 
             if len(frames_validos) < MIN_FRAMES_CON_MANO:
+                registrar_fallo(usuario_actual, fuente_keypoints)
                 return _respuesta_fallida(
                     f"Frames inválidos ({len(frames_validos)}/{MIN_FRAMES_CON_MANO})",
                     solicitud.categoria_id, len(frames_validos)
@@ -442,10 +654,15 @@ def reconocer_secuencia_video(
         frames_exitosos = resultado_secuencia.frames_detectados
 
         if frames_exitosos < MIN_FRAMES_CON_MANO:
+            registrar_fallo(usuario_actual, fuente_keypoints)
             return _respuesta_fallida(
                 f"Frames con mano insuficientes ({frames_exitosos}/{MIN_FRAMES_CON_MANO})",
                 solicitud.categoria_id, frames_exitosos
             )
+
+        resultado_secuencia.secuencia = normalizar_para_sena(
+            np.array(resultado_secuencia.secuencia), solicitud.sena_esperada
+        )
 
         keypoints_secuencia = [
             fila for fila, estado in zip(resultado_secuencia.secuencia, resultado_secuencia.estado)
@@ -455,6 +672,8 @@ def reconocer_secuencia_video(
         tensor = reconocedor._tensor_desde_resultado(resultado_secuencia)
 
         tipo_forzado = (solicitud.tipo_sena or "").strip().upper()
+
+        t_inferencia_inicio = time.perf_counter()
 
         if tipo_forzado in TIPOS_SENA:
             tipo_sena_inicial = tipo_forzado
@@ -473,6 +692,33 @@ def reconocer_secuencia_video(
             )
             tipo_sena = detalles.get("tipo_sena", tipo_sena_inicial)
 
+            if hasattr(reconocedor, "probabilidades") and solicitud.sena_esperada:
+                try:
+                    probs = reconocedor.probabilidades(tensor, tipo_sena)
+                    probs_ajustadas = _aplicar_prior_esperada(probs, reconocedor.clases, solicitud.sena_esperada)
+                    idx_prior = int(np.argmax(probs_ajustadas))
+                    sena_prior = reconocedor.clases[idx_prior]
+                    confianza_prior = float(probs_ajustadas[idx_prior])
+
+                    if sena_prior != sena_detectada:
+                        detalles["reajuste_por_prior"] = {
+                            "antes": sena_detectada,
+                            "despues": sena_prior,
+                            "confianza_antes": round(float(confianza), 4),
+                            "confianza_despues": round(confianza_prior, 4),
+                        }
+                        sena_detectada = sena_prior
+                        confianza = confianza_prior
+                        detalles["alternativas"] = [
+                            {"sena": c, "confianza": float(probs_ajustadas[i])}
+                            for i, c in sorted(
+                                enumerate(reconocedor.clases),
+                                key=lambda x: -probs_ajustadas[x[0]]
+                            )[:5]
+                        ]
+                except Exception as e:
+                    logger.debug(f"No se pudo aplicar prior: {e}")
+
         else:
             movimiento = _movimiento_manos(solicitud.frames)
             sena_detectada, confianza, detalles, tipo_sena = _predecir_probando_ambos_tipos(
@@ -480,7 +726,10 @@ def reconocer_secuencia_video(
             )
             tipo_sena_inicial = "AUTO"
 
+        t_inferencia = time.perf_counter() - t_inferencia_inicio
+
         if not sena_detectada or sena_detectada == "desconocido":
+            registrar_fallo(usuario_actual, fuente_keypoints)
             return _respuesta_fallida(
                 detalles.get("error") or "No se pudo reconocer la seña",
                 solicitud.categoria_id, frames_exitosos
@@ -511,10 +760,11 @@ def reconocer_secuencia_video(
             "reevaluado": detalles.get("reevaluado", False),
             "diagnostico_auto": detalles.get("diagnostico_auto"),
             "num_frames_procesados": frames_exitosos,
-            "num_frames_usados_prediccion": detalles.get("num_frames_usado", reconocedor.num_frames),
+            "num_frames_usados_prediccion": detalles.get("num_frame_usado", detalles.get("num_frames_usado", reconocedor.num_frames)),
             "tiempo_procesamiento_ms": round(processing_time * 1000, 2),
+            "tiempo_inferencia_ms": round(t_inferencia * 1000, 2),
             "fps": round(num_frames_recibidos / processing_time, 2) if processing_time > 0 else 0,
-            "fuente_keypoints": "cliente" if usar_landmarks else "servidor",
+            "fuente_keypoints": fuente_keypoints,
             "alternativas": alternativas_filtradas,
             "modelo_usado": {
                 "modelo_id": modelo_id,
@@ -525,23 +775,113 @@ def reconocer_secuencia_video(
                 "ensemble": detalles.get("modelos_ensemble"),
                 "seleccion_manual": bool(solicitud.modelo_id),
             },
-            "timestamp": datetime.now().isoformat()
+            "timestamp": datetime.now().isoformat(),
+            "canary": (
+                {"aplicado": True, "modelo_id": canary_id_aplicado}
+                if canary_id_aplicado else {"aplicado": False}
+            )
         }
+
+        if aplicar_umbral_clase:
+            supera, umbral_clase = supera_umbral(umbrales_clase, sena_detectada, confianza_validada)
+            if not supera:
+                logger.info(f"Umbral clase '{sena_detectada}': "
+                            f"{confianza_validada:.2f} < {umbral_clase}")
+                try:
+                    registrar_fallo(usuario_actual, fuente_keypoints)
+                    registrar_reconocimiento(
+                        usuario_actual, tipo_sena, fuente_keypoints, processing_time, t_inferencia,
+                        _canonica(solicitud.sena_esperada), _canonica(sena_detectada),
+                        modelo=nombre_modelo_metrica, confianza=confianza_validada, rechazado=True
+                    )
+                except Exception as e:
+                    logger.warning(f"No se pudo registrar el fallo por umbral: {e}", exc_info=True)
+                resultado["rechazo_por_umbral"] = {
+                    "sena_candidata": sena_detectada,
+                    "umbral": umbral_clase,
+                }
+                resultado["sena_detectada"] = ""
+                resultado["texto_traducido"] = ""
+                resultado["calidad"] = "muy_baja"
+                resultado["mensaje"] = "Confianza insuficiente"
+                return {"exito": False, "mensaje": "Confianza insuficiente", "datos": resultado}
+
+        try:
+            registrar_reconocimiento(
+                usuario_actual,
+                tipo_sena,
+                fuente_keypoints,
+                processing_time,
+                t_inferencia,
+                _canonica(solicitud.sena_esperada),
+                _canonica(sena_detectada),
+                modelo=nombre_modelo_metrica,
+                confianza=confianza_validada,
+                rechazado=False
+            )
+        except Exception as e:
+            logger.warning(f"No se pudo registrar la métrica de reconocimiento: {e}", exc_info=True)
 
         logger.info(
             f"Reconocimiento [Cat:{solicitud.categoria_id}] [Modelo:{modelo_id}"
             f"{' (manual)' if solicitud.modelo_id else ''}] "
             f"[keypoints={resultado['fuente_keypoints']}] [ensemble={es_ensemble}]: {sena_detectada} "
-            f"({confianza_validada * 100:.1f}%) - Modo: {tipo_sena}"
+            f"({confianza_validada * 100:.1f}%) - Modo: {tipo_sena} "
+            f"[total={processing_time * 1000:.0f}ms inferencia={t_inferencia * 1000:.0f}ms]"
         )
 
         return {"exito": True, "mensaje": "Reconocimiento completado", "datos": resultado}
 
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Error en reconocimiento: {e}", exc_info=True)
         return _respuesta_fallida(
             "Error en el reconocimiento", solicitud.categoria_id, errores=[f"Error interno: {e}"]
         )
+
+
+@router.post("/precalentar", response_model=Dict[str, Any])
+def precalentar_modelos(
+    solicitud: SolicitudPrecalentar = SolicitudPrecalentar(),
+    db: Session = Depends(obtener_bd),
+    usuario_actual: Usuario = Depends(obtener_usuario_actual)
+):
+    try:
+        resultado = precalentar_modelos_activos(db, solicitud.categoria_id)
+        return {"exito": True, "mensaje": "Modelos precalentados", "datos": resultado}
+    except Exception as e:
+        logger.warning(f"Error precalentando modelos: {e}", exc_info=True)
+        return {"exito": False, "mensaje": f"Error: {e}", "datos": {}}
+
+
+@router.get("/senas-una-mano", response_model=Dict[str, Any])
+def obtener_senas_una_mano(
+    usuario_actual: Usuario = Depends(obtener_usuario_actual)
+):
+    return {"exito": True, "datos": {"senas": listar_senas_una_mano()}}
+
+
+@router.post("/metricas-cliente")
+def registrar_metricas_cliente(
+    metrica: MetricaCliente,
+    usuario_actual: Usuario = Depends(obtener_usuario_actual)
+):
+    try:
+        modo = (metrica.modo or "").strip().upper()
+        if modo not in TIPOS_SENA:
+            modo = "DINAMICA"
+
+        registrar_percibido(
+            usuario_actual,
+            modo,
+            metrica.t_total_ms / 1000,
+            metrica.correcto,
+        )
+        return {"exito": True}
+    except Exception as e:
+        logger.error(f"Error registrando métrica de cliente: {e}", exc_info=True)
+        return {"exito": False}
 
 
 @router.get("/info-modelo")

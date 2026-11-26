@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional, Tuple
 
 from fastapi import Depends, HTTPException, Request, Response, status
+from fastapi.concurrency import run_in_threadpool
 from jose import JWTError, jwt
 from passlib.context import CryptContext
 from sqlalchemy import or_
@@ -21,8 +22,11 @@ from ..modelos.sesion_usuario import SesionUsuario
 logger = logging.getLogger("signafree.seguridad")
 
 contexto_password = CryptContext(
-    schemes=["bcrypt"],
+    schemes=["argon2", "bcrypt"],
     deprecated="auto",
+    argon2__memory_cost=65536,
+    argon2__time_cost=3,
+    argon2__parallelism=4,
     bcrypt__rounds=configuracion.bcrypt_rounds,
 )
 
@@ -43,13 +47,15 @@ def _prehash_password(password: str) -> str:
     return hashlib.sha256(password.encode("utf-8")).hexdigest()
 
 
-def obtener_hash_password(password: str) -> str:
-    return contexto_password.hash(_prehash_password(password))
+async def obtener_hash_password(password: str) -> str:
+    return await run_in_threadpool(contexto_password.hash, _prehash_password(password))
 
 
-def verificar_password(password_plano: str, password_hash: str) -> bool:
+async def verificar_password(password_plano: str, password_hash: str) -> bool:
     try:
-        return contexto_password.verify(_prehash_password(password_plano), password_hash)
+        return await run_in_threadpool(
+            contexto_password.verify, _prehash_password(password_plano), password_hash
+        )
     except Exception:
         return False
 
@@ -57,8 +63,8 @@ def verificar_password(password_plano: str, password_hash: str) -> bool:
 _HASH_FALSO = contexto_password.hash(_prehash_password("hash-falso-para-igualar-tiempos"))
 
 
-def verificar_password_falso(password_plano: str) -> None:
-    verificar_password(password_plano, _HASH_FALSO)
+async def verificar_password_falso(password_plano: str) -> None:
+    await verificar_password(password_plano, _HASH_FALSO)
 
 
 def _ahora() -> datetime:
@@ -307,7 +313,6 @@ def obtener_usuario_actual(
     payload: dict = Depends(verificar_token),
     bd: Session = Depends(obtener_bd),
 ) -> Usuario:
-    # Por defecto la sesión corre como rol_bd_auth: puede leer sesiones_usuario, usuarios y roles.
     sesion = bd.get(SesionUsuario, payload["_sesion_id"])
     if (
         not sesion
@@ -325,7 +330,6 @@ def obtener_usuario_actual(
         logger.warning("Intento de acceso con usuario inactivo: usuario_id=%s", usuario.id)
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Usuario inactivo")
 
-    # A partir de aquí la sesión pasa al rol de BD del usuario (usuario / admin / rol_app_*)
     fijar_contexto_bd(bd, usuario.rol.codigo, usuario.id)
 
     request.state.sesion_id = sesion.id

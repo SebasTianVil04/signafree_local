@@ -1,0 +1,123 @@
+<main class="deletreo-container">
+    <header class="encabezado" *ngIf="!modoGuiado">
+        <h1><i class="bi bi-hand-index-thumb" aria-hidden="true"></i> Práctica de Deletreo</h1>
+        <p>Aprende a deletrear tu nombre en Lengua de Señas Peruana</p>
+    </header>
+
+    <div *ngIf="error" class="alerta alerta-error" role="alert">
+        <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+        <span>{{ error }}</span>
+        <button type="button" aria-label="Cerrar alerta" (click)="error = null"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+    </div>
+
+    <section class="card setup" *ngIf="!modoGuiado">
+        <h2><i class="bi bi-pencil-square" aria-hidden="true"></i> ¿Qué nombre quieres practicar?</h2>
+        <input type="text" [(ngModel)]="nombreObjetivo" placeholder="Ej. LEO" maxlength="20"
+            aria-label="Nombre a practicar" (keyup.enter)="iniciarPractica()" />
+        <button type="button" class="btn btn-primario" (click)="iniciarPractica()">
+            <i class="bi bi-play-circle" aria-hidden="true"></i> Comenzar práctica
+        </button>
+    </section>
+
+    <ng-container *ngIf="modoGuiado">
+
+        <section class="card guia">
+            <div class="guia-header">
+                <button type="button" class="btn btn-secundario btn-sm btn-volver" (click)="salirModoGuiado()">
+                    <i class="bi bi-arrow-left" aria-hidden="true"></i> Volver
+                </button>
+                <div class="guia-titulo">
+                    <h1><i class="bi bi-hand-index-thumb" aria-hidden="true"></i> Práctica de Deletreo</h1>
+                    <p>Aprende a deletrear tu nombre en Lengua de Señas Peruana</p>
+                </div>
+                <h2 class="guia-nombre">Práctica: {{ nombreObjetivo }}</h2>
+            </div>
+            <div class="letras-guia">
+                <div *ngFor="let letra of letrasObjetivo; let i = index" class="letra-tarjeta"
+                    [class.completada]="i < letraActualIndex" [class.actual]="i === letraActualIndex && !completado">
+                    <img [src]="rutaImagen(letra)" [alt]="'Seña de la letra ' + letra" />
+                    <span class="letra-texto">{{ letra }}</span>
+                </div>
+            </div>
+        </section>
+
+        <div *ngIf="avisoSiguiente" class="alerta alerta-exito" role="status" aria-live="polite">
+            <i class="bi bi-camera-video" aria-hidden="true"></i>
+            <span>{{ avisoSiguiente }}</span>
+        </div>
+
+        <section class="card camara-card" *ngIf="!completado">
+
+            <div class="instrucciones-practica" *ngIf="!practicaEnCurso">
+                <h3>Letra {{ letraActualIndex + 1 }} de {{ letrasObjetivo.length }}</h3>
+                <p class="letra-grande">{{ letraActual }}</p>
+                <p>Realiza la seña de la letra <strong>{{ letraActual }}</strong></p>
+                <p class="requisitos">
+                    <i class="bi bi-bullseye" aria-hidden="true"></i>
+                    Precisión mínima: {{ (precisionMinima * 100).toFixed(0) }}%
+                </p>
+                <button type="button" class="btn btn-primario" (click)="iniciarCamara()">
+                    <i class="bi bi-camera-video" aria-hidden="true"></i> Activar cámara y practicar
+                </button>
+            </div>
+
+            <div class="area-reconocimiento" *ngIf="practicaEnCurso">
+                <h3>Letra {{ letraActualIndex + 1 }} de {{ letrasObjetivo.length }}: <strong>{{ letraActual }}</strong></h3>
+                <app-camara-reconocimiento
+                    #camara
+                    [senaObjetivo]="letraActual"
+                    [categoriaId]="categoriaId"
+                    [umbralConfianza]="precisionMinima"
+                    (resultadoEmitido)="procesarResultado($event)">
+                </app-camara-reconocimiento>
+            </div>
+
+            <div class="resultado-respuesta incorrecta" *ngIf="practicaEnCurso && mostrarRespuesta" role="status" aria-live="polite">
+                <div class="icono-resultado">
+                    <i class="bi bi-x-circle" aria-hidden="true"></i>
+                </div>
+                <h3>Intenta de nuevo</h3>
+
+                <p *ngIf="ultimaSenaDetectada">Seña detectada: <strong>{{ ultimaSenaDetectada }}</strong></p>
+                <p class="mensaje-feedback">{{ mensajeFeedback }}</p>
+
+                <div class="acciones">
+                    <button type="button" class="btn btn-primario" (click)="reintentar()">
+                        <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Intentar de nuevo
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <section class="card resultado-final" *ngIf="completado">
+            <div class="icono-trofeo">
+                <i class="bi bi-trophy-fill" aria-hidden="true"></i>
+            </div>
+            <h2>¡Completaste "{{ nombreObjetivo }}"!</h2>
+            <div class="estadisticas">
+                <div class="estadistica">
+                    <span class="estadistica-valor">{{ aciertos }}/{{ letrasObjetivo.length }}</span>
+                    <span class="estadistica-etiqueta">Letras correctas</span>
+                </div>
+                <div class="estadistica">
+                    <span class="estadistica-valor">{{ intentos }}</span>
+                    <span class="estadistica-etiqueta">Intentos totales</span>
+                </div>
+            </div>
+            <div class="acciones">
+                <button type="button" class="btn btn-secundario" *ngIf="vozDisponible" [disabled]="hablando"
+                    (click)="hablarNombre()">
+                    <i class="bi bi-volume-up-fill" aria-hidden="true"></i>
+                    {{ hablando ? 'Reproduciendo...' : 'Escuchar nombre' }}
+                </button>
+                <button type="button" class="btn btn-secundario" (click)="reiniciarPractica()">
+                    <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Practicar de nuevo
+                </button>
+                <button type="button" class="btn btn-primario" (click)="salirModoGuiado()">
+                    <i class="bi bi-pencil-square" aria-hidden="true"></i> Otro nombre
+                </button>
+            </div>
+        </section>
+
+    </ng-container>
+</main>

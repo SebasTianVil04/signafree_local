@@ -40,7 +40,12 @@
             ],
             "assets": [
               "src/favicon.ico",
-              "src/assets"
+              "src/assets",
+              {
+                "glob": "*.{js,wasm,data,binarypb,tflite}",
+                "input": "node_modules/@mediapipe/hands",
+                "output": "/assets/mediapipe/hands/"
+              }
             ],
             "styles": [
               "src/styles.scss",
@@ -68,13 +73,13 @@
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "6mb",
-                  "maximumError": "10mb"
+                  "maximumWarning": "12mb",
+                  "maximumError": "16mb"
                 },
                 {
                   "type": "anyComponentStyle",
-                  "maximumWarning": "24kb",
-                  "maximumError": "40kb"
+                  "maximumWarning": "32kb",
+                  "maximumError": "48kb"
                 }
               ],
               "optimization": {

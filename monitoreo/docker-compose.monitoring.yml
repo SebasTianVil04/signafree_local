@@ -1,0 +1,101 @@
+networks:
+  mon-net:
+    driver: bridge
+  signafree-net:
+    external: true
+    name: signafree-local_default
+
+services:
+  prometheus:
+    image: prom/prometheus:v2.53.0
+    container_name: mon-prometheus
+    mem_limit: 512m
+    memswap_limit: 512m
+    volumes:
+      - ./prometheus:/etc/prometheus:ro
+      - prometheus-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=7d'
+      - '--query.max-concurrency=2'
+      - '--web.enable-lifecycle'
+    ports:
+      - "127.0.0.1:19090:9090"
+    networks:
+      - mon-net
+      - signafree-net
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.1.0
+    container_name: mon-grafana
+    mem_limit: 256m
+    memswap_limit: 256m
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_DATABASE_WAL=false
+      - GF_INSTALL_PLUGINS=
+      - GF_SMTP_ENABLED=true
+      - GF_SMTP_HOST=smtp.gmail.com:587
+      - GF_SMTP_USER=andervilchez1704@gmail.com
+      - GF_SMTP_PASSWORD=ztgrewftchqptxwr
+      - GF_SMTP_FROM_ADDRESS=andervilchez1704@gmail.com
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+    ports:
+      - "127.0.0.1:13000:3000"
+    networks:
+      - mon-net
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    container_name: mon-cadvisor
+    mem_limit: 128m
+    memswap_limit: 128m
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    privileged: true
+    devices:
+      - /dev/kmsg
+    networks:
+      - mon-net
+    restart: unless-stopped
+
+  postgres-exporter:
+    image: quay.io/prometheuscommunity/postgres-exporter:v0.15.0
+    container_name: mon-postgres-exporter
+    mem_limit: 64m
+    memswap_limit: 64m
+    environment:
+      DATA_SOURCE_NAME: "postgresql://signafree:cambiar_en_env@signafree-local-db-1:5432/signafree?sslmode=disable"
+    networks:
+      - mon-net
+      - signafree-net
+    restart: unless-stopped
+
+  blackbox-exporter:
+    image: prom/blackbox-exporter:v0.25.0
+    container_name: mon-blackbox-exporter
+    mem_limit: 64m
+    memswap_limit: 64m
+    volumes:
+      - ./blackbox:/config:ro
+    command:
+      - '--config.file=/config/blackbox.yml'
+    networks:
+      - mon-net
+      - signafree-net
+    restart: unless-stopped
+
+volumes:
+  prometheus-data:
+  grafana-data:

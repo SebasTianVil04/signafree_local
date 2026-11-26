@@ -20,10 +20,9 @@ from app.servicios.extractor_secuencias import (
     ResultadoSecuencia,
     crear_detector_manos,
     landmarks_de_frame,
+    construir_secuencia,
     extraer_secuencia_landmarks,
-    secuencia_desde_frames,
     secuencia_desde_keypoints,
-    normalizar_fila,
 )
 from app.utilidades.normalizar_manos import normalizar_una_mano
 
@@ -36,25 +35,20 @@ def _variantes_tta(secuencia: np.ndarray) -> List[np.ndarray]:
     n = len(secuencia)
     if n >= 4:
         shift = max(1, n // 10)
-        variantes.append(np.roll(secuencia, shift=shift, axis=0))
-        variantes.append(np.roll(secuencia, shift=-shift, axis=0))
+        adelante = np.concatenate([secuencia[shift:], np.repeat(secuencia[-1:], shift, axis=0)])
+        atras = np.concatenate([np.repeat(secuencia[:1], shift, axis=0), secuencia[:-shift]])
+        variantes.append(adelante)
+        variantes.append(atras)
 
-    angulos = [-3.0, 3.0]
-    for grados in angulos:
+    for grados in (-3.0, 3.0):
         a = np.deg2rad(grados)
         c, s = float(np.cos(a)), float(np.sin(a))
-        v = secuencia.copy()
-        for i in range(len(v)):
-            frame = v[i]
-            for slot in range(2):
-                ini, fin = slot * 63, slot * 63 + 63
-                mano = frame[ini:fin].reshape(21, 3).copy()
-                x = mano[:, 0].copy()
-                y = mano[:, 1].copy()
-                mano[:, 0] = x * c - y * s
-                mano[:, 1] = x * s + y * c
-                frame[ini:fin] = mano.flatten()
-            v[i] = frame
+        v = np.ascontiguousarray(secuencia.copy())
+        manos = v.reshape(n, 2, 21, 3)
+        x = manos[..., 0].copy()
+        y = manos[..., 1].copy()
+        manos[..., 0] = x * c - y * s
+        manos[..., 1] = x * s + y * c
         variantes.append(v)
 
     return variantes
@@ -77,7 +71,9 @@ class ServicioReconocimiento:
         self.device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
         self.enable_amp = torch.cuda.is_available()
         self.usar_tta = True
-        self.temperatura = 0.4
+        self.temperatura = 1.0
+        self.confianza_minima = 0.60
+        self.margen_minimo = 0.15
 
         self._hands_frame = crear_detector_manos(
             estatico=True,
@@ -107,6 +103,23 @@ class ServicioReconocimiento:
             logger.info(f"Usando modelo más reciente: {ruta_modelo}")
 
         self.cargar_modelo(ruta_modelo)
+
+    def cerrar(self):
+        hands = getattr(self, '_hands_frame', None)
+        if hands is None:
+            return
+        try:
+            with self._lock_hands:
+                hands.close()
+        except Exception as e:
+            logger.warning(f"No se pudo cerrar el detector de manos: {e}")
+        self._hands_frame = None
+
+    def __del__(self):
+        try:
+            self.cerrar()
+        except Exception:
+            pass
 
     def cargar_modelo(self, ruta_modelo: str):
         try:
@@ -159,7 +172,7 @@ class ServicioReconocimiento:
                 fila, presencia = landmarks_de_frame(frame, self._hands_frame)
             if not presencia.any():
                 return None
-            return normalizar_fila(fila)
+            return fila.astype(np.float32)
         except Exception as e:
             logger.warning(f"Error extrayendo keypoints: {e}")
             return None
@@ -175,7 +188,28 @@ class ServicioReconocimiento:
         return secuencia_desde_keypoints(keypoints_list, self.num_frames)
 
     def _resultado_desde_frames(self, frames_list: List[np.ndarray]) -> ResultadoSecuencia:
-        return secuencia_desde_frames(frames_list, self.num_frames)
+        filas: List[np.ndarray] = []
+        presencias: List[np.ndarray] = []
+
+        with self._lock_hands:
+            for frame in frames_list:
+                if frame is None:
+                    continue
+                fila, presencia = landmarks_de_frame(frame, self._hands_frame)
+                filas.append(fila)
+                presencias.append(presencia)
+
+        if not filas:
+            return construir_secuencia(
+                np.zeros((0, 126), dtype=np.float32),
+                np.zeros((0, 2), dtype=bool),
+                self.num_frames, 8, 30.0, 0,
+            )
+
+        return construir_secuencia(
+            np.array(filas, dtype=np.float32), np.array(presencias, dtype=bool),
+            self.num_frames, 8, 30.0, len(filas),
+        )
 
     def _analizar_video(self, ruta_video: str, sena_esperada: str = None) -> Tuple[ResultadoSecuencia, str]:
         if not os.path.exists(ruta_video):
@@ -234,7 +268,7 @@ class ServicioReconocimiento:
             outputs = self._ejecutar_forward(tensor, tipos_batch)
 
             temperatura = max(0.05, min(1.0, float(self.temperatura)))
-            scaled = outputs / temperatura
+            scaled = outputs.float() / temperatura
 
             probs = F.softmax(scaled, dim=1)
 
@@ -256,13 +290,19 @@ class ServicioReconocimiento:
 
         if usar_tta_aqui and tensor_keypoints.shape[0] == 1:
             variantes = _variantes_tta(tensor_keypoints[0].cpu().numpy())
-            acumulado = np.zeros(len(self.clases), dtype=np.float64)
-            for v in variantes:
-                t = torch.from_numpy(v).float().unsqueeze(0).to(self.device)
-                acumulado += self._predecir_tensor(t, tipo_sena)[0]
-            return (acumulado / len(variantes)).astype(np.float32)
+            lote = torch.from_numpy(np.stack(variantes)).float().to(self.device)
+            probs = self._predecir_tensor(lote, tipo_sena)
+            return probs.mean(axis=0).astype(np.float32)
 
         return self._predecir_tensor(tensor_keypoints, tipo_sena)[0]
+
+    def _es_ambigua(self, probabilidades: np.ndarray, confianza: float) -> bool:
+        if confianza < self.confianza_minima:
+            return True
+        if len(probabilidades) < 2:
+            return False
+        top2 = np.sort(probabilidades)[-2:]
+        return float(top2[1] - top2[0]) < self.margen_minimo
 
     def predecir(self, tensor_keypoints: torch.Tensor, tipo_sena: str = None,
                  sena_esperada: str = None) -> Tuple[str, float, Dict]:
@@ -309,6 +349,12 @@ class ServicioReconocimiento:
                 "normalizacion_una_mano": self.normalizacion_una_mano
             }
 
+            if self._es_ambigua(probabilities_np, confianza):
+                detalles["rechazada"] = True
+                detalles["sena_descartada"] = sena_detectada
+                return "desconocido", confianza, detalles
+
+            detalles["rechazada"] = False
             return sena_detectada, confianza, detalles
         except Exception as e:
             logger.error(f"Error en predicción: {e}")
@@ -395,6 +441,8 @@ class ServicioReconocimiento:
             "amp_enabled": self.enable_amp,
             "tta_habilitado": self.usar_tta,
             "temperatura": self.temperatura,
+            "confianza_minima": self.confianza_minima,
+            "margen_minimo": self.margen_minimo,
             "ultima_actualizacion": datetime.now().isoformat()
         }
 

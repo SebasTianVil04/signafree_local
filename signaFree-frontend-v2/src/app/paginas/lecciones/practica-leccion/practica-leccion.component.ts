@@ -8,6 +8,7 @@ import { LeccionesService } from '../../../servicios/lecciones.service';
 import { ClasesService } from '../../../servicios/clase.service';
 import { PracticaService } from '../../../servicios/practica.service';
 import { ProgresoService } from '../../../servicios/progreso.service';
+import { HandDetectionService } from '../../../servicios/hand-detection.service';
 import { convertirLeccionServicio, Leccion } from '../../../modelos/leccion.model';
 
 @Component({
@@ -41,6 +42,7 @@ export class PracticaLeccionComponent implements OnInit, OnDestroy {
 
   ultimaPrecision: number = 0;
   ultimaSenaDetectada: string = '';
+  ultimoTiempoIntento: number = 0;
   mensajeFeedback: string = '';
   respuestasCorrectas = 0;
   respuestasIncorrectas = 0;
@@ -55,10 +57,18 @@ export class PracticaLeccionComponent implements OnInit, OnDestroy {
     private clasesService: ClasesService,
     private practicaService: PracticaService,
     private progresoService: ProgresoService,
+    private handDetectionService: HandDetectionService,
     private queryClient: QueryClient
   ) { }
 
   ngOnInit(): void {
+    const precargar = () => this.handDetectionService.precargar().catch(() => { });
+    if ('requestIdleCallback' in window) {
+      (window as any).requestIdleCallback(precargar);
+    } else {
+      setTimeout(precargar, 0);
+    }
+
     this.route.params.subscribe(params => {
       const id = +params['id'];
       if (id) {
@@ -74,6 +84,11 @@ export class PracticaLeccionComponent implements OnInit, OnDestroy {
     if (this.intervaloTiempo) {
       clearInterval(this.intervaloTiempo);
     }
+  }
+
+  get precisionMinimaEfectiva(): number {
+    const valor = Number(this.claseActual?.precision_minima);
+    return Number.isFinite(valor) && valor > 0 && valor <= 1 ? valor : 0.80;
   }
 
   cargarLeccion(id: number): void {
@@ -236,22 +251,23 @@ export class PracticaLeccionComponent implements OnInit, OnDestroy {
     this.mostrarRespuesta = true;
 
     const senaDetectadaRaw = (resultado?.sena_reconocida ?? '').toString().trim();
-    const senaEsperadaRaw  = (this.senaEsperada ?? '').toString().trim();
+    const senaEsperadaRaw = (this.senaEsperada ?? '').toString().trim();
 
     const senaDetectadaNorm = this.normalizarSena(senaDetectadaRaw);
-    const senaEsperadaNorm  = this.normalizarSena(senaEsperadaRaw);
+    const senaEsperadaNorm = this.normalizarSena(senaEsperadaRaw);
 
     let precision = Number(resultado?.precision);
     if (isNaN(precision)) precision = 0;
     if (precision > 1) precision = precision / 100;
 
-    const precisionMinima = Number(this.claseActual?.precision_minima ?? 0.8) || 0.8;
+    const precisionMinima = this.precisionMinimaEfectiva;
 
     const senaCoincide = senaDetectadaNorm !== '' && senaDetectadaNorm === senaEsperadaNorm;
     const precisionSuficiente = precision >= precisionMinima;
 
     this.ultimaPrecision = precision;
     this.ultimaSenaDetectada = senaDetectadaRaw;
+    this.ultimoTiempoIntento = Number(resultado?.tiempo) || 0;
     this.respuestaCorrecta = senaCoincide && precisionSuficiente;
 
     if (!senaCoincide) {
@@ -268,7 +284,7 @@ export class PracticaLeccionComponent implements OnInit, OnDestroy {
         resultado?.mensaje || '¡Bien hecho! Seña y precisión correctas.';
     }
 
-    if (!this.respuestaCorrecta) {
+    if (!this.respuestaCorrecta && !senaCoincide) {
       this.ultimaPrecision = 0;
     }
 
@@ -280,7 +296,7 @@ export class PracticaLeccionComponent implements OnInit, OnDestroy {
 
     const practicaData = {
       precision: this.respuestaCorrecta ? this.ultimaPrecision : 0,
-      tiempo_practica: this.tiempoTranscurrido,
+      tiempo_practica: this.ultimoTiempoIntento,
       sena_reconocida: this.ultimaSenaDetectada,
       es_exitoso: this.respuestaCorrecta
     };
@@ -309,7 +325,7 @@ export class PracticaLeccionComponent implements OnInit, OnDestroy {
             this.respuestasIncorrectas++;
           }
         },
-        error: (err) => {
+        error: () => {
           this.registrarPracticaBasica();
         }
       });
@@ -325,11 +341,11 @@ export class PracticaLeccionComponent implements OnInit, OnDestroy {
       leccion_id: this.leccion.id,
       sena_detectada: this.ultimaSenaDetectada,
       confianza: this.ultimaPrecision,
-      tiempo_empleado: this.tiempoTranscurrido
+      tiempo_empleado: this.ultimoTiempoIntento
     };
 
     this.practicaService.registrarPractica(practica).subscribe({
-      next: (resultado) => {
+      next: () => {
         if (this.respuestaCorrecta) {
           this.respuestasCorrectas++;
           const puntosBase = this.leccion?.puntos_base || 10;
@@ -341,7 +357,7 @@ export class PracticaLeccionComponent implements OnInit, OnDestroy {
           this.respuestasIncorrectas++;
         }
       },
-      error: (err) => { }
+      error: () => { }
     });
   }
 
@@ -356,12 +372,12 @@ export class PracticaLeccionComponent implements OnInit, OnDestroy {
       leccion_id: this.leccion.id,
       sena_detectada: this.ultimaSenaDetectada,
       confianza: this.ultimaPrecision,
-      tiempo_empleado: this.tiempoTranscurrido
+      tiempo_empleado: this.ultimoTiempoIntento
     };
 
     this.practicaService.registrarPractica(practica).subscribe({
-      next: (resultado) => { },
-      error: (err) => { }
+      next: () => { },
+      error: () => { }
     });
   }
 
@@ -370,6 +386,7 @@ export class PracticaLeccionComponent implements OnInit, OnDestroy {
     this.mostrarRespuesta = false;
     this.ultimaPrecision = 0;
     this.ultimaSenaDetectada = '';
+    this.ultimoTiempoIntento = 0;
     this.respuestaCorrecta = false;
     this.mensajeFeedback = '';
   }
@@ -385,6 +402,7 @@ export class PracticaLeccionComponent implements OnInit, OnDestroy {
     this.mostrarRespuesta = false;
     this.ultimaPrecision = 0;
     this.ultimaSenaDetectada = '';
+    this.ultimoTiempoIntento = 0;
     this.respuestaCorrecta = false;
     this.mensajeFeedback = '';
 
@@ -418,6 +436,7 @@ export class PracticaLeccionComponent implements OnInit, OnDestroy {
     this.respuestaCorrecta = false;
     this.ultimaPrecision = 0;
     this.ultimaSenaDetectada = '';
+    this.ultimoTiempoIntento = 0;
     this.mensajeFeedback = '';
     this.tiempoTranscurrido = 0;
     this.iniciarTemporizador();

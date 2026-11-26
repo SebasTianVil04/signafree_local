@@ -40,9 +40,6 @@ def requiere_permiso(codigo_permiso: str):
     def dependencia(usuario_actual: Usuario = Depends(obtener_usuario_actual)) -> Usuario:
         _verificar_cuenta_activa(usuario_actual)
 
-        if usuario_actual.es_admin:
-            return usuario_actual
-
         if codigo_permiso not in _codigos_permisos(usuario_actual):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
@@ -57,9 +54,6 @@ def requiere_alguno(*codigos_permiso: str):
     def dependencia(usuario_actual: Usuario = Depends(obtener_usuario_actual)) -> Usuario:
         _verificar_cuenta_activa(usuario_actual)
 
-        if usuario_actual.es_admin:
-            return usuario_actual
-
         if not _codigos_permisos(usuario_actual).intersection(codigos_permiso):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
@@ -73,9 +67,6 @@ def requiere_alguno(*codigos_permiso: str):
 def requiere_todos(*codigos_permiso: str):
     def dependencia(usuario_actual: Usuario = Depends(obtener_usuario_actual)) -> Usuario:
         _verificar_cuenta_activa(usuario_actual)
-
-        if usuario_actual.es_admin:
-            return usuario_actual
 
         faltantes = set(codigos_permiso) - _codigos_permisos(usuario_actual)
         if faltantes:

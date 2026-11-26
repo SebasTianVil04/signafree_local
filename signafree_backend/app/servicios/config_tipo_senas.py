@@ -6,7 +6,7 @@ import cv2
 import numpy as np
 from typing import Dict, Any, List, Optional, Set, Tuple
 from datetime import datetime
-
+from app.servicios import catalogo_categorias as _catalogo
 
 def redimensionar_manteniendo_aspecto(frame: np.ndarray, tamano: Tuple[int, int] = (224, 224)) -> np.ndarray:
     if frame is None or frame.size == 0:
@@ -89,14 +89,22 @@ CONFIG_SENAS = {
 
 LETRAS_CON_MOVIMIENTO = {'j', 'z', 'ñ'}
 
+NOMBRES_NUMEROS_TEXTO = {
+    'cero', 'zero', 'uno', 'un', 'one',
+    'dos', 'two', 'tres', 'three', 'cuatro', 'four',
+    'cinco', 'five', 'seis', 'six', 'siete', 'seven',
+    'ocho', 'eight', 'nueve', 'nine', 'diez', 'ten',
+}
+
 SENAS_ESTATICAS = {
     'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'k', 'l', 'm',
     'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y',
     '0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
-}
+} | NOMBRES_NUMEROS_TEXTO
 
 SENAS_VERIFICADAS_DINAMICAS = {
     'doctor', 'hospital', 'beber', 'dentista', 'abogado', 'ayuda',
+    'ayudar', 'yo le ayudo',
     'hola', 'gracias', 'si', 'no', 'casa', 'agua', 'comida', 'baño',
     'familia', 'amigo', 'trabajo', 'escuela', 'dinero',
     'por favor', 'de nada', 'lo siento', 'bien', 'mal', 'adios',
@@ -147,8 +155,8 @@ CONFUSIONES_COMUNES = {
     'Z': ['2', 'N', '7', 'J', '1'],
     '0': ['O', 'C', 'Q', 'G', 'E'],
     '1': ['I', 'L', 'J', 'B', 'D', 'T', '7', 'Z'],
-    '2': ['V', 'U', 'N', 'Z', 'K', 'Q'],
-    '3': ['E', 'M', 'C', 'W', 'A'],
+    '2': ['V', 'U', 'N', 'Z', 'K', 'Q', '3'],
+    '3': ['E', 'M', 'C', 'W', 'A', '2'],
     '4': ['Y', 'X', 'B', 'K'],
     '5': ['S', 'A', '8'],
     '6': ['G', 'Q', 'W'],
@@ -157,7 +165,9 @@ CONFUSIONES_COMUNES = {
     '9': ['F', 'P', 'R', 'G'],
     'HOLA': ['GRACIAS', 'POR FAVOR', 'ADIOS'],
     'GRACIAS': ['HOLA', 'POR FAVOR', 'DE NADA'],
-    'AYUDA': ['POR FAVOR', 'SOS', 'SOCORRO', 'AUXILIO'],
+    'AYUDA': ['POR FAVOR', 'SOS', 'SOCORRO', 'AUXILIO', 'AYUDAR', 'YO LE AYUDO'],
+    'AYUDAR': ['BEBER', 'YO LE AYUDO', 'AYUDA'],
+    'YO LE AYUDO': ['AYUDAR', 'BEBER', 'AYUDA'],
     'SI': ['NO', 'BIEN'],
     'NO': ['SI', 'MAL'],
     'BIEN': ['MAL', 'SI', 'GRACIAS'],
@@ -173,7 +183,7 @@ CONFUSIONES_COMUNES = {
     'COMIDA': ['AGUA'],
     'DOCTOR': ['HOSPITAL', 'AMBULANCIA', 'ACCIDENTE'],
     'HOSPITAL': ['DOCTOR', 'CASA', 'AMBULANCIA'],
-    'BEBER': ['AGUA', 'COMIDA'],
+    'BEBER': ['AGUA', 'COMIDA', 'AYUDAR', 'YO LE AYUDO'],
     'DENTISTA': ['DOCTOR', 'HOSPITAL'],
     'ABOGADO': ['DOCTOR', 'POLICIA'],
     'BAÑO': ['AGUA', 'CASA'],
@@ -212,17 +222,20 @@ CONFUSIONES_COMUNES = _simetrizar_confusiones(CONFUSIONES_COMUNES)
 
 GRUPO_CRITICO_ALFABETO = {'A', 'C', 'S', 'E', 'M', 'N', 'T'}
 
+GRUPO_DINAMICAS_AYUDAR_BEBER = {'AYUDAR', 'BEBER', 'YO LE AYUDO'}
+
 GRUPOS_ALTA_CONFUSION = [
     GRUPO_CRITICO_ALFABETO,
     {'B', 'D', 'P', '1', 'I', 'L'},
     {'O', 'C', 'Q', '0', 'G', 'E'},
-    {'U', 'V', 'W', '2', 'N', 'H'},
+    {'U', 'V', 'W', '2', 'N', 'H', '3'},
     {'K', 'R', 'P', 'F', 'X'},
     {'1', '7', 'I', 'J', 'T', 'L'},
-    {'3', 'W', 'M', 'E'},
+    {'3', 'W', 'M', 'E', '2'},
     {'5', 'S', '8', 'A'},
     {'6', 'G', '9', 'F'},
     {'SOS', 'SOCORRO', 'AUXILIO', 'EMERGENCIA'},
+    GRUPO_DINAMICAS_AYUDAR_BEBER,
 ]
 
 SENAS_NO_FLIP = {
@@ -230,6 +243,7 @@ SENAS_NO_FLIP = {
     '0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
     'ADIOS', 'VENIR', 'IR', 'DERECHA', 'IZQUIERDA', 'ARRIBA', 'ABAJO',
     'SOS', 'EMERGENCIA', 'SOCORRO', 'AUXILIO', 'PELIGRO', 'FUEGO', 'POLICIA',
+    'AYUDAR', 'BEBER', 'YO LE AYUDO',
 }
 
 CONFIG_CONFUSIONES_NUMERICAS = {
@@ -269,9 +283,9 @@ CONFIG_CONFUSIONES_NUMERICAS = {
         }
     },
     '2': {
-        'confusiones_principales': ['V', 'U', 'N', 'K', 'Z'],
+        'confusiones_principales': ['V', 'U', 'N', 'K', 'Z', '3'],
         'caracteristicas_clave': ['dos_dedos_separados', 'forma_V', 'palma_orientacion'],
-        'penalizacion': 2.5,
+        'penalizacion': 3.5,
         'augmentation_especial': {
             'rotation_range': 2.0,
             'brightness_range': (0.93, 1.07),
@@ -282,13 +296,14 @@ CONFIG_CONFUSIONES_NUMERICAS = {
         'diferencias_criticas': {
             'vs_V': 'V letras más cerradas, 2 más abierto',
             'vs_U': 'U dedos juntos, 2 separados',
-            'vs_K': 'K tiene índice y medio en ángulo diferente'
+            'vs_K': 'K tiene índice y medio en ángulo diferente',
+            'vs_3': '3 tiene el pulgar extendido, 2 no'
         }
     },
     '3': {
-        'confusiones_principales': ['E', 'M', 'W', 'C'],
+        'confusiones_principales': ['E', 'M', 'W', 'C', '2'],
         'caracteristicas_clave': ['tres_dedos_extendidos', 'pulgar_meñique_juntos'],
-        'penalizacion': 2.5,
+        'penalizacion': 3.5,
         'augmentation_especial': {
             'rotation_range': 2.0,
             'brightness_range': (0.93, 1.07),
@@ -299,7 +314,8 @@ CONFIG_CONFUSIONES_NUMERICAS = {
         'diferencias_criticas': {
             'vs_E': 'E dedos más doblados, 3 más extendidos',
             'vs_W': 'W tiene separación diferente entre dedos',
-            'vs_M': 'M mano más cerrada'
+            'vs_M': 'M mano más cerrada',
+            'vs_2': '2 no tiene pulgar extendido, 3 sí'
         }
     },
     '4': {
@@ -487,6 +503,92 @@ CONFIG_CONFUSIONES_EMERGENCIA = {
     },
 }
 
+CONFIG_CONFUSIONES_DINAMICAS = {
+    'AYUDAR': {
+        'confusiones_principales': ['BEBER', 'YO LE AYUDO', 'AYUDA'],
+        'caracteristicas_clave': ['una_mano_palma_horizontal', 'otra_mano_en_like_pulgar_arriba', 'like_apoyado_sobre_la_palma', 'altura_de_pecho'],
+        'penalizacion': 3.0,
+        'num_frames': 20,
+        'fps_muestreo': 20,
+        'umbral_confianza': 0.60,
+        'margen_minimo_top2': 0.15,
+        'oversampling': 2.0,
+        'augmentation_especial': {
+            'rotation_range': 3.0,
+            'brightness_range': (0.9, 1.1),
+            'contrast_range': (0.95, 1.05),
+            'no_flip': True,
+            'no_zoom': True,
+            'frame_drop_prob': 0.05,
+            'noise_level': 4,
+            'ruido_keypoints': 0.004,
+            'escala_z': (0.95, 1.05),
+            'prob_deteccion_imperfecta': 0.1,
+        },
+        'diferencias_criticas': {
+            'vs_BEBER': 'Ambas usan una palma horizontal; en AYUDAR la otra mano hace like (pulgar arriba) apoyada sobre la palma a la altura del pecho y no sube a la boca, en BEBER la otra mano es un puño que sujeta una taza y sube a la boca',
+            'vs_YO LE AYUDO': 'Pendiente de definir: describir la ejecución de YO LE AYUDO frente a AYUDAR',
+            'vs_AYUDA': 'Pendiente de definir: describir la ejecución de AYUDA frente a AYUDAR',
+            'nota': 'Verificar con un intérprete de LSP la ejecución exacta de cada seña según el dataset',
+        }
+    },
+    'BEBER': {
+        'confusiones_principales': ['AYUDAR', 'YO LE AYUDO', 'AGUA'],
+        'caracteristicas_clave': ['una_mano_palma_horizontal', 'otra_mano_en_puño_sujetando_taza', 'llevada_a_la_boca'],
+        'penalizacion': 3.0,
+        'num_frames': 20,
+        'fps_muestreo': 20,
+        'umbral_confianza': 0.60,
+        'margen_minimo_top2': 0.15,
+        'oversampling': 2.0,
+        'augmentation_especial': {
+            'rotation_range': 3.0,
+            'brightness_range': (0.9, 1.1),
+            'contrast_range': (0.95, 1.05),
+            'no_flip': True,
+            'no_zoom': True,
+            'frame_drop_prob': 0.05,
+            'noise_level': 4,
+            'ruido_keypoints': 0.004,
+            'escala_z': (0.95, 1.05),
+            'prob_deteccion_imperfecta': 0.1,
+        },
+        'diferencias_criticas': {
+            'vs_AYUDAR': 'Ambas usan una palma horizontal; BEBER lleva a la boca un puño que sujeta una taza, AYUDAR mantiene la otra mano en like (pulgar arriba) sin llegar a la boca',
+            'vs_YO LE AYUDO': 'Pendiente de definir: describir la ejecución de YO LE AYUDO frente a BEBER',
+            'nota': 'Verificar con un intérprete de LSP la ejecución exacta de cada seña según el dataset',
+        }
+    },
+    'YO LE AYUDO': {
+        'confusiones_principales': ['AYUDAR', 'BEBER', 'AYUDA'],
+        'caracteristicas_clave': ['trayectoria_de_la_mano', 'posicion_respecto_al_cuerpo'],
+        'penalizacion': 3.0,
+        'num_frames': 20,
+        'fps_muestreo': 20,
+        'umbral_confianza': 0.60,
+        'margen_minimo_top2': 0.15,
+        'oversampling': 2.0,
+        'augmentation_especial': {
+            'rotation_range': 3.0,
+            'brightness_range': (0.9, 1.1),
+            'contrast_range': (0.95, 1.05),
+            'no_flip': True,
+            'no_zoom': True,
+            'frame_drop_prob': 0.05,
+            'noise_level': 4,
+            'ruido_keypoints': 0.004,
+            'escala_z': (0.95, 1.05),
+            'prob_deteccion_imperfecta': 0.1,
+        },
+        'diferencias_criticas': {
+            'vs_AYUDAR': 'Pendiente de definir: describir la ejecución de YO LE AYUDO frente a AYUDAR',
+            'vs_BEBER': 'Pendiente de definir: describir la ejecución de YO LE AYUDO frente a BEBER',
+            'vs_AYUDA': 'Pendiente de definir: describir la ejecución de YO LE AYUDO frente a AYUDA',
+            'nota': 'Verificar con un intérprete de LSP la ejecución exacta de cada seña según el dataset',
+        }
+    },
+}
+
 tipo_sena_config = {
     'ESTATICA': {
         'frames_entrenamiento': 8,
@@ -539,6 +641,50 @@ def _desplazamiento_por_punto(anterior: np.ndarray, actual: np.ndarray) -> Optio
     if not np.any(valido):
         return None
     return float(np.mean(np.linalg.norm(pb[valido] - pa[valido], axis=1)))
+
+
+def _vector_desplazamiento(anterior: np.ndarray, actual: np.ndarray) -> Optional[np.ndarray]:
+    pa = anterior.reshape(-1, 3)[:, :2]
+    pb = actual.reshape(-1, 3)[:, :2]
+    valido = ~np.all(pa == 0, axis=1) & ~np.all(pb == 0, axis=1)
+    if not np.any(valido):
+        return None
+    return np.mean(pb[valido] - pa[valido], axis=0)
+
+
+def calcular_descriptor_trayectoria(keypoints_secuencia: List[np.ndarray]) -> Dict[str, Any]:
+    vectores = []
+    for i in range(1, len(keypoints_secuencia)):
+        a, b = keypoints_secuencia[i - 1], keypoints_secuencia[i]
+        if _frame_valido(a) and _frame_valido(b):
+            v = _vector_desplazamiento(a, b)
+            if v is not None:
+                vectores.append(v)
+
+    if not vectores:
+        return {'valido': False, 'razon': 'sin_desplazamientos'}
+
+    vectores_np = np.array(vectores)
+    neto = vectores_np.sum(axis=0)
+    recorrido = float(np.sum(np.linalg.norm(vectores_np, axis=1)))
+    norma_neto = float(np.linalg.norm(neto))
+    mitad = max(1, len(vectores_np) // 2)
+    primera_mitad = vectores_np[:mitad].sum(axis=0)
+    segunda_mitad = vectores_np[mitad:].sum(axis=0) if len(vectores_np) > mitad else np.zeros(2)
+
+    return {
+        'valido': True,
+        'desplazamiento_neto_x': round(float(neto[0]), 5),
+        'desplazamiento_neto_y': round(float(neto[1]), 5),
+        'distancia_recorrida': round(recorrido, 5),
+        'rectitud': round(norma_neto / recorrido, 3) if recorrido > 0 else 0.0,
+        'angulo_grados': round(float(np.degrees(np.arctan2(-neto[1], neto[0]))), 1),
+        'inicio_x': round(float(primera_mitad[0]), 5),
+        'inicio_y': round(float(primera_mitad[1]), 5),
+        'final_x': round(float(segunda_mitad[0]), 5),
+        'final_y': round(float(segunda_mitad[1]), 5),
+        'pares_analizados': len(vectores),
+    }
 
 
 def detectar_tipo_por_movimiento(
@@ -628,6 +774,9 @@ def detectar_tipo_sena(nombre_sena: str) -> str:
     if nombre_limpio.isdigit():
         return 'ESTATICA' if len(nombre_limpio) == 1 else 'DINAMICA'
 
+    if nombre_limpio in NOMBRES_NUMEROS_TEXTO:
+        return 'ESTATICA'
+
     for patron in PATRONES_DINAMICOS:
         if re.match(patron, nombre_limpio):
             return 'DINAMICA'
@@ -649,6 +798,9 @@ def obtener_config_sena(nombre_sena: str) -> Dict[str, Any]:
 
     config_confusion_numerica = obtener_config_confusion_numerica(nombre_sena)
     config_confusion_emergencia = CONFIG_CONFUSIONES_EMERGENCIA.get(sena_upper, {})
+    config_confusion_dinamica = obtener_config_confusion_dinamica(nombre_sena)
+
+    config['es_confusion_dinamica'] = False
 
     if config_confusion_numerica:
         config['es_confusion_numerica'] = True
@@ -671,6 +823,34 @@ def obtener_config_sena(nombre_sena: str) -> Dict[str, Any]:
         config['diferencias_criticas'] = config_confusion_emergencia.get('diferencias_criticas', {})
         config['permite_flip'] = False
         config['permite_zoom'] = False
+    elif config_confusion_dinamica:
+        config['es_confusion_numerica'] = False
+        config['es_confusion_dinamica'] = True
+        config['confusiones_principales'] = config_confusion_dinamica.get('confusiones_principales', [])
+        config['caracteristicas_clave'] = config_confusion_dinamica.get('caracteristicas_clave', [])
+        config['penalizacion_especial'] = config_confusion_dinamica.get('penalizacion', 3.0)
+        config['diferencias_criticas'] = config_confusion_dinamica.get('diferencias_criticas', {})
+
+        augmentation_especial = config_confusion_dinamica.get('augmentation_especial', {})
+        config['augmentation_rotation'] = augmentation_especial.get('rotation_range', 3.0)
+        config['augmentation_brightness'] = augmentation_especial.get('brightness_range', (0.9, 1.1))
+        config['augmentation_contrast'] = augmentation_especial.get('contrast_range', (0.95, 1.05))
+        config['augmentation_noise_level'] = augmentation_especial.get('noise_level', 4)
+        config['augmentation_frame_drop_prob'] = augmentation_especial.get('frame_drop_prob', 0.05)
+        config['augmentation_ruido'] = augmentation_especial.get('ruido_keypoints', 0.004)
+        config['augmentation_escala_z'] = augmentation_especial.get('escala_z', (0.95, 1.05))
+        config['augmentation_prob_deteccion_imperfecta'] = augmentation_especial.get('prob_deteccion_imperfecta', 0.1)
+        config['permite_flip'] = not augmentation_especial.get('no_flip', True)
+        config['permite_zoom'] = not augmentation_especial.get('no_zoom', True)
+
+        config['num_frames_recomendado'] = max(config['num_frames_recomendado'],
+                                               config_confusion_dinamica.get('num_frames', 20))
+        config['fps_muestreo'] = max(config['fps_muestreo'],
+                                     config_confusion_dinamica.get('fps_muestreo', 20))
+        config['umbral_confianza'] = max(config['umbral_confianza'],
+                                         config_confusion_dinamica.get('umbral_confianza', 0.60))
+        config['margen_minimo_top2'] = config_confusion_dinamica.get('margen_minimo_top2', 0.15)
+        config['oversampling'] = config_confusion_dinamica.get('oversampling', 2.0)
     elif config['es_confusa']:
         config['augmentation_rotation'] = 5.0
         config['augmentation_brightness'] = (0.9, 1.1)
@@ -697,6 +877,10 @@ def obtener_config_confusion_numerica(sena: str) -> Dict[str, Any]:
     return CONFIG_CONFUSIONES_NUMERICAS.get(_clave(sena), {})
 
 
+def obtener_config_confusion_dinamica(sena: str) -> Dict[str, Any]:
+    return CONFIG_CONFUSIONES_DINAMICAS.get(_clave(sena), {})
+
+
 def es_confusion_numerica(sena_esperada: str, sena_detectada: str) -> bool:
     sena_esperada_upper = _clave(sena_esperada)
     sena_detectada_upper = _clave(sena_detectada)
@@ -710,6 +894,24 @@ def es_confusion_numerica(sena_esperada: str, sena_detectada: str) -> bool:
     if config_detectada:
         if sena_esperada_upper in config_detectada.get('confusiones_principales', []):
             return True
+
+    return False
+
+
+def es_confusion_dinamica(sena_esperada: str, sena_detectada: str) -> bool:
+    sena_esperada_upper = _clave(sena_esperada)
+    sena_detectada_upper = _clave(sena_detectada)
+
+    if sena_esperada_upper == sena_detectada_upper:
+        return False
+
+    config_esperada = CONFIG_CONFUSIONES_DINAMICAS.get(sena_esperada_upper, {})
+    if sena_detectada_upper in config_esperada.get('confusiones_principales', []):
+        return True
+
+    config_detectada = CONFIG_CONFUSIONES_DINAMICAS.get(sena_detectada_upper, {})
+    if sena_esperada_upper in config_detectada.get('confusiones_principales', []):
+        return True
 
     return False
 
@@ -746,12 +948,20 @@ def calcular_factor_confusion_mejorado(sena_esperada: str, sena_detectada: str) 
         if es_confusion_comun(sena_esperada, sena_detectada):
             return 3.5
 
+    if es_confusion_dinamica(sena_esperada, sena_detectada):
+        conf_dinamica = CONFIG_CONFUSIONES_DINAMICAS.get(sena_esperada_upper, {})
+        if sena_detectada_upper in conf_dinamica.get('confusiones_principales', []):
+            return conf_dinamica.get('penalizacion', 3.0)
+        conf_dinamica_inversa = CONFIG_CONFUSIONES_DINAMICAS.get(sena_detectada_upper, {})
+        return conf_dinamica_inversa.get('penalizacion', 3.0)
+
     if es_confusion_numerica(sena_esperada, sena_detectada):
         confusiones_criticas = [
             ('0', 'C'), ('0', 'O'), ('C', '0'), ('O', '0'),
             ('1', 'D'), ('1', 'I'), ('1', 'L'), ('D', '1'),
             ('1', 'B'), ('B', '1'),
             ('2', 'V'), ('2', 'U'), ('V', '2'), ('U', '2'),
+            ('2', '3'), ('3', '2'),
             ('3', 'E'), ('3', 'M'), ('E', '3'), ('M', '3'),
         ]
 
@@ -813,6 +1023,42 @@ def obtener_prioridad_procesamiento(nombre_sena: str) -> str:
     return CONFIG_SENAS[tipo].get('prioridad', 'NORMAL')
 
 
+def resolver_ambiguedad_dinamica(
+    probabilidades: Dict[str, float],
+    margen_minimo: float = 0.15,
+) -> Dict[str, Any]:
+    if not probabilidades:
+        return {'ambigua': False, 'sena': None, 'confianza': 0.0}
+
+    ordenadas = sorted(probabilidades.items(), key=lambda x: x[1], reverse=True)
+    mejor, p1 = ordenadas[0]
+    segunda, p2 = (ordenadas[1] if len(ordenadas) > 1 else (None, 0.0))
+
+    if segunda is None or not es_confusion_dinamica(mejor, segunda):
+        return {'ambigua': False, 'sena': mejor, 'confianza': p1}
+
+    config_mejor = obtener_config_confusion_dinamica(mejor) or obtener_config_confusion_dinamica(segunda)
+    margen_requerido = config_mejor.get('margen_minimo_top2', margen_minimo)
+    margen = p1 - p2
+
+    if margen >= margen_requerido:
+        return {'ambigua': False, 'sena': mejor, 'confianza': p1, 'margen': round(margen, 4)}
+
+    return {
+        'ambigua': True,
+        'sena': None,
+        'candidatas': [mejor, segunda],
+        'confianzas': [p1, p2],
+        'margen': round(margen, 4),
+        'margen_requerido': margen_requerido,
+        'motivo': (
+            f"'{mejor}' y '{segunda}' son muy parecidas y el margen entre ambas "
+            f"({margen:.2f}) es menor al requerido ({margen_requerido:.2f}); "
+            "pedir repetir la seña o confirmar con el usuario."
+        ),
+    }
+
+
 def generar_guia_aprendizaje_emergencia() -> List[Dict[str, Any]]:
     guia = []
     for sena in sorted(SENAS_EMERGENCIA):
@@ -860,6 +1106,7 @@ def validar_consistencia_categoria(senas: List[str]) -> Dict[str, Any]:
 
     senas_confusas = [s for s in senas if _clave(s) in CONFUSIONES_COMUNES]
     senas_confusion_numerica = []
+    senas_confusion_dinamica = []
     senas_grupo_critico = []
     senas_emergencia = [s for s in senas if es_sena_emergencia(s)]
 
@@ -867,6 +1114,9 @@ def validar_consistencia_categoria(senas: List[str]) -> Dict[str, Any]:
         config = obtener_config_confusion_numerica(sena)
         if config:
             senas_confusion_numerica.append(sena)
+
+        if obtener_config_confusion_dinamica(sena):
+            senas_confusion_dinamica.append(sena)
 
         if any(any(s in ('A', 'C', 'S', 'E', 'M') for s in g) for g in obtener_grupos_confusion(sena)):
             senas_grupo_critico.append(sena)
@@ -877,7 +1127,7 @@ def validar_consistencia_categoria(senas: List[str]) -> Dict[str, Any]:
         nivel_dificultad = 'CRITICA_SEGURIDAD'
     elif len(senas_confusion_numerica) > 0:
         nivel_dificultad = 'MUY_ALTO'
-    elif len(senas_grupo_critico) > 0:
+    elif len(senas_grupo_critico) > 0 or len(senas_confusion_dinamica) > 0:
         nivel_dificultad = 'ALTO'
     elif tiene_confusiones:
         nivel_dificultad = 'MEDIO'
@@ -895,6 +1145,7 @@ def validar_consistencia_categoria(senas: List[str]) -> Dict[str, Any]:
         'tiene_confusiones': tiene_confusiones,
         'senas_confusas': senas_confusas,
         'senas_confusion_numerica': senas_confusion_numerica,
+        'senas_confusion_dinamica': senas_confusion_dinamica,
         'senas_grupo_critico': senas_grupo_critico,
         'senas_emergencia': senas_emergencia,
         'nivel_dificultad': nivel_dificultad
@@ -916,7 +1167,10 @@ def es_categoria_numeros(senas: List[str]) -> bool:
         return False
 
     numeros = set('0123456789')
-    conteo_numeros = sum(1 for sena in senas if normalizar_nombre(sena) in numeros)
+    conteo_numeros = sum(
+        1 for sena in senas
+        if normalizar_nombre(sena) in numeros or normalizar_nombre(sena) in NOMBRES_NUMEROS_TEXTO
+    )
 
     return conteo_numeros / len(senas) > 0.7
 
@@ -988,6 +1242,22 @@ def obtener_parametros_entrenamiento(senas: List[str]) -> Dict[str, Any]:
     parametros['num_frames'] = max(frames_por_tipo.values()) if frames_por_tipo else 16
     solo_estaticas = bool(frames_por_tipo) and set(frames_por_tipo) == {'ESTATICA'}
     parametros['batch_size'] = 16 if solo_estaticas else 8
+
+    senas_confusion_dinamica = analisis_consistencia['senas_confusion_dinamica']
+    if senas_confusion_dinamica:
+        frames_dinamicas_confusas = max(
+            CONFIG_CONFUSIONES_DINAMICAS[_clave(s)].get('num_frames', 20)
+            for s in senas_confusion_dinamica
+        )
+        parametros['num_frames'] = max(parametros['num_frames'], frames_dinamicas_confusas)
+        parametros['confusion_penalty'] = max(parametros['confusion_penalty'], 3.0)
+        parametros['batch_size'] = min(parametros['batch_size'], 8)
+        parametros['epochs'] = max(parametros['epochs'], 160)
+        parametros['pares_hard_negative'] = [
+            (s, c) for s in senas_confusion_dinamica
+            for c in CONFIG_CONFUSIONES_DINAMICAS[_clave(s)]['confusiones_principales']
+            if c in {_clave(x) for x in senas} and _clave(s) < c
+        ]
 
     if es_alfabeto:
         parametros['epochs'] = max(parametros['epochs'], 150)
@@ -1097,6 +1367,21 @@ def generar_recomendaciones_entrenamiento(consistencia: Dict[str, Any],
             confusiones = config.get('confusiones_principales', [])
             recomendaciones.append(f"   - {sena} <-> {', '.join(confusiones)}")
 
+    if consistencia.get('senas_confusion_dinamica'):
+        recomendaciones.append(
+            f"ATENCIÓN: {len(consistencia['senas_confusion_dinamica'])} señas dinámicas que se confunden entre sí por trayectoria:"
+        )
+        for sena in consistencia['senas_confusion_dinamica'][:5]:
+            config = obtener_config_confusion_dinamica(sena)
+            confusiones = config.get('confusiones_principales', [])
+            recomendaciones.append(f"   - {sena} <-> {', '.join(confusiones)}")
+        recomendaciones.append("   -> Usar 20 frames para capturar la trayectoria completa")
+        recomendaciones.append("   -> Incluir ambas manos y la cara en los keypoints: la forma de la mano activa (like vs puño con taza) y su cercanía a la boca separan AYUDAR de BEBER")
+        recomendaciones.append("   -> NO aplicar flip horizontal ni zoom: la dirección del movimiento distingue las señas")
+        recomendaciones.append("   -> Reducir frame_drop y ruido para no perder el inicio y el final del movimiento")
+        recomendaciones.append("   -> Oversampling 2x y hard negatives entre las señas del par")
+        recomendaciones.append("   -> Exigir margen mínimo entre la 1.ª y 2.ª predicción antes de responder")
+
     if consistencia.get('senas_grupo_critico'):
         recomendaciones.append(f"ATENCIÓN: {len(consistencia['senas_grupo_critico'])} señas en grupo crítico:")
         recomendaciones.append(f"   {', '.join(consistencia['senas_grupo_critico'][:10])}")
@@ -1122,6 +1407,7 @@ def analizar_pares_confusion(clases: List[str]) -> Dict[str, Any]:
                         'sena2': clase2,
                         'factor_penalizacion': factor,
                         'es_numerica': es_confusion_numerica(clase1, clase2),
+                        'es_dinamica': es_confusion_dinamica(clase1, clase2),
                         'es_emergencia': es_sena_emergencia(clase1) or es_sena_emergencia(clase2),
                         'mismo_grupo': bool(_grupos_compartidos(clase1, clase2))
                     }
@@ -1192,6 +1478,7 @@ def calibrar_modelo_usuario(usuario_id: int, senas_calibracion: Dict[str, str]) 
             'confusion_comun': comun,
             'factor_penalizacion': factor_confusion,
             'es_confusion_numerica': es_confusion_numerica(sena_esperada, sena_detectada),
+            'es_confusion_dinamica': es_confusion_dinamica(sena_esperada, sena_detectada),
             'es_emergencia': es_sena_emergencia(sena_esperada),
         }
 
@@ -1218,6 +1505,7 @@ def calibrar_modelo_usuario(usuario_id: int, senas_calibracion: Dict[str, str]) 
 def generar_recomendaciones_calibracion(errores: Dict[str, Any]) -> List[str]:
     recomendaciones = []
     confusiones_numericas = 0
+    confusiones_dinamicas = 0
     confusiones_comunes = 0
     confusiones_emergencia = 0
 
@@ -1242,6 +1530,20 @@ def generar_recomendaciones_calibracion(errores: Dict[str, Any]) -> List[str]:
             else:
                 recomendaciones.append(
                     f"Confusión numérica: '{sena}' se confunde con '{sena_confundida}'"
+                )
+        elif info_error.get('es_confusion_dinamica', False):
+            confusiones_dinamicas += 1
+            config = obtener_config_confusion_dinamica(sena)
+            diferencias = config.get('diferencias_criticas', {}) if config else {}
+            clave_diff = f"vs_{_clave(sena_confundida)}"
+            if clave_diff in diferencias:
+                recomendaciones.append(
+                    f"Trayectoria '{sena}' <-> '{sena_confundida}': {diferencias[clave_diff]}"
+                )
+            else:
+                recomendaciones.append(
+                    f"Confusión de movimiento: '{sena}' se confunde con '{sena_confundida}'. "
+                    "Exagera ligeramente la dirección y el recorrido de la mano."
                 )
         elif info_error.get('confusion_comun'):
             confusiones_comunes += 1
@@ -1273,6 +1575,13 @@ def generar_recomendaciones_calibracion(errores: Dict[str, Any]) -> List[str]:
             "Estas son las más difíciles. Practica con especial cuidado."
         )
 
+    if confusiones_dinamicas > 0:
+        recomendaciones.append(
+            f"{confusiones_dinamicas} confusiones entre señas de movimiento parecidas "
+            "(AYUDAR, BEBER, YO LE AYUDO). Graba la seña completa, de inicio a fin, "
+            "con ambas manos y la cara dentro del encuadre."
+        )
+
     if confusiones_comunes > 3:
         recomendaciones.append(
             f"{confusiones_comunes} confusiones comunes detectadas. "
@@ -1300,6 +1609,7 @@ def obtener_estadisticas_confusiones() -> Dict[str, Any]:
 
     confusiones_numericas = len(CONFIG_CONFUSIONES_NUMERICAS)
     confusiones_emergencia = len(CONFIG_CONFUSIONES_EMERGENCIA)
+    confusiones_dinamicas = len(CONFIG_CONFUSIONES_DINAMICAS)
     total_grupos = len(GRUPOS_ALTA_CONFUSION)
     senas_sin_flip = len(SENAS_NO_FLIP)
     total_senas_emergencia = len(SENAS_EMERGENCIA)
@@ -1310,6 +1620,7 @@ def obtener_estadisticas_confusiones() -> Dict[str, Any]:
         'promedio_confusiones_por_sena': total_confusiones / total_senas if total_senas > 0 else 0,
         'confusiones_numericas_config': confusiones_numericas,
         'confusiones_emergencia_config': confusiones_emergencia,
+        'confusiones_dinamicas_config': confusiones_dinamicas,
         'total_grupos_alta_confusion': total_grupos,
         'senas_sin_flip': senas_sin_flip,
         'total_senas_emergencia': total_senas_emergencia,
@@ -1328,6 +1639,7 @@ def verificar_clases_referenciadas() -> Dict[str, Any]:
     clases_validas.update(s.upper() for s in SENAS_ESTATICAS)
     clases_validas.update(s.upper() for s in SENAS_VERIFICADAS_DINAMICAS)
     clases_validas.update(s.upper() for s in SENAS_EMERGENCIA)
+    clases_validas.update(s.upper() for s in NOMBRES_NUMEROS_TEXTO)
 
     referencias_invalidas = []
     for sena, confusiones in CONFUSIONES_COMUNES.items():
@@ -1368,6 +1680,21 @@ def validar_integridad_configuracion() -> Dict[str, Any]:
                 f"Seña '{sena}' en CONFIG_CONFUSIONES_EMERGENCIA pero no en CONFUSIONES_COMUNES"
             )
 
+    for sena, config in CONFIG_CONFUSIONES_DINAMICAS.items():
+        if sena not in CONFUSIONES_COMUNES:
+            errores.append(
+                f"Seña '{sena}' en CONFIG_CONFUSIONES_DINAMICAS pero no en CONFUSIONES_COMUNES"
+            )
+        if sena not in SENAS_NO_FLIP:
+            advertencias.append(
+                f"Seña dinámica '{sena}' con confusión de trayectoria no está en SENAS_NO_FLIP"
+            )
+        for conf in config.get('confusiones_principales', []):
+            if conf not in CONFUSIONES_COMUNES.get(sena, []):
+                advertencias.append(
+                    f"'{sena}' lista a '{conf}' en CONFIG_CONFUSIONES_DINAMICAS pero no en CONFUSIONES_COMUNES"
+                )
+
     for i, grupo in enumerate(GRUPOS_ALTA_CONFUSION):
         for sena in grupo:
             if sena not in CONFUSIONES_COMUNES:
@@ -1398,3 +1725,26 @@ def validar_integridad_configuracion() -> Dict[str, Any]:
         'total_errores': len(errores),
         'total_advertencias': len(advertencias)
     }
+
+
+
+
+_catalogo.registrar_constantes(
+    confusiones=CONFUSIONES_COMUNES,
+    numericas=CONFIG_CONFUSIONES_NUMERICAS,
+    emergencia=CONFIG_CONFUSIONES_EMERGENCIA,
+    grupos=GRUPOS_ALTA_CONFUSION,
+    no_flip=SENAS_NO_FLIP,
+)
+
+
+def obtener_umbral_clase(nombre_sena: str, default: Optional[float] = None) -> Optional[float]:
+    return _catalogo.obtener_umbral_clase(nombre_sena, default)
+
+
+def obtener_oversampling_clase(nombre_sena: str, default: float = 1.0) -> float:
+    return _catalogo.obtener_oversampling_clase(nombre_sena, default)
+
+
+def recargar_catalogos(db=None) -> Dict[str, Any]:
+    return _catalogo.inicializar_catalogos(db)

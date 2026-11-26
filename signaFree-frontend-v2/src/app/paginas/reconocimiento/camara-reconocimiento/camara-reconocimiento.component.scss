@@ -235,6 +235,26 @@
   aspect-ratio: 16 / 9;
   background: var(--c-text);
   overflow: hidden;
+
+  // Celular: el contenedor toma la proporción REAL de la cámara (--ratio, la fija el TS)
+  // y se limita por alto para no ocupar más que la pantalla. Se usa contain: nunca recorta.
+  &.movil {
+    --ratio: 0.75;
+
+    width: 100%;
+    min-height: 0;
+    aspect-ratio: var(--ratio);
+    margin: 0 auto;
+
+    @supports (width: min(100%, 1dvh)) {
+      width: min(100%, calc(78dvh * var(--ratio)));
+    }
+
+    .video-feed,
+    .canvas-overlay {
+      object-fit: contain;
+    }
+  }
 }
 
 .video-feed {
@@ -252,6 +272,55 @@
   height: 100%;
   object-fit: cover;
   pointer-events: none;
+}
+
+.detector-cargando {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 12px;
+  text-align: center;
+  background: rgba(15, 23, 42, 0.65);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.aviso-distancia {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 24px);
+  padding: 8px 14px;
+  transform: translateX(-50%);
+  text-align: left;
+  background: var(--c-warn-bg);
+  border: 2px solid var(--c-warn);
+  border-radius: 8px;
+  color: var(--c-warn-text);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.3;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.2);
+  pointer-events: none;
+
+  i {
+    flex-shrink: 0;
+    color: var(--c-warn);
+  }
+
+  span {
+    overflow-wrap: anywhere;
+  }
 }
 
 .guia-mano {
@@ -730,61 +799,87 @@
   }
 }
 
+// Guía de posicionamiento: ROJA mientras no esté estable, VERDE al estabilizarse
 .guia-overlay {
+  --c-guia: #e5231b;
+  --c-guia-ok: #12b76a;
+  --c-guia-actual: var(--c-guia);
+
   position: absolute;
   inset: 0;
   pointer-events: none;
 
+  &.ok {
+    --c-guia-actual: var(--c-guia-ok);
+  }
+
   svg {
     width: 100%;
     height: 100%;
+    filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.9));
 
     .rostro {
       fill: none;
-      stroke: #ffffff;
-      stroke-width: 3;
+      stroke: var(--c-guia-actual);
+      stroke-width: 4;
       stroke-dasharray: 10 8;
-      transition: stroke 0.2s, fill 0.2s;
+      transition: stroke 0.25s, fill 0.25s;
     }
 
     .mano {
-      fill: rgba(255, 255, 255, 0.35);
+      fill: var(--c-guia-actual);
+      fill-opacity: 0.35;
+      stroke: var(--c-guia-actual);
+      stroke-width: 2;
+      transition: fill 0.25s, stroke 0.25s;
     }
 
     .torso {
-      stroke: #ffffff;
-      stroke-width: 4;
+      stroke: var(--c-guia-actual);
+      stroke-width: 5;
       stroke-dasharray: 10 8;
+      transition: stroke 0.25s;
     }
 
     &.ok {
       .rostro {
-        fill: rgba(0, 119, 90, 0.35);
-        stroke-width: 5;
+        fill: rgba(18, 183, 106, 0.25);
+        stroke-width: 6;
         stroke-dasharray: none;
       }
 
+      .mano {
+        fill-opacity: 0.5;
+      }
+
       .torso {
-        stroke-width: 6;
+        stroke-width: 7;
         stroke-dasharray: none;
       }
     }
   }
 
-  .guia-texto {
-    position: absolute;
-    bottom: 12px;
-    left: 50%;
-    transform: translateX(-50%);
-    max-width: calc(100% - 24px);
-    margin: 0;
-    padding: 6px 14px;
-    text-align: center;
-    background: rgba(15, 23, 42, 0.85);
-    color: #ffffff;
-    border-radius: 8px;
-    font-size: 0.9rem;
-    font-weight: 700;
+}
+
+// Texto de la guía: va DEBAJO del video (no tapa el rostro). Rojo → verde
+.guia-texto {
+  margin: 0;
+  padding: 10px 14px;
+  text-align: center;
+  background: #fef3f2;
+  color: #7a1a12;
+  border: 2px solid #e5231b;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  transition: background 0.25s, border-color 0.25s, color 0.25s;
+
+  &.ok {
+    background: #e6f4f0;
+    color: #00362a;
+    border-color: #12b76a;
   }
 }
 
@@ -916,7 +1011,8 @@
 
 @media (max-width: 640px) {
   .reconocimiento-contenedor {
-    padding: 8px;
+    padding: 4px;
+    gap: 10px;
   }
 
   .cargando-overlay,
@@ -925,9 +1021,24 @@
     padding: 24px 14px;
   }
 
+  // Sin franjas negras ni recortes: el alto lo decide la proporción real de la
+  // cámara (clase .movil + --ratio). Este es solo el respaldo si aún no hay video.
   .video-container {
-    aspect-ratio: 4 / 3;
-    min-height: 240px;
+    min-height: 0;
+    max-height: none;
+    background: var(--c-text);
+  }
+
+  .video-panel {
+    display: flex;
+    justify-content: center;
+    border-radius: 10px;
+  }
+
+  .aviso-distancia {
+    top: 8px;
+    padding: 6px 10px;
+    font-size: 12px;
   }
 
   .cuenta-overlay span {
@@ -939,6 +1050,14 @@
     right: 8px;
     max-width: calc(100% - 16px);
     padding: 10px 12px;
+  }
+
+  .rec-badge {
+    top: 8px;
+    left: 8px;
+    max-width: calc(100% - 16px);
+    padding: 6px 10px;
+    font-size: 13px;
   }
 
   .panel-flotante {
@@ -954,6 +1073,15 @@
 
   .flotante-valor {
     font-size: 17px;
+  }
+
+  .guia-texto {
+    padding: 8px 12px;
+    font-size: 0.9rem;
+  }
+
+  .info-card-grande {
+    padding: 10px 12px;
   }
 
   .estadisticas-compactas {
@@ -988,10 +1116,15 @@
 }
 
 @media (orientation: landscape) and (max-height: 500px) {
-  .video-container {
+  .video-container:not(.movil) {
     aspect-ratio: 16 / 9;
     min-height: 0;
     max-height: 80vh;
+  }
+
+  .video-feed,
+  .canvas-overlay {
+    object-fit: cover;
   }
 }
 

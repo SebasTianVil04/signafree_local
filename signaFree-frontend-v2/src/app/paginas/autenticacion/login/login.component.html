@@ -66,6 +66,31 @@
         </span>
       </button>
 
+      <div *ngIf="mostrarCredencialesDemo" class="demo">
+        <div class="demo-divider" aria-hidden="true"><span>o</span></div>
+        <button type="button" class="btn-demo" (click)="usarCredencialesDemo()" [disabled]="cargando">
+          <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false">
+            <circle cx="10" cy="7" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8" />
+            <path d="M3.5 17c.8-3.2 3.3-5 6.5-5s5.7 1.8 6.5 5" fill="none" stroke="currentColor" stroke-width="1.8"
+              stroke-linecap="round" />
+          </svg>
+          Entrar con cuenta demo
+        </button>
+        <details class="demo-detalle">
+          <summary>Ver credenciales de prueba</summary>
+          <dl class="demo-credenciales">
+            <div>
+              <dt>Correo</dt>
+              <dd><code>{{ credencialesDemo.email }}</code></dd>
+            </div>
+            <div>
+              <dt>Contraseña</dt>
+              <dd><code>{{ credencialesDemo.password }}</code></dd>
+            </div>
+          </dl>
+        </details>
+      </div>
+
       <div class="register-section">
         <p class="register-text">
           ¿No tienes cuenta?

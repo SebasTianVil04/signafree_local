@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
-import { CanActivate, ActivatedRouteSnapshot, RouterStateSnapshot, Router } from '@angular/router';
+import { CanActivate, ActivatedRouteSnapshot, RouterStateSnapshot, Router, UrlTree } from '@angular/router';
 import { Observable, of } from 'rxjs';
-import { catchError, switchMap } from 'rxjs/operators';
+import { catchError, map } from 'rxjs/operators';
 import { AutenticacionService } from '../servicios/autenticacion.service';
 
 @Injectable({
@@ -17,41 +17,24 @@ export class PermisoGuard implements CanActivate {
   canActivate(
     route: ActivatedRouteSnapshot,
     state: RouterStateSnapshot
-  ): Observable<boolean> {
-    if (!this.authService.estaAutenticado()) {
-      this.router.navigate(['/login'], { queryParams: { returnUrl: state.url } });
-      return of(false);
-    }
-
+  ): Observable<boolean | UrlTree> {
     return this.authService.cargarUsuarioSiEsNecesario().pipe(
-      switchMap(usuario => {
+      map(usuario => {
         if (!usuario) {
-          this.router.navigate(['/login'], { queryParams: { returnUrl: state.url } });
-          return of(false);
-        }
-
-        if (this.authService.esAdmin()) {
-          return of(true);
+          return this.router.createUrlTree(['/login'], { queryParams: { returnUrl: state.url } });
         }
 
         const permisoRequerido = route.data['permiso'] as string | undefined;
 
-        if (!permisoRequerido) {
-          this.router.navigate(['/inicio']);
-          return of(false);
+        if (!permisoRequerido || !this.authService.tienePermiso(permisoRequerido)) {
+          return this.router.createUrlTree(['/inicio']);
         }
 
-        if (this.authService.tienePermiso(permisoRequerido)) {
-          return of(true);
-        }
-
-        this.router.navigate(['/inicio']);
-        return of(false);
+        return true;
       }),
-      catchError(() => {
-        this.router.navigate(['/login']);
-        return of(false);
-      })
+      catchError(() =>
+        of(this.router.createUrlTree(['/login'], { queryParams: { returnUrl: state.url } }))
+      )
     );
   }
 }

@@ -73,7 +73,7 @@ def _enmascarar_email(email: str) -> str:
 
 
 @router.post("/registro", response_model=SesionRespuesta)
-def registrar_usuario(
+async def registrar_usuario(
     datos_usuario: UsuarioRegistro,
     request: Request,
     response: Response,
@@ -99,7 +99,7 @@ def registrar_usuario(
         nuevo_usuario = Usuario(
             nombre_usuario=datos_usuario.nombre_usuario,
             email=email_normalizado,
-            password_hash=obtener_hash_password(datos_usuario.password),
+            password_hash=await obtener_hash_password(datos_usuario.password),
             rol_id=rol_por_defecto.id,
             activo=True,
             verificado=True,
@@ -125,14 +125,13 @@ def registrar_usuario(
 
 
 @router.post("/login", response_model=SesionRespuesta)
-def login_usuario(
+async def login_usuario(
     credenciales: UsuarioLogin,
     request: Request,
     response: Response,
     bd: Session = Depends(obtener_bd),
 ):
     email_normalizado = credenciales.email.lower().strip()
-    # undefer: aquí sí necesitamos password_hash para verificar la contraseña.
     usuario_db = (
         bd.query(Usuario)
         .options(joinedload(Usuario.rol), undefer(Usuario.password_hash))
@@ -141,10 +140,10 @@ def login_usuario(
     )
 
     if not usuario_db:
-        verificar_password_falso(credenciales.password)
+        await verificar_password_falso(credenciales.password)
         raise ERROR_LOGIN
 
-    if not verificar_password(credenciales.password, usuario_db.password_hash):
+    if not await verificar_password(credenciales.password, usuario_db.password_hash):
         raise ERROR_LOGIN
 
     if not usuario_db.activo:
@@ -197,15 +196,13 @@ def logout_todas_las_sesiones(
 
 
 @router.put("/cambiar-password")
-def cambiar_password(
+async def cambiar_password(
     datos: CambiarPasswordRequest,
     request: Request,
     response: Response,
     usuario_actual: Usuario = Depends(obtener_usuario_actual),
     bd: Session = Depends(obtener_bd),
 ):
-    # Recargamos el usuario con undefer para tener acceso a password_hash.
-    # usuario_actual viene de obtener_usuario_actual(), que ya no carga ese campo.
     usuario_db = (
         bd.query(Usuario)
         .options(undefer(Usuario.password_hash))
@@ -213,17 +210,17 @@ def cambiar_password(
         .first()
     )
 
-    if not usuario_db or not verificar_password(datos.password_actual, usuario_db.password_hash):
+    if not usuario_db or not await verificar_password(datos.password_actual, usuario_db.password_hash):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="La contraseña actual es incorrecta")
 
-    if verificar_password(datos.password_nueva, usuario_db.password_hash):
+    if await verificar_password(datos.password_nueva, usuario_db.password_hash):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="La nueva contraseña debe ser diferente a la contraseña actual",
         )
 
     try:
-        usuario_db.password_hash = obtener_hash_password(datos.password_nueva)
+        usuario_db.password_hash = await obtener_hash_password(datos.password_nueva)
         bd.commit()
     except Exception as e:
         bd.rollback()
@@ -249,7 +246,7 @@ def solicitar_recuperacion_password(
 
     tokens_antiguos = bd.query(TokenRecuperacion).filter(
         TokenRecuperacion.usuario_email == usuario_db.email,
-        TokenRecuperacion.usado == False,  # noqa: E712
+        TokenRecuperacion.usado == False,
     ).all()
     for token in tokens_antiguos:
         token.usado = True
@@ -272,7 +269,7 @@ def solicitar_recuperacion_password(
 
 
 @router.post("/confirmar-recuperacion", response_model=RespuestaRecuperacion)
-def confirmar_recuperacion_password(
+async def confirmar_recuperacion_password(
     datos: ConfirmarRecuperacion,
     background_tasks: BackgroundTasks,
     bd: Session = Depends(obtener_bd),
@@ -280,7 +277,7 @@ def confirmar_recuperacion_password(
     try:
         token_recuperacion = bd.query(TokenRecuperacion).filter(
             TokenRecuperacion.token == datos.token,
-            TokenRecuperacion.usado == False,  # noqa: E712
+            TokenRecuperacion.usado == False,
         ).first()
 
         if not token_recuperacion:
@@ -292,7 +289,6 @@ def confirmar_recuperacion_password(
                 detail="El token ha expirado. Solicita uno nuevo",
             )
 
-        # undefer: necesitamos password_hash para comparar con la nueva contraseña.
         usuario_db = (
             bd.query(Usuario)
             .options(undefer(Usuario.password_hash))
@@ -304,13 +300,13 @@ def confirmar_recuperacion_password(
             bd.commit()
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Token inválido o ya usado")
 
-        if verificar_password(datos.password_nueva, usuario_db.password_hash):
+        if await verificar_password(datos.password_nueva, usuario_db.password_hash):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="La nueva contraseña debe ser diferente a la contraseña anterior",
             )
 
-        usuario_db.password_hash = obtener_hash_password(datos.password_nueva)
+        usuario_db.password_hash = await obtener_hash_password(datos.password_nueva)
         token_recuperacion.usado = True
         bd.commit()
 
@@ -337,7 +333,7 @@ def confirmar_recuperacion_password(
 def verificar_token_recuperacion(token: str, bd: Session = Depends(obtener_bd)):
     token_recuperacion = bd.query(TokenRecuperacion).filter(
         TokenRecuperacion.token == token,
-        TokenRecuperacion.usado == False,  # noqa: E712
+        TokenRecuperacion.usado == False,
     ).first()
 
     if not token_recuperacion:

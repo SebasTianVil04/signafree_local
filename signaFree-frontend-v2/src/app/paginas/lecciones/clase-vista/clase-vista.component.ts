@@ -40,7 +40,9 @@ export class ClaseVistaComponent implements OnInit, OnDestroy {
   resultadoPractica: any = null;
   tiempoInicioPractica: number = 0;
 
-  menuAbierto: boolean = true;
+  menuAbierto: boolean = !(typeof window !== 'undefined'
+    && window.matchMedia
+    && window.matchMedia('(max-width: 1024px)').matches);
 
   estadoClases: { [claseId: number]: boolean } = {};
   clasesCompletadas: number = 0;
@@ -757,6 +759,10 @@ export class ClaseVistaComponent implements OnInit, OnDestroy {
       return;
     }
 
+    if (this.esPantallaChica) {
+      this.menuAbierto = false;
+    }
+
     this.resetearEstadoPractica();
     this.router.navigate(['/lecciones', this.leccionId, 'clase', claseId]);
   }
@@ -796,6 +802,12 @@ export class ClaseVistaComponent implements OnInit, OnDestroy {
 
   toggleMenu(): void {
     this.menuAbierto = !this.menuAbierto;
+  }
+
+  private get esPantallaChica(): boolean {
+    return typeof window !== 'undefined'
+      && !!window.matchMedia
+      && window.matchMedia('(max-width: 1024px)').matches;
   }
 
   get puntosObtenidos(): number {

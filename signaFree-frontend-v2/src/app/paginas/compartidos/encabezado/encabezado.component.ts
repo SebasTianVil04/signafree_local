@@ -1,13 +1,15 @@
 import { Component, DestroyRef, HostListener, OnDestroy, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, NavigationEnd } from '@angular/router';
+import { EMPTY } from 'rxjs';
+import { catchError, distinctUntilChanged, filter, finalize, map, switchMap, tap } from 'rxjs/operators';
 import { AutenticacionService } from '../../../servicios/autenticacion.service';
 import { MenuService } from '../../../servicios/menu.service';
 import { Usuario } from '../../../modelos/usuario.model';
 import { MenuItemPublico } from '../../../modelos/menu.model';
-import { filter } from 'rxjs/operators';
 
 const BREAKPOINT_MOVIL = 900;
+const CLAVE_CACHE_MENU = 'sf_menu_cache';
 
 @Component({
   selector: 'app-encabezado',
@@ -21,6 +23,10 @@ export class EncabezadoComponent implements OnInit, OnDestroy {
   menuAbierto = false;
   menuUsuarioAbierto = false;
   submenuAbierto: string | null = null;
+  cargandoMenu = false;
+
+  private claveUsuario: string | null = null;
+  private tuvoUsuario = false;
 
   constructor(
     private autenticacionService: AutenticacionService,
@@ -35,20 +41,59 @@ export class EncabezadoComponent implements OnInit, OnDestroy {
       .subscribe(usuario => {
         this.usuario = usuario;
         if (usuario) {
-          this.menuService.cargarMenu().subscribe({
-            error: (err) => console.error('Error cargando menú:', err)
-          });
+          this.tuvoUsuario = true;
+          this.claveUsuario = this.generarClave(usuario);
+          if (this.menuItems.length === 0) {
+            this.restaurarCache();
+          }
         } else {
-          this.menuItems = [];
-          this.menuService.limpiar();
-          this.cerrarMenus();
+          this.claveUsuario = null;
+          if (this.tuvoUsuario) {
+            this.borrarCache();
+            this.tuvoUsuario = false;
+          }
         }
       });
+
+    this.autenticacionService.usuarioActual
+      .pipe(
+        map(usuario => (usuario ? this.generarClave(usuario) : null)),
+        distinctUntilChanged(),
+        tap(clave => {
+          if (!clave) {
+            this.menuItems = [];
+            this.cargandoMenu = false;
+            this.menuService.limpiar();
+            this.cerrarMenus();
+          } else {
+            this.cargandoMenu = this.menuItems.length === 0;
+          }
+        }),
+        switchMap(clave =>
+          clave
+            ? this.menuService.cargarMenu().pipe(
+                catchError(err => {
+                  console.error('Error cargando menú:', err);
+                  return EMPTY;
+                }),
+                finalize(() => (this.cargandoMenu = false))
+              )
+            : EMPTY
+        ),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe();
 
     this.menuService.menu$
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(items => {
-        this.menuItems = items || [];
+        if (items && items.length > 0) {
+          this.menuItems = items;
+          this.cargandoMenu = false;
+          this.guardarCache();
+        } else if (!this.usuario) {
+          this.menuItems = [];
+        }
       });
 
     this.router.events
@@ -124,12 +169,12 @@ export class EncabezadoComponent implements OnInit, OnDestroy {
 
   cerrarSesion(event: Event): void {
     event.stopPropagation();
+    this.borrarCache();
     this.menuService.limpiar();
     this.cerrarMenus();
 
     this.autenticacionService.cerrarSesion().subscribe({
-      next: () => {
-      },
+      next: () => {},
       error: () => {
         this.autenticacionService.logout();
       }
@@ -139,10 +184,16 @@ export class EncabezadoComponent implements OnInit, OnDestroy {
   navegarA(event: Event, ruta?: string): void {
     event.preventDefault();
     event.stopPropagation();
-    if (ruta) {
-      this.router.navigate([ruta]);
-    }
     this.cerrarMenus();
+    if (!ruta) return;
+    this.router.navigateByUrl(this.normalizarRuta(ruta)).then(
+      ok => {
+        if (!ok) {
+          console.warn('Navegación cancelada o bloqueada hacia:', ruta);
+        }
+      },
+      err => console.error('Error navegando a', ruta, err)
+    );
   }
 
   get iniciales(): string {
@@ -167,11 +218,50 @@ export class EncabezadoComponent implements OnInit, OnDestroy {
 
   esRutaActiva(ruta?: string): boolean {
     if (!ruta) return false;
+    const destino = this.normalizarRuta(ruta);
     const url = this.router.url.split('?')[0].split('#')[0];
-    return url === ruta || url.startsWith(ruta + '/');
+    return url === destino || url.startsWith(destino + '/');
   }
 
   trackByLabel(index: number, item: MenuItemPublico): string {
     return `${index}-${item.label}`;
+  }
+
+  private normalizarRuta(ruta: string): string {
+    return ruta.startsWith('/') ? ruta : '/' + ruta;
+  }
+
+  private generarClave(usuario: Usuario): string {
+    return `${usuario.nombre_usuario}|${usuario.es_admin}|${usuario.permisos?.length || 0}`;
+  }
+
+  private restaurarCache(): void {
+    try {
+      const raw = sessionStorage.getItem(CLAVE_CACHE_MENU);
+      if (!raw) return;
+      const cache = JSON.parse(raw) as { clave: string; items: MenuItemPublico[] };
+      if (cache.clave === this.claveUsuario && Array.isArray(cache.items) && cache.items.length > 0) {
+        this.menuItems = cache.items;
+        this.cargandoMenu = false;
+      }
+    } catch {
+      this.borrarCache();
+    }
+  }
+
+  private guardarCache(): void {
+    if (!this.claveUsuario || this.menuItems.length === 0) return;
+    try {
+      sessionStorage.setItem(
+        CLAVE_CACHE_MENU,
+        JSON.stringify({ clave: this.claveUsuario, items: this.menuItems })
+      );
+    } catch {}
+  }
+
+  private borrarCache(): void {
+    try {
+      sessionStorage.removeItem(CLAVE_CACHE_MENU);
+    } catch {}
   }
 }

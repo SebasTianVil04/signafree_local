@@ -1,8 +1,8 @@
-import { Component, OnInit, effect } from '@angular/core';
+import { Component, OnInit, HostListener, effect } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { injectQuery, injectQueryClient } from '@tanstack/angular-query-experimental';
 import { firstValueFrom } from 'rxjs';
-import { DatasetService, VideoDataset, CategoriaDataset } from '../../../servicios/dataset.service';
+import { DatasetService, VideoDataset, CategoriaDataset, EstadoVideo } from '../../../servicios/dataset.service';
 import { ArchivosService } from '../../../servicios/archivos.service';
 import { CategoriaService } from '../../../servicios/categoria.service';
 
@@ -11,6 +11,11 @@ const QK_VIDEOS = ['todosLosVideosDataset'] as const;
 
 const STALE_CATEGORIAS = 5 * 60 * 1000;
 const STALE_VIDEOS = 15 * 1000;
+
+interface OpcionSena {
+  sena: string;
+  total: number;
+}
 
 @Component({
   selector: 'app-gestion-imagenes-dataset',
@@ -24,10 +29,13 @@ export class GestionImagenesDatasetComponent implements OnInit {
 
   categorias: CategoriaDataset[] = [];
   categoriaFiltro: number | null = null;
-  estadoFiltro: string | null = null;
+  estadoFiltro: EstadoVideo | null = null;
+  senaFiltro: string | null = null;
+  senasDisponibles: OpcionSena[] = [];
 
   procesandoMasivo: boolean = false;
   descargandoZip: boolean = false;
+  descargandoSena: boolean = false;
   incluirDrive: boolean = false;
   error: string | null = null;
   mensaje: string | null = null;
@@ -37,7 +45,7 @@ export class GestionImagenesDatasetComponent implements OnInit {
   cargandoVideo: boolean = false;
   private cacheUrlsSeguras = new Map<number, SafeResourceUrl>();
 
-  opcionesEstado = [
+  opcionesEstado: { valor: EstadoVideo | null; etiqueta: string }[] = [
     { valor: null, etiqueta: 'Todos los estados' },
     { valor: 'aprobado', etiqueta: 'Aprobados' },
     { valor: 'pendiente', etiqueta: 'Pendientes' },
@@ -77,6 +85,7 @@ export class GestionImagenesDatasetComponent implements OnInit {
         this.todosLosVideos = [];
       }
       this.aplicarFiltros();
+      this.sincronizarVideoSeleccionado();
     });
 
     effect(() => {
@@ -86,6 +95,7 @@ export class GestionImagenesDatasetComponent implements OnInit {
         this.error = 'Error al cargar videos: ' + (err?.error?.mensaje || err?.message);
         this.todosLosVideos = [];
         this.videosFiltrados = [];
+        this.senasDisponibles = [];
       }
     });
   }
@@ -107,26 +117,53 @@ export class GestionImagenesDatasetComponent implements OnInit {
     this.queryClient.invalidateQueries({ queryKey: QK_VIDEOS });
   }
 
-  aplicarFiltros(): void {
-    let videosFiltrados = [...this.todosLosVideos];
+  private claveSena(video: VideoDataset): string {
+    return (video.sena || '').trim().toUpperCase();
+  }
+
+  private filtrarPorCategoriaYEstado(videos: VideoDataset[]): VideoDataset[] {
+    let resultado = [...videos];
 
     if (this.categoriaFiltro !== null) {
-      videosFiltrados = videosFiltrados.filter(
-        video => video.categoria_id === this.categoriaFiltro
-      );
+      resultado = resultado.filter(video => video.categoria_id === this.categoriaFiltro);
     }
 
-    if (this.estadoFiltro !== null) {
-      if (this.estadoFiltro === 'aprobado') {
-        videosFiltrados = videosFiltrados.filter(video => video.aprobado === true);
-      } else if (this.estadoFiltro === 'pendiente') {
-        videosFiltrados = videosFiltrados.filter(video => video.aprobado === false && !video.rechazado);
-      } else if (this.estadoFiltro === 'rechazado') {
-        videosFiltrados = videosFiltrados.filter(video => video.rechazado === true);
-      }
+    if (this.estadoFiltro === 'aprobado') {
+      resultado = resultado.filter(video => video.aprobado === true);
+    } else if (this.estadoFiltro === 'pendiente') {
+      resultado = resultado.filter(video => video.aprobado === false && !video.rechazado);
+    } else if (this.estadoFiltro === 'rechazado') {
+      resultado = resultado.filter(video => video.rechazado === true);
     }
 
-    this.videosFiltrados = videosFiltrados;
+    return resultado;
+  }
+
+  private calcularSenas(videos: VideoDataset[]): OpcionSena[] {
+    const conteo = new Map<string, number>();
+
+    for (const video of videos) {
+      const clave = this.claveSena(video);
+      if (!clave) continue;
+      conteo.set(clave, (conteo.get(clave) ?? 0) + 1);
+    }
+
+    return Array.from(conteo, ([sena, total]) => ({ sena, total }))
+      .sort((a, b) => a.sena.localeCompare(b.sena, 'es', { numeric: true }));
+  }
+
+  aplicarFiltros(): void {
+    const base = this.filtrarPorCategoriaYEstado(this.todosLosVideos);
+
+    this.senasDisponibles = this.calcularSenas(base);
+
+    if (this.senaFiltro !== null && !this.senasDisponibles.some(s => s.sena === this.senaFiltro)) {
+      this.senaFiltro = null;
+    }
+
+    this.videosFiltrados = this.senaFiltro === null
+      ? base
+      : base.filter(video => this.claveSena(video) === this.senaFiltro);
   }
 
   onCategoriaChange(): void {
@@ -137,9 +174,14 @@ export class GestionImagenesDatasetComponent implements OnInit {
     this.aplicarFiltros();
   }
 
+  onSenaChange(): void {
+    this.aplicarFiltros();
+  }
+
   limpiarFiltros(): void {
     this.categoriaFiltro = null;
     this.estadoFiltro = null;
+    this.senaFiltro = null;
     this.aplicarFiltros();
   }
 
@@ -174,6 +216,87 @@ export class GestionImagenesDatasetComponent implements OnInit {
     this.urlVideoLocal = null;
     this.cargandoVideo = false;
   }
+
+  get indiceVideoActual(): number {
+    const id = this.videoSeleccionado?.id;
+    if (id === undefined) return -1;
+    return this.videosFiltrados.findIndex(v => v.id === id);
+  }
+
+  get hayVideoAnterior(): boolean {
+    return this.indiceVideoActual > 0;
+  }
+
+  get hayVideoSiguiente(): boolean {
+    const i = this.indiceVideoActual;
+    return i >= 0 && i < this.videosFiltrados.length - 1;
+  }
+
+  videoAnterior(): void {
+    this.moverVideo(-1);
+  }
+
+  videoSiguiente(): void {
+    this.moverVideo(1);
+  }
+
+  private moverVideo(delta: number): void {
+    const i = this.indiceVideoActual;
+    if (i < 0) return;
+
+    const destino = this.videosFiltrados[i + delta];
+    if (destino) {
+      this.verVideo(destino);
+    }
+  }
+
+  @HostListener('document:keydown', ['$event'])
+  onTeclado(event: KeyboardEvent): void {
+    if (!this.mostrarModal) return;
+
+    const objetivo = event.target as HTMLElement | null;
+    const etiqueta = objetivo?.tagName;
+    if (etiqueta === 'VIDEO' || etiqueta === 'INPUT' || etiqueta === 'SELECT' || etiqueta === 'TEXTAREA') {
+      return;
+    }
+
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      this.videoAnterior();
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      this.videoSiguiente();
+    } else if (event.key === 'Escape') {
+      this.cerrarModal();
+    }
+  }
+
+  private sincronizarVideoSeleccionado(): void {
+    if (!this.videoSeleccionado) return;
+
+    const id = this.videoSeleccionado.id;
+    const actualizado = this.todosLosVideos.find(v => v.id === id);
+    if (actualizado) {
+      this.videoSeleccionado = actualizado;
+    }
+  }
+
+  private videoDestinoTrasAccion(video: VideoDataset): VideoDataset | null {
+    const i = this.videosFiltrados.findIndex(v => v.id === video.id);
+    if (i < 0) return null;
+    return this.videosFiltrados[i + 1] ?? null;
+  }
+
+  private avanzarTrasAccion(video: VideoDataset, destino: VideoDataset | null): void {
+    if (!this.mostrarModal || this.videoSeleccionado?.id !== video.id) return;
+
+    if (destino) {
+      this.verVideo(destino);
+    } else {
+      this.cerrarModal();
+    }
+  }
+
 
   esVideoDeDrive(video: VideoDataset): boolean {
     return !!(video.drive_file_id || video.drive_url);
@@ -223,12 +346,14 @@ export class GestionImagenesDatasetComponent implements OnInit {
       return;
     }
 
+    const destino = this.videoDestinoTrasAccion(video);
+
     this.datasetService.aprobarVideo(video.id, true).subscribe({
       next: (response) => {
         if (response.exito) {
           this.mensaje = 'Video aprobado exitosamente';
           this.queryClient.invalidateQueries({ queryKey: QK_VIDEOS });
-          this.cerrarModal();
+          this.avanzarTrasAccion(video, destino);
         } else {
           this.error = response.mensaje || 'Error al aprobar video';
         }
@@ -245,12 +370,14 @@ export class GestionImagenesDatasetComponent implements OnInit {
       return;
     }
 
+    const destino = this.videoDestinoTrasAccion(video);
+
     this.datasetService.rechazarVideo(video.id).subscribe({
       next: (response) => {
         if (response.exito) {
           this.mensaje = 'Video rechazado';
           this.queryClient.invalidateQueries({ queryKey: QK_VIDEOS });
-          this.cerrarModal();
+          this.avanzarTrasAccion(video, destino);
         } else {
           this.error = response.mensaje || 'Error al rechazar video';
         }
@@ -273,12 +400,14 @@ export class GestionImagenesDatasetComponent implements OnInit {
       return;
     }
 
+    const destino = this.videoDestinoTrasAccion(video);
+
     this.datasetService.eliminarVideo(video.id).subscribe({
       next: (response) => {
         if (response.exito) {
           this.mensaje = 'Video eliminado permanentemente';
           this.queryClient.invalidateQueries({ queryKey: QK_VIDEOS });
-          this.cerrarModal();
+          this.avanzarTrasAccion(video, destino);
         } else {
           this.error = response.mensaje || 'Error al eliminar video';
         }
@@ -330,6 +459,43 @@ export class GestionImagenesDatasetComponent implements OnInit {
 
     this.procesandoMasivo = true;
     this.eliminarEnLote(this.videosFiltrados);
+  }
+
+  descargarSena(): void {
+    if (this.descargandoSena || this.senaFiltro === null) {
+      return;
+    }
+
+    const sena = this.senaFiltro;
+
+    this.descargandoSena = true;
+    this.error = null;
+    this.mensaje = null;
+
+    this.datasetService.descargarVideos({
+      sena,
+      categoriaId: this.categoriaFiltro ?? undefined,
+      estado: this.estadoFiltro ?? undefined
+    }).subscribe({
+      next: (resultado) => {
+        this.datasetService.guardarArchivo(resultado.blob, resultado.nombre);
+
+        let texto = `ZIP de la seña "${sena}" descargado correctamente`;
+        if (resultado.incluidos > 0) {
+          texto += ` (${resultado.incluidos} videos)`;
+        }
+        if (resultado.omitidos > 0) {
+          texto += `. ${resultado.omitidos} videos no están en el servidor y quedaron listados en LEEME.txt`;
+        }
+
+        this.mensaje = texto;
+        this.descargandoSena = false;
+      },
+      error: (err: Error) => {
+        this.error = 'Error al descargar la seña: ' + err.message;
+        this.descargandoSena = false;
+      }
+    });
   }
 
   async descargarZip(): Promise<void> {

@@ -129,7 +129,7 @@
             <div class="requisitos">
               <p><i class="fas fa-info-circle" aria-hidden="true"></i> <strong>Requisitos:</strong></p>
               <ul>
-                <li>Precisión mínima: {{ (claseActual.precision_minima * 100).toFixed(0) }}%</li>
+                <li>Precisión mínima: {{ (precisionMinimaEfectiva * 100).toFixed(0) }}%</li>
                 <li>Mantén la posición por 2-3 segundos</li>
               </ul>
             </div>
@@ -143,6 +143,8 @@
           <div class="area-reconocimiento" *ngIf="practicaEnCurso">
             <app-camara-reconocimiento
               [senaObjetivo]="senaEsperada"
+              [categoriaId]="leccion?.categoria_id"
+              [umbralConfianza]="precisionMinimaEfectiva"
               (resultadoEmitido)="procesarResultado($event)">
             </app-camara-reconocimiento>
           </div>

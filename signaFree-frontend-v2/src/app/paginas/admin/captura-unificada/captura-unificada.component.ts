@@ -19,11 +19,22 @@ interface ItemSubida {
   porcentajeMano: number;
 }
 
+interface ItemEspejo {
+  blob: Blob;
+  mimeType: string;
+  sena: SenaCategoria;
+  porcentajeMano: number;
+  sufijo: string;
+  datasetId: number | null;
+}
+
 interface ConfigCaptura {
   metaVideos?: number;
   categoriaId?: number;
   modoAutomatico?: boolean;
   filtroPrivacidadActivo?: boolean;
+  modoLote?: boolean;
+  clipsPorLote?: number;
 }
 
 type FaseCaptura = 'inactiva' | 'posicionando' | 'cuenta' | 'grabando';
@@ -70,6 +81,8 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
   pendientesSubida: number = 0;
   private colaSubida: ItemSubida[] = [];
   private enSubida: ItemSubida[] = [];
+  private colaEspejos: ItemEspejo[] = [];
+  private espejoEnCurso: ItemEspejo | null = null;
   private enProceso: boolean = false;
   private readonly MAX_PENDIENTES = 4;
   private readonly MAX_SUBIDAS_SIMULTANEAS = 1;
@@ -86,6 +99,22 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
   recordedChunks: Blob[] = [];
   streamCaptura: any = null;
   streamOriginal: MediaStream | null = null;
+
+  private canvasEspejo: HTMLCanvasElement | null = null;
+  private videoFuenteEspejo: HTMLVideoElement | null = null;
+  private streamFuenteEspejo: MediaStream | null = null;
+  private rafEspejo: number | null = null;
+
+  private tomaPreparada = false;
+  private tomaPreparadaEn = 0;
+  private usaFiltroPreparado = false;
+  private timerArranque: ReturnType<typeof setTimeout> | null = null;
+  private timerRespaldoInicio: ReturnType<typeof setTimeout> | null = null;
+  private readonly MS_CALENTAMIENTO_MIN = 250;
+  private readonly MS_RESPALDO_INICIO = 700;
+  private readonly PREFERIR_MP4 = false;
+  private readonly MS_ENVIO_TOMA_CON_FILTRO = 66;
+  private readonly MS_ENVIO_TOMA_SIN_FILTRO = 150;
 
   videoPreviewUrl: SafeUrl | null = null;
   private videoPreviewObjectUrl: string | null = null;
@@ -123,6 +152,29 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
 
   private modoAutomaticoPrevioACapturaMasiva: boolean | null = null;
 
+  modoLote: boolean = false;
+  clipsPorLote: number = 10;
+  readonly clipsPorLoteDisponibles: number[] = [5, 10, 15, 20];
+
+  loteActivo: boolean = false;
+  clipsObjetivoLote: number = 0;
+  clipsCompletadosLote: number = 0;
+  clipsEncoladosLote: number = 0;
+  clipsDescartadosLote: number = 0;
+  progresoClipLote: number = 0;
+
+  private loteTerminando: boolean = false;
+  private cuentaEsLote: boolean = false;
+  private loteId: string = '';
+  private loteSena: SenaCategoria | null = null;
+  private recorderClip: any = null;
+  private recordersCerrandose: number = 0;
+  private inicioLoteMs: number = 0;
+  private timerClipLote: ReturnType<typeof setTimeout> | null = null;
+  private audioCtx: AudioContext | null = null;
+  private readonly MIN_PORCENTAJE_MANO_CLIP = 20;
+  private readonly MS_SEGURIDAD_CIERRE_LOTE = 3000;
+
   private iniciandoCamara = false;
   private ultimoRefrescoVista = 0;
   private destruido = false;
@@ -147,7 +199,7 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.cargarConfiguracion();
     this.cargarCategorias();
-    this.handDetectionService.precargar().catch(() => {});
+    this.handDetectionService.precargar().catch(() => { });
   }
 
   ngOnDestroy(): void {
@@ -169,6 +221,18 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
     return c ? (c.dataset_id ?? c.id) : null;
   }
 
+  get clipEnCursoLote(): number {
+    return Math.min(this.clipsCompletadosLote + 1, Math.max(1, this.clipsObjetivoLote));
+  }
+
+  get duracionLoteSegundos(): number {
+    return this.clipsPorLote * this.maxTiempoGrabacion;
+  }
+
+  private get loteBloqueaSubida(): boolean {
+    return this.loteActivo || this.loteTerminando;
+  }
+
   trackByCategoria(_: number, categoria: Categoria): number {
     return categoria.id;
   }
@@ -181,7 +245,7 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
     if (!icono) return 'fas fa-folder';
     const valor = icono.trim();
     if (valor.startsWith('fas ') || valor.startsWith('far ') ||
-        valor.startsWith('fab ') || valor.startsWith('fa ')) {
+      valor.startsWith('fab ') || valor.startsWith('fa ')) {
       return valor;
     }
     if (valor.startsWith('fa-')) return `fas ${valor}`;
@@ -232,6 +296,12 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
     if (typeof config.filtroPrivacidadActivo === 'boolean') {
       this.filtroPrivacidadActivo = config.filtroPrivacidadActivo;
     }
+    if (typeof config.modoLote === 'boolean') {
+      this.modoLote = config.modoLote;
+    }
+    if (config.clipsPorLote && this.clipsPorLoteDisponibles.includes(config.clipsPorLote)) {
+      this.clipsPorLote = config.clipsPorLote;
+    }
   }
 
   private guardarConfiguracion(): void {
@@ -239,7 +309,9 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
       metaVideos: this.metaVideos,
       categoriaId: this.categoriaSeleccionada?.id,
       modoAutomatico: this.modoAutomatico,
-      filtroPrivacidadActivo: this.filtroPrivacidadActivo
+      filtroPrivacidadActivo: this.filtroPrivacidadActivo,
+      modoLote: this.modoLote,
+      clipsPorLote: this.clipsPorLote
     };
     try {
       localStorage.setItem(CLAVE_CONFIG, JSON.stringify(config));
@@ -322,7 +394,7 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
   cambiarMetaVideos(nuevaMeta: number): void {
     this.metaVideos = nuevaMeta;
     this.guardarConfiguracion();
-    this.mensaje = `Meta actualizada: ${nuevaMeta} videos por seña`;
+    this.mensaje = `Meta actualizada: ${nuevaMeta} videos por seña (cada toma guarda 2 versiones)`;
   }
 
   toggleModoAutomatico(): void {
@@ -336,12 +408,30 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
   }
 
   toggleFiltroPrivacidad(): void {
-    if (this.grabando) return;
+    if (this.grabando || this.fase === 'cuenta') return;
     this.filtroPrivacidadActivo = !this.filtroPrivacidadActivo;
     this.guardarConfiguracion();
     this.mensaje = this.filtroPrivacidadActivo
       ? 'Filtro de privacidad activado: el rostro no se grabará'
       : 'Filtro de privacidad desactivado: se grabará la imagen completa';
+  }
+
+  toggleModoLote(): void {
+    if (this.grabando || this.fase === 'cuenta' || this.loteTerminando) return;
+    this.modoLote = !this.modoLote;
+    this.posicionOkDesde = 0;
+    this.progresoEstabilidad = 0;
+    this.guardarConfiguracion();
+    this.mensaje = this.modoLote
+      ? `Captura por lotes activada: se graban ${this.duracionLoteSegundos} s seguidos y se dividen en ${this.clipsPorLote} clips de ${this.maxTiempoGrabacion} s (cada clip guarda 2 videos: espejo + original). Haz la seña una vez por clip (suena un pitido en cada cambio)`
+      : 'Captura por lotes desactivada: se graba un video por toma';
+  }
+
+  cambiarClipsPorLote(cantidad: number): void {
+    if (this.grabando || this.fase === 'cuenta' || this.loteTerminando) return;
+    this.clipsPorLote = cantidad;
+    this.guardarConfiguracion();
+    this.mensaje = `Lote de ${cantidad} clips (${this.duracionLoteSegundos} s seguidos, ${cantidad * 2} videos en total)`;
   }
 
   private actualizarUrlReferencia(): void {
@@ -576,8 +666,10 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
     this.mensaje = 'Iniciando cámara y preparando el detector de manos...';
     this.error = null;
 
+    this.prepararAudio();
+
     const detectorListo = this.handDetectionService.precargar();
-    detectorListo.catch(() => {});
+    detectorListo.catch(() => { });
 
     try {
       const constraints = {
@@ -651,7 +743,7 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
       this.posicionOkDesde = 0;
       this.progresoEstabilidad = 0;
       this.mensaje = this.modoAutomatico
-        ? 'Cámara iniciada. Ubícate según la guía: al ponerse verde comenzará la cuenta regresiva'
+        ? 'Cámara iniciada. Ubícate según la guía: al ponerse verde comenzará la cuenta regresiva. Cada toma guarda 2 videos (espejo + original)'
         : 'Cámara iniciada. Ubícate según la guía y pulsa "Grabar Video"';
       this.error = null;
 
@@ -715,6 +807,7 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
   private puedeAutoGrabar(): boolean {
     return !this.grabando
       && !this.enProceso
+      && !this.loteTerminando
       && !this.cooldownActivo
       && !!this.senaActual
       && this.pendientesSubida === 0
@@ -763,21 +856,34 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
   }
 
   private iniciarCuenta(automatica: boolean): void {
-    if (this.fase === 'cuenta' || this.grabando || this.enProceso) return;
+    if (this.fase === 'cuenta' || this.grabando || this.enProceso || this.loteTerminando) return;
 
     this.limpiarTimerCuenta();
     this.cuentaAutomatica = automatica;
+    this.cuentaEsLote = this.modoLote;
     this.framesSinPosicion = 0;
     this.cuenta = this.SEGUNDOS_CUENTA;
     this.fase = 'cuenta';
     this.handDetectionService.setDibujarLandmarks(false);
-    this.mensaje = `Prepárate para hacer la seña "${this.senaActual?.nombre}"`;
+    this.mensaje = this.cuentaEsLote
+      ? `Prepárate: grabarás un lote de ${this.clipsPorLote} clips de ${this.maxTiempoGrabacion} s de la seña "${this.senaActual?.nombre}". Haz la seña una vez por clip`
+      : `Prepárate para hacer la seña "${this.senaActual?.nombre}" (se guardarán 2 videos: espejo + original)`;
+
+    if (!this.cuentaEsLote && !this.prepararToma()) {
+      this.error = 'Error al preparar la grabación. Intenta nuevamente.';
+      this.volverAPosicionando();
+      return;
+    }
 
     this.timerCuenta = setInterval(() => {
       this.cuenta--;
       if (this.cuenta <= 0) {
         this.limpiarTimerCuenta();
-        this.comenzarGrabacion();
+        if (this.cuentaEsLote) {
+          this.comenzarLote();
+        } else {
+          this.comenzarGrabacion();
+        }
       }
     }, 1000);
   }
@@ -791,6 +897,7 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
 
   cancelarCuenta(): void {
     this.limpiarTimerCuenta();
+    this.descartarTomaPreparada();
     this.volverAPosicionando();
   }
 
@@ -802,6 +909,7 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
     this.framesSinPosicion = 0;
     this.progresoEstabilidad = 0;
     this.handDetectionService.setDibujarLandmarks(true);
+    this.handDetectionService.setIntervaloMinimoEnvio(0);
   }
 
   private activarCooldown(): void {
@@ -820,9 +928,12 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
 
     if (this.grabando) {
       this.detenerGrabacion();
+    } else {
+      this.descartarTomaPreparada();
     }
 
-    this.handDetectionService.detenerDeteccion().catch(() => {});
+    this.handDetectionService.setIntervaloMinimoEnvio(0);
+    this.handDetectionService.detenerDeteccion().catch(() => { });
     this.handDetectionService.setDibujarLandmarks(true);
 
     this.privacyFilter.detenerRender();
@@ -883,60 +994,225 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
   }
 
   iniciarGrabacion(): void {
-    if (this.grabando || this.enProceso || this.fase === 'cuenta') return;
+    if (this.grabando || this.enProceso || this.loteTerminando || this.fase === 'cuenta') return;
     if (!this.validarParaGrabar(true)) return;
     this.iniciarCuenta(false);
   }
 
   iniciarGrabacionDirecta(): void {
-    if (this.grabando || this.enProceso) return;
+    if (this.grabando || this.enProceso || this.loteTerminando) return;
     if (!this.validarParaGrabar(true)) return;
     this.comenzarGrabacion();
   }
 
-  private comenzarGrabacion(): void {
-    if (this.grabando || this.enProceso) return;
+  private crearStreamEspejo(usaFiltro: boolean): MediaStream {
+    const videoOriginal = this.videoElement.nativeElement;
+    let fuente: HTMLVideoElement = videoOriginal;
 
-    if (!this.validarParaGrabar(false)) {
-      this.volverAPosicionando();
-      return;
+    if (usaFiltro) {
+      this.privacyFilter.iniciarRender(videoOriginal);
+      this.streamFuenteEspejo = this.privacyFilter.obtenerStream(30);
+
+      const videoFiltrado = document.createElement('video');
+      videoFiltrado.muted = true;
+      videoFiltrado.playsInline = true;
+      videoFiltrado.autoplay = true;
+      videoFiltrado.srcObject = this.streamFuenteEspejo;
+      videoFiltrado.play().catch(() => { });
+
+      this.videoFuenteEspejo = videoFiltrado;
+      fuente = videoFiltrado;
     }
 
-    const sena = this.senaActual!;
+    const canvas = document.createElement('canvas');
+    canvas.width = videoOriginal.videoWidth || 640;
+    canvas.height = videoOriginal.videoHeight || 480;
 
-    this.enProceso = true;
-    this.grabando = true;
-    this.fase = 'grabando';
-    this.handDetectionService.setDibujarLandmarks(false);
-    this.tiempoGrabacion = 0;
-    this.tiempoInicio = performance.now();
-    this.framesTotalesGrabacion = 0;
-    this.framesConManoGrabacion = 0;
-    this.error = null;
+    const ctx = canvas.getContext('2d', { alpha: false });
+    if (!ctx) {
+      throw new Error('No se pudo crear el contexto 2D para la grabación');
+    }
+
+    this.canvasEspejo = canvas;
+
+    const dibujar = () => {
+      if (fuente.readyState >= 2) {
+        ctx.setTransform(-1, 0, 0, 1, canvas.width, 0);
+        ctx.drawImage(fuente, 0, 0, canvas.width, canvas.height);
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+      }
+      this.rafEspejo = requestAnimationFrame(dibujar);
+    };
+
+    this.ngZone.runOutsideAngular(() => dibujar());
+
+    return canvas.captureStream(30);
+  }
+
+  private liberarEspejo(): void {
+    if (this.rafEspejo !== null) {
+      cancelAnimationFrame(this.rafEspejo);
+      this.rafEspejo = null;
+    }
+
+    this.streamCaptura?.getTracks?.().forEach((t: any) => t.stop());
+
+    if (this.videoFuenteEspejo) {
+      this.videoFuenteEspejo.pause();
+      this.videoFuenteEspejo.srcObject = null;
+      this.videoFuenteEspejo = null;
+    }
+
+    this.streamFuenteEspejo?.getTracks().forEach(t => t.stop());
+    this.streamFuenteEspejo = null;
+
+    this.canvasEspejo = null;
+    this.streamCaptura = null;
+  }
+
+  /**
+   * Genera una versión horizontalmente volteada del video grabado.
+   * La grabación normal ya sale espejada (selfie), así que voltearla
+   * de nuevo produce la versión en "posición original" (para entrenar
+   * con la otra mano).
+   */
+  private generarEspejoBlob(videoBlob: Blob, mimeType: string): Promise<Blob> {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(videoBlob);
+      const video = document.createElement('video');
+      video.muted = true;
+      video.playsInline = true;
+      video.preload = 'auto';
+      video.src = url;
+
+      const cleanup = () => {
+        URL.revokeObjectURL(url);
+        video.src = '';
+      };
+
+      video.onloadedmetadata = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = video.videoWidth || 640;
+        canvas.height = video.videoHeight || 480;
+
+        const ctx = canvas.getContext('2d', { alpha: false });
+        if (!ctx) {
+          cleanup();
+          reject(new Error('No se pudo crear el contexto 2D'));
+          return;
+        }
+
+        const stream = canvas.captureStream(30);
+        let rec: any;
+        try {
+          rec = new (window as any).MediaRecorder(stream, {
+            mimeType,
+            videoBitsPerSecond: 1500000
+          });
+        } catch (e) {
+          cleanup();
+          reject(e);
+          return;
+        }
+
+        const chunks: Blob[] = [];
+        rec.ondataavailable = (event: any) => {
+          if (event.data && event.data.size > 0) chunks.push(event.data);
+        };
+        rec.onstop = () => {
+          cleanup();
+          if (chunks.length === 0) {
+            reject(new Error('No se capturó la versión espejo'));
+            return;
+          }
+          resolve(new Blob(chunks, { type: mimeType }));
+        };
+
+        const dibujar = () => {
+          if (video.ended || video.paused) {
+            try { rec.stop(); } catch { }
+            return;
+          }
+          ctx.setTransform(-1, 0, 0, 1, canvas.width, 0);
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          requestAnimationFrame(dibujar);
+        };
+
+        video.play()
+          .then(() => {
+            rec.start(500);
+            requestAnimationFrame(dibujar);
+          })
+          .catch((err) => {
+            try { rec.stop(); } catch { }
+            cleanup();
+            reject(err);
+          });
+      };
+
+      video.onerror = () => {
+        cleanup();
+        reject(new Error('Error reproduciendo el video para generar el espejo'));
+      };
+    });
+  }
+
+  // ---------------------------------------------------------------
+  // COLA DE VERSIONES "ORIGINAL" (se generan de una en una)
+  // ---------------------------------------------------------------
+
+  private encolarEspejo(item: ItemEspejo): void {
+    this.colaEspejos.push(item);
+    this.actualizarPendientes();
+    this.procesarEspejos();
+  }
+
+  private procesarEspejos(): void {
+    if (this.destruido || this.espejoEnCurso || this.loteBloqueaSubida) return;
+
+    const item = this.colaEspejos.shift();
+    if (!item) return;
+
+    this.espejoEnCurso = item;
+    this.actualizarPendientes();
+
+    this.generarEspejoBlob(item.blob, item.mimeType)
+      .then(espejo => {
+        if (this.destruido) return;
+        this.encolarVideo(espejo, item.sena, item.porcentajeMano, item.sufijo, item.datasetId);
+      })
+      .catch(err => console.warn('No se pudo generar la versión original:', err))
+      .finally(() => {
+        this.espejoEnCurso = null;
+        this.actualizarPendientes();
+        this.ngZone.run(() => {
+          this.procesarEspejos();
+          if (!this.destruido && this.colaEspejos.length === 0) {
+            this.sincronizarConteo();
+          }
+          this.refrescarVista(true);
+        });
+      });
+  }
+
+  private prepararToma(): boolean {
+    if (this.tomaPreparada) return true;
 
     const usaFiltro = this.filtroPrivacidadActivo;
-    const chunks: Blob[] = [];
-    this.recordedChunks = chunks;
 
     try {
-      if (usaFiltro) {
-        this.privacyFilter.iniciarRender(this.videoElement.nativeElement);
-        this.streamCaptura = this.privacyFilter.obtenerStream(30);
-      } else {
-        this.streamCaptura = this.streamOriginal;
-      }
+      this.streamCaptura = this.crearStreamEspejo(usaFiltro);
 
       const streamLocal = this.streamCaptura;
       const mimeType = this.obtenerMejorMimeType();
 
-      const options = {
+      const recorder = new (window as any).MediaRecorder(streamLocal, {
         mimeType: mimeType,
         videoBitsPerSecond: 1500000
-      };
+      });
 
-      const recorder = new (window as any).MediaRecorder(streamLocal, options);
-      this.mediaRecorder = recorder;
-
+      const chunks: Blob[] = [];
       let finalizado = false;
 
       const finalizar = () => {
@@ -949,12 +1225,13 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
         }
         this.finalizarActual = null;
 
+        this.liberarEspejo();
         if (usaFiltro) {
           this.privacyFilter.detenerRender();
-          streamLocal?.getTracks().forEach((t: any) => t.stop());
         }
 
-        this.streamCaptura = null;
+        this.mediaRecorder = null;
+        this.tomaPreparada = false;
         this.grabando = false;
 
         if (chunks.length === 0) {
@@ -972,14 +1249,25 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
         const blob = new Blob(chunks, { type: mimeType });
 
         this.reemplazarPreview(blob);
-        this.guardarVideo(blob);
+        this.guardarVideo(blob); // versión espejo (la vista en pantalla)
+
+        // Genera la versión "original" (sin voltear) en segundo plano.
+        const senaGuardada = this.senaActual;
+        const datasetIdGuardado = this.categoriaDatasetId;
+        const porcentajeMano = this.porcentajeManoUltimaToma;
+
+        this.generarEspejoBlob(blob, mimeType)
+          .then(espejoBlob => {
+            if (this.destruido || !senaGuardada || datasetIdGuardado === null) return;
+            if (this.senaActual?.id !== senaGuardada.id) return; // cambió de seña
+            this.encolarVideo(espejoBlob, senaGuardada, porcentajeMano, '_ORIGINAL', datasetIdGuardado);
+          })
+          .catch(err => console.warn('No se pudo generar la versión original:', err));
 
         this.enProceso = false;
         this.activarCooldown();
         this.volverAPosicionando();
       };
-
-      this.finalizarActual = finalizar;
 
       recorder.ondataavailable = (event: any) => {
         if (event.data && event.data.size > 0) {
@@ -991,20 +1279,479 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
         this.ngZone.run(finalizar);
       };
 
-      recorder.start(500);
-      this.actualizarTemporizador();
+      this.mediaRecorder = recorder;
+      this.recordedChunks = chunks;
+      this.finalizarActual = finalizar;
+      this.usaFiltroPreparado = usaFiltro;
+      this.tomaPreparada = true;
+      this.tomaPreparadaEn = performance.now();
 
-      this.mensaje = `Grabando "${sena.nombre}"... (${this.tiempoGrabacion}s)`;
+      this.handDetectionService.setIntervaloMinimoEnvio(
+        usaFiltro ? this.MS_ENVIO_TOMA_CON_FILTRO : this.MS_ENVIO_TOMA_SIN_FILTRO
+      );
+
+      return true;
 
     } catch (error) {
-      console.error('Error iniciando grabación:', error);
+      console.error('Error preparando grabación:', error);
+      this.descartarTomaPreparada();
+      this.liberarEspejo();
+      if (usaFiltro) {
+        this.privacyFilter.detenerRender();
+      }
+      this.streamCaptura = null;
+      return false;
+    }
+  }
+
+  private descartarTomaPreparada(): void {
+    if (this.timerArranque) {
+      clearTimeout(this.timerArranque);
+      this.timerArranque = null;
+    }
+
+    if (this.timerRespaldoInicio) {
+      clearTimeout(this.timerRespaldoInicio);
+      this.timerRespaldoInicio = null;
+    }
+
+    if (!this.tomaPreparada) return;
+
+    const rec = this.mediaRecorder;
+    if (rec) {
+      rec.ondataavailable = null;
+      rec.onstop = null;
+      rec.onstart = null;
+      try {
+        if (rec.state !== 'inactive') rec.stop();
+      } catch { }
+    }
+
+    this.liberarEspejo();
+    if (this.usaFiltroPreparado) {
       this.privacyFilter.detenerRender();
+    }
+
+    this.streamCaptura = null;
+    this.mediaRecorder = null;
+    this.recordedChunks = [];
+    this.finalizarActual = null;
+    this.tomaPreparada = false;
+  }
+
+  private comenzarGrabacion(): void {
+    if (this.grabando || this.enProceso) return;
+
+    if (!this.validarParaGrabar(false)) {
+      this.descartarTomaPreparada();
+      this.volverAPosicionando();
+      return;
+    }
+
+    if (!this.prepararToma()) {
+      this.error = 'Error al iniciar la grabación. Intenta nuevamente.';
+      this.volverAPosicionando();
+      return;
+    }
+
+    const sena = this.senaActual!;
+
+    this.enProceso = true;
+    this.grabando = true;
+    this.fase = 'grabando';
+    this.handDetectionService.setDibujarLandmarks(false);
+    this.tiempoGrabacion = 0;
+    this.error = null;
+
+    const calentamiento = performance.now() - this.tomaPreparadaEn;
+    const espera = Math.max(0, this.MS_CALENTAMIENTO_MIN - calentamiento);
+
+    if (this.timerArranque) clearTimeout(this.timerArranque);
+    this.timerArranque = setTimeout(() => {
+      this.timerArranque = null;
+      this.arrancarRecorder(sena);
+    }, espera);
+  }
+
+  private arrancarRecorder(sena: SenaCategoria): void {
+    if (!this.grabando || !this.mediaRecorder) return;
+
+    try {
+      this.framesTotalesGrabacion = 0;
+      this.framesConManoGrabacion = 0;
+
+      let temporizadorIniciado = false;
+      const iniciarTemporizador = () => {
+        if (temporizadorIniciado || !this.grabando) return;
+        temporizadorIniciado = true;
+        if (this.timerRespaldoInicio) {
+          clearTimeout(this.timerRespaldoInicio);
+          this.timerRespaldoInicio = null;
+        }
+        this.tiempoInicio = performance.now();
+        this.actualizarTemporizador();
+      };
+
+      this.mediaRecorder.onstart = () => {
+        this.ngZone.run(iniciarTemporizador);
+      };
+
+      this.mediaRecorder.start(500);
+
+      this.timerRespaldoInicio = setTimeout(() => {
+        this.timerRespaldoInicio = null;
+        this.ngZone.run(iniciarTemporizador);
+      }, this.MS_RESPALDO_INICIO);
+
+      this.mensaje = `Grabando "${sena.nombre}"...`;
+      this.refrescarVista(true);
+    } catch (error) {
+      console.error('Error iniciando grabación:', error);
+      this.descartarTomaPreparada();
       this.error = 'Error al iniciar la grabación. Intenta nuevamente.';
       this.grabando = false;
       this.enProceso = false;
-      this.finalizarActual = null;
       this.volverAPosicionando();
     }
+  }
+
+  // ---------------------------------------------------------------
+  // LOTES
+  // ---------------------------------------------------------------
+
+  private comenzarLote(): void {
+    if (this.grabando || this.enProceso || this.loteTerminando) return;
+
+    if (!this.validarParaGrabar(false)) {
+      this.volverAPosicionando();
+      return;
+    }
+
+    const sena = this.senaActual!;
+    const usaFiltro = this.filtroPrivacidadActivo;
+
+    // Cada clip genera 2 videos (espejo + original)
+    const restantes = this.metaVideos - this.totalContado();
+    const objetivo = Math.min(this.clipsPorLote, Math.ceil(restantes / 2));
+    if (objetivo <= 0) {
+      this.error = `Ya alcanzaste la meta de ${this.metaVideos} videos para "${sena.nombre}"`;
+      this.volverAPosicionando();
+      return;
+    }
+
+    try {
+      this.streamCaptura = this.crearStreamEspejo(usaFiltro);
+    } catch (error) {
+      console.error('Error preparando el lote:', error);
+      this.liberarEspejo();
+      if (usaFiltro) {
+        this.privacyFilter.detenerRender();
+      }
+      this.error = 'Error al iniciar la grabación por lotes. Intenta nuevamente.';
+      this.volverAPosicionando();
+      return;
+    }
+
+    this.usaFiltroPreparado = usaFiltro;
+    this.loteSena = sena;
+    this.loteId = Date.now().toString(36);
+    this.clipsObjetivoLote = objetivo;
+    this.clipsCompletadosLote = 0;
+    this.clipsEncoladosLote = 0;
+    this.clipsDescartadosLote = 0;
+    this.progresoClipLote = 0;
+    this.recordersCerrandose = 0;
+
+    this.loteActivo = true;
+    this.enProceso = true;
+    this.grabando = true;
+    this.fase = 'grabando';
+    this.tiempoGrabacion = 0;
+    this.error = null;
+
+    this.handDetectionService.setDibujarLandmarks(false);
+    this.handDetectionService.setIntervaloMinimoEnvio(
+      usaFiltro ? this.MS_ENVIO_TOMA_CON_FILTRO : this.MS_ENVIO_TOMA_SIN_FILTRO
+    );
+
+    this.mensaje = `Lote de ${objetivo} clips de "${sena.nombre}": haz la seña una vez por clip`;
+
+    if (this.timerArranque) clearTimeout(this.timerArranque);
+    this.timerArranque = setTimeout(() => {
+      this.timerArranque = null;
+      this.arrancarLote();
+    }, this.MS_CALENTAMIENTO_MIN);
+  }
+
+  private arrancarLote(): void {
+    if (!this.loteActivo || !this.streamCaptura) return;
+
+    this.inicioLoteMs = performance.now();
+    this.iniciarProgresoLote();
+    this.pitido(880, 0.15);
+    this.iniciarClipLote();
+    this.refrescarVista(true);
+  }
+
+  private iniciarProgresoLote(): void {
+    this.limpiarTemporizadorGrabacion();
+
+    this.intervaloGrabacion = setInterval(() => {
+      if (!this.loteActivo) {
+        this.limpiarTemporizadorGrabacion();
+        return;
+      }
+
+      const transcurrido = (performance.now() - this.inicioLoteMs) / 1000;
+      const enClip = transcurrido - this.clipsCompletadosLote * this.maxTiempoGrabacion;
+      const acotado = Math.max(0, Math.min(this.maxTiempoGrabacion, enClip));
+
+      this.tiempoGrabacion = Math.floor(acotado * 10) / 10;
+      this.progresoClipLote = Math.round((acotado / this.maxTiempoGrabacion) * 100);
+    }, 100);
+  }
+
+  private iniciarClipLote(): void {
+    if (!this.loteActivo || !this.streamCaptura || !this.loteSena) return;
+
+    const sena = this.loteSena;
+    const loteId = this.loteId;
+    const numero = this.clipsCompletadosLote + 1;
+    const mimeType = this.obtenerMejorMimeType();
+
+    let recorder: any;
+    try {
+      recorder = new (window as any).MediaRecorder(this.streamCaptura, {
+        mimeType: mimeType,
+        videoBitsPerSecond: 1500000
+      });
+    } catch (error) {
+      console.error('Error creando el grabador del clip:', error);
+      this.error = 'Error al grabar el lote. Se guardan los clips ya grabados.';
+      this.finalizarLote();
+      return;
+    }
+
+    const chunks: Blob[] = [];
+
+    recorder.ondataavailable = (event: any) => {
+      if (event.data && event.data.size > 0) {
+        chunks.push(event.data);
+      }
+    };
+
+    recorder.onstop = () => {
+      this.ngZone.run(() => {
+        this.recordersCerrandose = Math.max(0, this.recordersCerrandose - 1);
+        this.procesarClipLote(chunks, mimeType, numero, recorder.porcentajeMano ?? 0, sena, loteId);
+        this.intentarCerrarLote();
+      });
+    };
+
+    this.framesTotalesGrabacion = 0;
+    this.framesConManoGrabacion = 0;
+    this.recorderClip = recorder;
+
+    try {
+      recorder.start(500);
+    } catch (error) {
+      console.error('Error iniciando el clip:', error);
+      this.recorderClip = null;
+      this.error = 'Error al grabar el lote. Se guardan los clips ya grabados.';
+      this.finalizarLote();
+      return;
+    }
+
+    const finObjetivo = this.inicioLoteMs + numero * this.maxTiempoGrabacion * 1000;
+    const espera = Math.max(0, finObjetivo - performance.now());
+
+    if (this.timerClipLote) clearTimeout(this.timerClipLote);
+    this.timerClipLote = setTimeout(() => {
+      this.timerClipLote = null;
+      this.ngZone.run(() => this.cerrarClipLote());
+    }, espera);
+  }
+
+  private calcularPorcentajeMano(): number {
+    return this.framesTotalesGrabacion > 0
+      ? Math.round((this.framesConManoGrabacion / this.framesTotalesGrabacion) * 100)
+      : 0;
+  }
+
+  private cerrarClipLote(): void {
+    if (!this.loteActivo) return;
+
+    const rec = this.recorderClip;
+    this.recorderClip = null;
+    this.clipsCompletadosLote++;
+
+    if (rec) {
+      rec.porcentajeMano = this.calcularPorcentajeMano();
+      this.recordersCerrandose++;
+      try {
+        if (rec.state !== 'inactive') {
+          rec.stop();
+        } else {
+          this.recordersCerrandose--;
+        }
+      } catch (error) {
+        console.error('Error deteniendo el clip:', error);
+        this.recordersCerrandose--;
+      }
+    }
+
+    if (this.clipsCompletadosLote >= this.clipsObjetivoLote) {
+      this.pitido(660, 0.3);
+      this.finalizarLote();
+      return;
+    }
+
+    this.pitido(880, 0.1);
+    this.progresoClipLote = 0;
+    this.tiempoGrabacion = 0;
+    this.iniciarClipLote();
+  }
+
+  private procesarClipLote(
+    chunks: Blob[],
+    mimeType: string,
+    numero: number,
+    porcentaje: number,
+    sena: SenaCategoria,
+    loteId: string
+  ): void {
+    if (this.destruido) return;
+
+    if (chunks.length === 0 || porcentaje < this.MIN_PORCENTAJE_MANO_CLIP) {
+      this.clipsDescartadosLote++;
+      this.mensaje = `Clip ${numero} descartado: tu mano se vio solo el ${porcentaje}% del tiempo (mínimo ${this.MIN_PORCENTAJE_MANO_CLIP}%)`;
+      return;
+    }
+
+    const blob = new Blob(chunks, { type: mimeType });
+    this.reemplazarPreview(blob);
+    this.clipsEncoladosLote++;
+
+    // Versión espejo (la que se ve en pantalla)
+    this.encolarVideo(blob, sena, porcentaje, `_L${loteId}_${numero}`);
+
+    // Versión original (sin voltear), generada de una en una al terminar el lote
+    this.encolarEspejo({
+      blob,
+      mimeType,
+      sena,
+      porcentajeMano: porcentaje,
+      sufijo: `_L${loteId}_${numero}_ORIGINAL`,
+      datasetId: this.categoriaDatasetId
+    });
+  }
+
+  private detenerLote(): void {
+    if (!this.loteActivo) return;
+
+    const rec = this.recorderClip;
+    this.recorderClip = null;
+
+    if (rec) {
+      rec.ondataavailable = null;
+      rec.onstop = null;
+      try {
+        if (rec.state !== 'inactive') rec.stop();
+      } catch { }
+    }
+
+    this.finalizarLote();
+  }
+
+  private finalizarLote(): void {
+    this.loteActivo = false;
+    this.grabando = false;
+    this.loteTerminando = true;
+
+    this.limpiarTemporizadorGrabacion();
+
+    if (this.timerArranque) {
+      clearTimeout(this.timerArranque);
+      this.timerArranque = null;
+    }
+
+    if (this.timeoutSeguridadStop) {
+      clearTimeout(this.timeoutSeguridadStop);
+    }
+    this.timeoutSeguridadStop = setTimeout(() => {
+      this.timeoutSeguridadStop = null;
+      this.recordersCerrandose = 0;
+      this.ngZone.run(() => this.intentarCerrarLote());
+    }, this.MS_SEGURIDAD_CIERRE_LOTE);
+
+    this.mensaje = 'Lote finalizado, procesando clips...';
+    this.intentarCerrarLote();
+  }
+
+  private intentarCerrarLote(): void {
+    if (!this.loteTerminando || this.recordersCerrandose > 0) return;
+
+    if (this.timeoutSeguridadStop) {
+      clearTimeout(this.timeoutSeguridadStop);
+      this.timeoutSeguridadStop = null;
+    }
+
+    this.loteTerminando = false;
+
+    this.liberarEspejo();
+    if (this.usaFiltroPreparado) {
+      this.privacyFilter.detenerRender();
+    }
+    this.usaFiltroPreparado = false;
+
+    this.enProceso = false;
+    this.progresoClipLote = 0;
+    this.tiempoGrabacion = 0;
+    this.loteSena = null;
+
+    if (this.destruido) return;
+
+    let texto = `Lote terminado: ${this.clipsEncoladosLote} clips (${this.clipsEncoladosLote * 2} videos: espejo + original) en cola de subida`;
+    if (this.clipsDescartadosLote > 0) {
+      texto += ` | ${this.clipsDescartadosLote} descartados por poca mano visible (< ${this.MIN_PORCENTAJE_MANO_CLIP}%)`;
+    }
+    this.mensaje = texto;
+
+    this.activarCooldown();
+    this.volverAPosicionando();
+    this.procesarCola();
+    this.procesarEspejos();
+    this.refrescarVista(true);
+  }
+
+  private prepararAudio(): void {
+    try {
+      const Ctx = (window as any).AudioContext || (window as any).webkitAudioContext;
+      if (!Ctx) return;
+      if (!this.audioCtx) {
+        this.audioCtx = new Ctx();
+      }
+      if (this.audioCtx && this.audioCtx.state === 'suspended') {
+        this.audioCtx.resume().catch(() => { });
+      }
+    } catch { }
+  }
+
+  private pitido(frecuencia: number = 880, duracionSegundos: number = 0.1): void {
+    try {
+      this.prepararAudio();
+      const ctx = this.audioCtx;
+      if (!ctx) return;
+
+      const oscilador = ctx.createOscillator();
+      const ganancia = ctx.createGain();
+      oscilador.frequency.value = frecuencia;
+      ganancia.gain.value = 0.05;
+      oscilador.connect(ganancia);
+      ganancia.connect(ctx.destination);
+      oscilador.start();
+      oscilador.stop(ctx.currentTime + duracionSegundos);
+    } catch { }
   }
 
   private reemplazarPreview(blob: Blob): void {
@@ -1049,17 +1796,16 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
       clearTimeout(this.timeoutFinGrabacion);
       this.timeoutFinGrabacion = null;
     }
+    if (this.timerClipLote) {
+      clearTimeout(this.timerClipLote);
+      this.timerClipLote = null;
+    }
   }
 
   private obtenerMejorMimeType(): string {
-    const tipos = [
-      'video/mp4;codecs=avc1',
-      'video/mp4;codecs=h264',
-      'video/mp4',
-      'video/webm;codecs=vp9',
-      'video/webm;codecs=vp8',
-      'video/webm'
-    ];
+    const mp4 = ['video/mp4;codecs=avc1', 'video/mp4;codecs=h264', 'video/mp4'];
+    const webm = ['video/webm;codecs=vp8', 'video/webm;codecs=vp9', 'video/webm'];
+    const tipos = this.PREFERIR_MP4 ? [...mp4, ...webm] : [...webm, ...mp4];
 
     const MediaRecorder = (window as any).MediaRecorder;
 
@@ -1075,14 +1821,26 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
   }
 
   detenerGrabacion(): void {
+    if (this.loteActivo) {
+      this.detenerLote();
+      return;
+    }
+
     if (!this.grabando) return;
 
     this.grabando = false;
     this.limpiarTemporizadorGrabacion();
 
-    if (this.mediaRecorder && this.mediaRecorder.state !== 'inactive') {
+    if (this.timerRespaldoInicio) {
+      clearTimeout(this.timerRespaldoInicio);
+      this.timerRespaldoInicio = null;
+    }
+
+    const rec = this.mediaRecorder;
+
+    if (rec && rec.state !== 'inactive') {
       try {
-        this.mediaRecorder.stop();
+        rec.stop();
 
         if (this.timeoutSeguridadStop) {
           clearTimeout(this.timeoutSeguridadStop);
@@ -1093,22 +1851,35 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
         }, 3000);
       } catch (error) {
         console.error('Error deteniendo MediaRecorder:', error);
-        this.finalizarActual = null;
+        this.descartarTomaPreparada();
         this.enProceso = false;
         this.volverAPosicionando();
       }
     } else {
-      this.finalizarActual = null;
+      this.descartarTomaPreparada();
       this.enProceso = false;
       this.volverAPosicionando();
     }
 
-    this.mensaje = 'Grabación finalizada, procesando video...';
+    this.mensaje = 'Grabación finalizada, procesando video (espejo + original)...';
   }
 
   guardarVideo(videoBlob: Blob): void {
-    const datasetId = this.categoriaDatasetId;
-    if (datasetId === null || !this.senaActual) return;
+    if (!this.senaActual) return;
+    this.encolarVideo(videoBlob, this.senaActual, this.porcentajeManoUltimaToma, '');
+  }
+
+  private encolarVideo(
+    videoBlob: Blob,
+    sena: SenaCategoria,
+    porcentajeMano: number,
+    sufijoNombre: string,
+    datasetIdOverride?: number | null
+  ): void {
+    const datasetId = datasetIdOverride !== undefined
+      ? datasetIdOverride
+      : this.categoriaDatasetId;
+    if (datasetId === null) return;
 
     const tipoReal = videoBlob.type.toLowerCase();
     const esMp4 = tipoReal.includes('mp4') || tipoReal.includes('h264') || tipoReal.includes('avc1');
@@ -1117,10 +1888,10 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
     this.colaSubida.push({
       blob: videoBlob,
       categoriaId: datasetId,
-      senaId: this.senaActual.id,
-      senaNombre: this.senaActual.nombre,
-      nombreArchivo: `${this.senaActual.nombre}_${Date.now()}${extension}`,
-      porcentajeMano: this.porcentajeManoUltimaToma
+      senaId: sena.id,
+      senaNombre: sena.nombre,
+      nombreArchivo: `${sena.nombre}${sufijoNombre}_${Date.now()}${extension}`,
+      porcentajeMano: porcentajeMano
     });
 
     this.actualizarPendientes();
@@ -1128,13 +1899,18 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
   }
 
   private actualizarPendientes(): void {
-    this.pendientesSubida = this.colaSubida.length + this.enSubida.length;
+    this.pendientesSubida = this.colaSubida.length
+      + this.enSubida.length
+      + this.colaEspejos.length
+      + (this.espejoEnCurso ? 1 : 0);
   }
 
   private pendientesDeSenaActual(): number {
     const id = this.senaActual?.id;
     return this.colaSubida.filter(i => i.senaId === id).length
-      + this.enSubida.filter(i => i.senaId === id).length;
+      + this.enSubida.filter(i => i.senaId === id).length
+      + this.colaEspejos.filter(i => i.sena.id === id).length
+      + (this.espejoEnCurso?.sena.id === id ? 1 : 0);
   }
 
   private totalContado(): number {
@@ -1142,6 +1918,8 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
   }
 
   private procesarCola(): void {
+    if (this.loteBloqueaSubida) return;
+
     while (this.enSubida.length < this.MAX_SUBIDAS_SIMULTANEAS && this.colaSubida.length > 0) {
       this.subirSiguiente();
     }
@@ -1166,7 +1944,7 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
 
         if (this.colaSubida.length > 0) {
           this.procesarCola();
-        } else if (this.enSubida.length === 0) {
+        } else if (this.enSubida.length === 0 && this.colaEspejos.length === 0 && !this.espejoEnCurso) {
           this.sincronizarConteo();
         }
       })
@@ -1209,12 +1987,15 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
       takeUntil(this.destroy$)
     ).subscribe({
       next: (respuesta) => {
-        const sinSubidasEnCurso = this.enSubida.length === 0 && this.colaSubida.length === 0;
+        const sinSubidasEnCurso = this.enSubida.length === 0
+          && this.colaSubida.length === 0
+          && this.colaEspejos.length === 0
+          && !this.espejoEnCurso;
         if (respuesta.exito && respuesta.datos && this.senaActual?.id === sena.id && sinSubidasEnCurso) {
           this.videosCapturados = respuesta.datos.total;
         }
       },
-      error: () => {}
+      error: () => { }
     });
   }
 
@@ -1230,6 +2011,8 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
   }
 
   siguienteSena(): void {
+    if (this.loteActivo || this.loteTerminando) return;
+
     if (this.indiceSenaActual < this.senasDisponibles.length - 1) {
       this.cambiarSena(this.indiceSenaActual + 1);
       this.mensaje = `Pasando a: ${this.senaActual!.nombre} (Meta: ${this.metaVideos} videos)`;
@@ -1240,6 +2023,8 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
   }
 
   senaAnterior(): void {
+    if (this.loteActivo || this.loteTerminando) return;
+
     if (this.indiceSenaActual > 0) {
       this.cambiarSena(this.indiceSenaActual - 1);
       this.mensaje = `Volviendo a: ${this.senaActual!.nombre}`;
@@ -1247,6 +2032,8 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
   }
 
   seleccionarSena(sena: SenaCategoria): void {
+    if (this.loteActivo || this.loteTerminando) return;
+
     const indice = this.senasDisponibles.findIndex(s => s.id === sena.id);
     if (indice >= 0) {
       this.cambiarSena(indice);
@@ -1255,6 +2042,11 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
   }
 
   capturaMasiva(cantidad: number): void {
+    if (this.modoLote) {
+      this.error = 'Desactiva la captura por lotes para usar la captura rápida';
+      return;
+    }
+
     if (!this.manoDetectada) {
       this.error = 'Primero coloca tu mano frente a la cámara';
       return;
@@ -1287,7 +2079,7 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
       }
 
       if (this.grabando || this.enProceso || this.cooldownActivo || this.fase === 'cuenta'
-          || this.pendientesSubida >= this.MAX_PENDIENTES) {
+        || this.pendientesSubida >= this.MAX_PENDIENTES) {
         setTimeout(paso, 300);
         return;
       }
@@ -1328,17 +2120,45 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
 
   private limpiarRecursos(): void {
     this.limpiarTemporizadorGrabacion();
+    this.limpiarTimerCuenta();
+
+    if (this.timerArranque) {
+      clearTimeout(this.timerArranque);
+      this.timerArranque = null;
+    }
+
+    if (this.timerRespaldoInicio) {
+      clearTimeout(this.timerRespaldoInicio);
+      this.timerRespaldoInicio = null;
+    }
 
     if (this.timeoutSeguridadStop) {
       clearTimeout(this.timeoutSeguridadStop);
       this.timeoutSeguridadStop = null;
     }
     this.finalizarActual = null;
+    this.tomaPreparada = false;
+    this.mediaRecorder = null;
 
-    if (this.streamCaptura) {
-      this.streamCaptura.getTracks().forEach((track: any) => track.stop());
-      this.streamCaptura = null;
+    const recClip = this.recorderClip;
+    if (recClip) {
+      recClip.ondataavailable = null;
+      recClip.onstop = null;
+      try {
+        if (recClip.state !== 'inactive') recClip.stop();
+      } catch { }
+      this.recorderClip = null;
     }
+    this.loteActivo = false;
+    this.loteTerminando = false;
+    this.loteSena = null;
+
+    if (this.audioCtx) {
+      this.audioCtx.close().catch(() => { });
+      this.audioCtx = null;
+    }
+
+    this.liberarEspejo();
 
     if (this.streamOriginal) {
       this.streamOriginal.getTracks().forEach((track: any) => track.stop());
@@ -1349,5 +2169,6 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
 
     this.recordedChunks = [];
     this.colaSubida = [];
+    this.colaEspejos = [];
   }
 }

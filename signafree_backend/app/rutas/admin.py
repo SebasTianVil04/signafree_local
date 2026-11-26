@@ -6,12 +6,17 @@ import json
 import logging
 import threading
 from datetime import datetime
+from pathlib import Path
 from typing import List, Dict, Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status, UploadFile, File, BackgroundTasks
 from pydantic import BaseModel
+from pydantic import BaseModel as _PydanticCanaryBase
 from sqlalchemy import func, and_
 from sqlalchemy.orm import Session
+from fastapi.responses import FileResponse
+
+from app.rutas.diagnostico_confusiones import _directorio_catalogos, _ruta_meta_de
 
 from app.modelos.dataset import VideoDataset
 from app.utilidades.base_datos import obtener_bd
@@ -26,8 +31,10 @@ from app.modelos.estudio import SesionEstudio
 from app.servicios.servicio_entrenamiento import servicio_entrenamiento, progresos_entrenamiento
 from app.servicios.dataset_service import dataset_service
 from app.servicios.archivos import archivo_service
+from app.servicios.trazabilidad_entrenamiento import ModoEntrenamiento, resolver_modo, slug
 from app.esquemas.usuario_schemas import UsuarioRespuesta, EstadisticasUsuario
 from app.esquemas.respuesta_schemas import RespuestaAPI
+
 
 logger = logging.getLogger(__name__)
 
@@ -51,6 +58,39 @@ class IniciarEntrenamientoRequest(BaseModel):
     categoria_ids: Optional[List[int]] = None
     epochs: int = 150
     desactivar_otros: bool = True
+    nombre_modelo: Optional[str] = None
+    modo_entrenamiento: str = "modelo_unico"
+
+class IniciarCanaryRequest(_PydanticCanaryBase):
+    porcentaje: int = 10
+    horas: int = 24
+    categoria_id: Optional[int] = None
+    razon: Optional[str] = None
+
+
+class RazonCanaryRequest(_PydanticCanaryBase):
+    razon: str
+
+
+def _serializar_canary(c) -> Dict[str, Any]:
+    return {
+        "id": c.id,
+        "modelo_id": c.modelo_id,
+        "categoria_id": c.categoria_id,
+        "modelo_control_id": c.modelo_control_id,
+        "porcentaje_usuarios": c.porcentaje_usuarios,
+        "estado": c.estado,
+        "accuracy_viejo": c.accuracy_viejo,
+        "accuracy_nuevo": c.accuracy_nuevo,
+        "muestras_viejo": c.muestras_viejo,
+        "muestras_nuevo": c.muestras_nuevo,
+        "fecha_inicio": _iso(c.fecha_inicio),
+        "fecha_fin_planeada": _iso(c.fecha_fin_planeada),
+        "fecha_cierre": _iso(c.fecha_cierre),
+        "creado_por": c.creado_por,
+        "razon_reversion": c.razon_reversion,
+        "razon_promocion": c.razon_promocion,
+    }
 
 
 def _liberar_memoria() -> None:
@@ -124,6 +164,17 @@ def _buscar_modelo(bd: Session, solicitud: ActivarModeloRequest) -> Optional[Mod
     return None
 
 
+def _buscar_modelo_por_nombre(bd: Session, nombre: str) -> ModeloIA:
+    """Helper para rutas que reciben el nombre en el path (no un ActivarModeloRequest)."""
+    modelo = bd.query(ModeloIA).filter(ModeloIA.nombre == nombre).first()
+    if modelo is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Modelo '{nombre}' no encontrado",
+        )
+    return modelo
+
+
 def _resumen_modelo(modelo: ModeloIA) -> Dict[str, Any]:
     accuracy = modelo.accuracy or 0
     return {
@@ -147,7 +198,8 @@ def _resumen_modelo(modelo: ModeloIA) -> Dict[str, Any]:
         "fecha_entrenamiento": _iso(modelo.fecha_entrenamiento),
         "fecha_activacion": _iso(getattr(modelo, "fecha_activacion", None)),
         "arquitectura": getattr(modelo, "arquitectura", None),
-        "tamaño_mb": getattr(modelo, "tamaño_mb", None),
+        "tamaño_mb": getattr(modelo, "tamaño_mb", 0.0),
+        "parametros": getattr(modelo, "parametros", 0),
         "ruta_modelo": getattr(modelo, "ruta_archivo", None)
     }
 
@@ -180,14 +232,135 @@ def _detalle_modelo(modelo: ModeloIA) -> Dict[str, Any]:
         "fecha_activacion": _iso(getattr(modelo, "fecha_activacion", None)),
         "ruta_archivo": getattr(modelo, "ruta_archivo", None),
         "arquitectura": modelo.arquitectura or "LSTM_Keypoints_Unificado",
-        "tamaño_mb": getattr(modelo, "tamaño_mb", None) or 0,
-        "parametros": 0,
+        "tamaño_mb": getattr(modelo, "tamaño_mb", 0.0),
+        "parametros": getattr(modelo, "parametros", 0),
         "clases": clases,
         "estado": "activo" if modelo.activo else "inactivo",
         "calidad": _evaluar_calidad_modelo(accuracy),
         "disponible": True
     }
 
+
+# ═══════════════════════════════════════════════════════════════════════
+# NOTA: rutas de catálogos de confusiones y descarga de modelos van
+# ANTES de las rutas genéricas /modelos/{nombre}/... para evitar que
+# "catalogos" se interprete como un {nombre}.
+# ═══════════════════════════════════════════════════════════════════════
+
+@router.get("/modelos/catalogos")
+def listar_catalogos_confusiones(
+    usuario_actual: Usuario = Depends(requiere_permiso("modelos.gestionar")),
+):
+    """Lista los archivos catalogo_*.json (pares de confusiones) disponibles."""
+    directorio = _directorio_catalogos()
+    if not directorio.exists():
+        return {"exito": True, "datos": {"catalogos": []}}
+    archivos = sorted(directorio.glob("*.json"))
+    return {
+        "exito": True,
+        "datos": {
+            "catalogos": [
+                {"nombre": a.stem, "archivo": a.name, "bytes": a.stat().st_size}
+                for a in archivos
+            ]
+        },
+    }
+
+
+@router.get("/modelos/catalogos/{nombre}")
+def ver_catalogo_confusiones(
+    nombre: str,
+    usuario_actual: Usuario = Depends(requiere_permiso("modelos.gestionar")),
+):
+    ruta = _directorio_catalogos() / f"{slug(nombre)}.json"
+    if not ruta.exists():
+        raise HTTPException(status_code=404, detail=f"Catálogo '{nombre}' no encontrado")
+    try:
+        contenido = json.loads(ruta.read_text(encoding="utf-8"))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Catálogo ilegible: {e}")
+    return {"exito": True, "datos": contenido}
+
+
+@router.get("/modelos/catalogos/{nombre}/descargar")
+def descargar_catalogo_confusiones(
+    nombre: str,
+    usuario_actual: Usuario = Depends(requiere_permiso("modelos.gestionar")),
+):
+    ruta = _directorio_catalogos() / f"{slug(nombre)}.json"
+    if not ruta.exists():
+        raise HTTPException(status_code=404, detail=f"Catálogo '{nombre}' no encontrado")
+    return FileResponse(path=str(ruta), filename=ruta.name, media_type="application/json")
+
+
+@router.get("/modelos/{nombre}/descargar")
+def descargar_modelo(
+    nombre: str,
+    db: Session = Depends(obtener_bd),
+    usuario_actual: Usuario = Depends(requiere_permiso("modelos.gestionar")),
+):
+    """Descarga el .pth del modelo para compartirlo externamente."""
+    modelo = _buscar_modelo_por_nombre(db, nombre)
+
+    if not modelo.ruta_archivo:
+        raise HTTPException(status_code=404, detail="El modelo no tiene archivo asociado")
+
+    ruta = Path(modelo.ruta_archivo)
+    if not ruta.exists():
+        raise HTTPException(status_code=404, detail="El archivo del modelo no existe en disco")
+
+    return FileResponse(
+        path=str(ruta),
+        filename=ruta.name,
+        media_type="application/octet-stream",
+    )
+
+
+@router.get("/modelos/{nombre}/metadatos-json")
+def ver_metadatos_json(
+    nombre: str,
+    db: Session = Depends(obtener_bd),
+    usuario_actual: Usuario = Depends(requiere_permiso("modelos.gestionar")),
+):
+    """Devuelve el .meta.json como JSON para mostrarlo en la UI."""
+    modelo = _buscar_modelo_por_nombre(db, nombre)
+
+    if not modelo.ruta_archivo and not getattr(modelo, "ruta_metadatos", None):
+        raise HTTPException(status_code=404, detail="El modelo no tiene archivo ni metadatos asociados")
+
+    ruta = _ruta_meta_de(modelo)
+    if not ruta.exists():
+        raise HTTPException(status_code=404, detail=f"Metadatos no encontrados para '{nombre}'")
+
+    try:
+        contenido = json.loads(ruta.read_text(encoding="utf-8"))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Metadatos ilegibles: {e}")
+
+    return {"exito": True, "datos": contenido}
+
+
+@router.get("/modelos/{nombre}/descargar-metadatos")
+def descargar_metadatos(
+    nombre: str,
+    db: Session = Depends(obtener_bd),
+    usuario_actual: Usuario = Depends(requiere_permiso("modelos.gestionar")),
+):
+    modelo = _buscar_modelo_por_nombre(db, nombre)
+
+    if not modelo.ruta_archivo and not getattr(modelo, "ruta_metadatos", None):
+        raise HTTPException(status_code=404, detail="El modelo no tiene archivo ni metadatos asociados")
+
+    ruta = _ruta_meta_de(modelo)
+    if not ruta.exists():
+        raise HTTPException(status_code=404, detail=f"Metadatos no encontrados para '{nombre}'")
+
+    return FileResponse(path=str(ruta), filename=ruta.name, media_type="application/json")
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# DASHBOARD
+# ═══════════════════════════════════════════════════════════════════════
 
 @router.get("/dashboard", response_model=Dict[str, Any])
 def obtener_dashboard(
@@ -700,6 +873,13 @@ def iniciar_entrenamiento_modelo(
                 )
             )
 
+        modo_resuelto = resolver_modo(solicitud.modo_entrenamiento)
+        plan = servicio_entrenamiento.planificar_segun_modo(
+            categoria_ids=categoria_ids,
+            modo=solicitud.modo_entrenamiento,
+            nombre_base=solicitud.nombre_modelo
+        )
+
         with _lock_inicio_entrenamiento:
             if _hay_entrenamiento_activo():
                 raise HTTPException(
@@ -707,29 +887,53 @@ def iniciar_entrenamiento_modelo(
                     detail="Ya hay un entrenamiento en curso"
                 )
 
-            nombre_modelo = servicio_entrenamiento.generar_nombre_modelo()
-            progresos_entrenamiento[nombre_modelo] = {
-                "nombre_modelo": nombre_modelo,
-                "estado": "iniciando",
-                "entrenando": True,
-                "progreso": 0.0,
-                "mensaje": "Entrenamiento en cola..."
-            }
+            for item in plan["modelos"]:
+                nombre = item["nombre"]
+                progresos_entrenamiento[nombre] = {
+                    "nombre_modelo": nombre,
+                    "estado": "iniciando",
+                    "entrenando": True,
+                    "progreso": 0.0,
+                    "mensaje": "Entrenamiento en cola...",
+                    "total_epochs": solicitud.epochs,
+                    "fecha_inicio": datetime.now().isoformat()
+                }
 
-        background_tasks.add_task(
-            servicio_entrenamiento.entrenar,
-            nombre_modelo, categoria_ids, solicitud.epochs, solicitud.desactivar_otros
+        logger.info(
+            f"Entrenamiento iniciado: modo={modo_resuelto.value}, {validacion.get('total_videos', 0)} videos, "
+            f"{solicitud.epochs} épocas, desactivar_otros={solicitud.desactivar_otros}, modelos={len(plan['modelos'])}"
         )
+
+        def tarea_entrenamiento():
+            try:
+                servicio_entrenamiento.ejecutar_plan(
+                    plan=plan,
+                    epochs=solicitud.epochs,
+                    desactivar_otros=solicitud.desactivar_otros,
+                    vincular_categorias=(modo_resuelto is ModoEntrenamiento.MULTI_MODELO)
+                )
+            except Exception as e:
+                logger.error(f"Error en ejecucion del plan de entrenamiento: {e}", exc_info=True)
+                for item in plan["modelos"]:
+                    nombre = item["nombre"]
+                    if nombre in progresos_entrenamiento:
+                        progresos_entrenamiento[nombre].update({
+                            "estado": "error",
+                            "entrenando": False,
+                            "mensaje": f"Error fatal: {str(e)}"
+                        })
+
+        background_tasks.add_task(tarea_entrenamiento)
 
         return RespuestaAPI(
             exito=True,
-            mensaje="Entrenamiento iniciado exitosamente",
+            mensaje=f"Entrenamiento iniciado en modo {modo_resuelto.value}",
             datos={
-                "nombre_modelo": nombre_modelo,
-                "categoria_ids": categoria_ids,
-                "epochs": solicitud.epochs,
-                "desactivar_otros": solicitud.desactivar_otros,
-                "total_videos": validacion.get("total_videos", 0)
+                "modo": modo_resuelto.value,
+                "epocas": solicitud.epochs,
+                "modelos": plan["modelos"],
+                "total_videos": validacion.get("total_videos", 0),
+                "desactivar_otros": solicitud.desactivar_otros
             }
         )
 
@@ -1374,6 +1578,7 @@ def obtener_videos_modelo(
         }
     }
 
+
 @router.get("/diagnostico/seleccion-modelos")
 def diagnostico_seleccion_modelos(
     usuario_actual: Usuario = Depends(requiere_permiso("modelos.gestionar")),
@@ -1439,3 +1644,242 @@ def diagnostico_seleccion_modelos(
             }
         }
     }
+
+
+@router.post("/modelos/{nombre_modelo}/activar-forzado")
+def activar_modelo_forzado(
+    nombre_modelo: str,
+    razon: str = Query(..., min_length=10),
+    usuario_actual: Usuario = Depends(requiere_permiso("modelos.gestionar")),
+    bd: Session = Depends(obtener_bd)
+):
+    from app.servicios.gestor_versiones import activar_modelo
+
+    try:
+        modelo = activar_modelo(bd, nombre_modelo, forzar=True, razon=razon)
+        return RespuestaAPI(
+            exito=True,
+            mensaje=f"Modelo '{nombre_modelo}' activado forzadamente",
+            datos={
+                "id": modelo.id,
+                "nombre": modelo.nombre,
+                "activo": True,
+                "razon_registrada": razon,
+            },
+        )
+    except ValueError as e:
+        bd.rollback()
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        bd.rollback()
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/modelos/{nombre_modelo}/validar-antes-de-activar")
+def validar_activacion_dry_run(
+    nombre_modelo: str,
+    usuario_actual: Usuario = Depends(requiere_permiso("modelos.gestionar")),
+    bd: Session = Depends(obtener_bd)
+):
+    from app.servicios.gestor_versiones import validar_antes_de_activar
+
+    modelo = bd.query(ModeloIA).filter(ModeloIA.nombre == nombre_modelo).first()
+    if not modelo:
+        raise HTTPException(status_code=404, detail="Modelo no encontrado")
+
+    acc_por_clase = {}
+    if modelo.ruta_archivo and os.path.exists(modelo.ruta_archivo):
+        try:
+            import torch
+            checkpoint = torch.load(modelo.ruta_archivo, map_location="cpu", weights_only=True)
+            acc_por_clase = checkpoint.get("accuracy_por_clase", {})
+        except Exception as e:
+            logger.warning(f"No se pudo leer checkpoint: {e}")
+
+    regresiones = validar_antes_de_activar(bd, nombre_modelo, acc_por_clase)
+
+    return RespuestaAPI(
+        exito=True,
+        mensaje=(
+            "Se puede activar sin problemas" if not regresiones
+            else f"Regresión detectada en {len(regresiones)} clase(s)"
+        ),
+        datos={
+            "nombre_modelo": nombre_modelo,
+            "valido": not regresiones,
+            "regresiones": regresiones,
+            "accuracy_por_clase": acc_por_clase,
+        }
+    )
+
+
+@router.get("/versiones")
+def obtener_versiones(
+    categoria_id: Optional[int] = Query(None),
+    usuario_actual: Usuario = Depends(requiere_permiso("modelos.gestionar")),
+    bd: Session = Depends(obtener_bd)
+):
+    from app.servicios.gestor_versiones import listar_versiones
+
+    versiones = listar_versiones(bd, categoria_id)
+    return RespuestaAPI(
+        exito=True,
+        mensaje=f"{len(versiones)} versión(es) encontrada(s)",
+        datos={"versiones": versiones, "total": len(versiones)},
+    )
+
+
+@router.post("/versiones/{version_id}/restaurar")
+def restaurar_version_modelo(
+    version_id: int,
+    razon: str = Query(..., min_length=10),
+    usuario_actual: Usuario = Depends(requiere_permiso("modelos.gestionar")),
+    bd: Session = Depends(obtener_bd)
+):
+    from app.servicios.gestor_versiones import restaurar_version
+
+    try:
+        modelo = restaurar_version(bd, version_id, razon)
+        return RespuestaAPI(
+            exito=True,
+            mensaje=f"Versión {version_id} restaurada. Modelo '{modelo.nombre}' activo",
+            datos={"modelo_id": modelo.id, "nombre": modelo.nombre, "activo": True},
+        )
+    except ValueError as e:
+        bd.rollback()
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        bd.rollback()
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/modelos/{nombre_modelo}/canary", response_model=RespuestaAPI)
+def crear_canary(
+    nombre_modelo: str,
+    request: IniciarCanaryRequest,
+    usuario_actual: Usuario = Depends(requiere_permiso("modelos.gestionar")),
+    bd: Session = Depends(obtener_bd),
+):
+    from app.servicios.canary import iniciar_canary
+
+    modelo = bd.query(ModeloIA).filter(ModeloIA.nombre == nombre_modelo).first()
+    if not modelo:
+        raise HTTPException(status_code=404, detail=f"Modelo '{nombre_modelo}' no encontrado")
+
+    try:
+        canary = iniciar_canary(
+            bd,
+            modelo_nuevo_id=modelo.id,
+            porcentaje=request.porcentaje,
+            horas=request.horas,
+            categoria_id=request.categoria_id,
+            creado_por=usuario_actual.id,
+            razon=request.razon,
+        )
+    except ValueError as e:
+        bd.rollback()
+        raise HTTPException(status_code=400, detail=str(e))
+
+    return RespuestaAPI(
+        exito=True,
+        mensaje=f"Canary #{canary.id} iniciado para '{nombre_modelo}'",
+        datos=_serializar_canary(canary),
+    )
+
+
+@router.get("/canary", response_model=RespuestaAPI)
+def listar_canarys(
+    estado: Optional[str] = Query(None),
+    categoria_id: Optional[int] = Query(None),
+    usuario_actual: Usuario = Depends(requiere_permiso("modelos.gestionar")),
+    bd: Session = Depends(obtener_bd),
+):
+    from app.modelos.deployment_modelo import CanaryDeployment
+
+    q = bd.query(CanaryDeployment)
+    if estado:
+        q = q.filter(CanaryDeployment.estado == estado)
+    if categoria_id is not None:
+        q = q.filter(CanaryDeployment.categoria_id == categoria_id)
+
+    canarys = q.order_by(CanaryDeployment.fecha_inicio.desc()).all()
+    return RespuestaAPI(
+        exito=True,
+        mensaje=f"{len(canarys)} canary(s)",
+        datos=[_serializar_canary(c) for c in canarys],
+    )
+
+
+@router.get("/canary/{canary_id}", response_model=RespuestaAPI)
+def obtener_canary(
+    canary_id: int,
+    usuario_actual: Usuario = Depends(requiere_permiso("modelos.gestionar")),
+    bd: Session = Depends(obtener_bd),
+):
+    from app.modelos.deployment_modelo import CanaryDeployment
+
+    canary = bd.query(CanaryDeployment).filter(CanaryDeployment.id == canary_id).first()
+    if not canary:
+        raise HTTPException(status_code=404, detail="Canary no encontrado")
+    return RespuestaAPI(exito=True, mensaje="Canary", datos=_serializar_canary(canary))
+
+
+@router.post("/canary/{canary_id}/promover", response_model=RespuestaAPI)
+def promover_canary(
+    canary_id: int,
+    request: RazonCanaryRequest,
+    usuario_actual: Usuario = Depends(requiere_permiso("modelos.gestionar")),
+    bd: Session = Depends(obtener_bd),
+):
+    from app.modelos.deployment_modelo import CanaryDeployment
+    from app.servicios.canary import _promover
+
+    if len((request.razon or "").strip()) < 10:
+        raise HTTPException(status_code=400, detail="La razon debe tener al menos 10 caracteres")
+
+    canary = bd.query(CanaryDeployment).filter(CanaryDeployment.id == canary_id).first()
+    if not canary:
+        raise HTTPException(status_code=404, detail="Canary no encontrado")
+    if canary.estado != "activo":
+        raise HTTPException(status_code=400, detail=f"Canary en estado '{canary.estado}', no activo")
+
+    _promover(bd, canary)
+    canary.razon_promocion = f"Manual: {request.razon}"
+    bd.commit()
+    bd.refresh(canary)
+
+    return RespuestaAPI(
+        exito=True,
+        mensaje=f"Canary #{canary_id} {canary.estado}",
+        datos=_serializar_canary(canary),
+    )
+
+
+@router.post("/canary/{canary_id}/revertir", response_model=RespuestaAPI)
+def revertir_canary(
+    canary_id: int,
+    request: RazonCanaryRequest,
+    usuario_actual: Usuario = Depends(requiere_permiso("modelos.gestionar")),
+    bd: Session = Depends(obtener_bd),
+):
+    from app.modelos.deployment_modelo import CanaryDeployment
+    from app.servicios.canary import _revertir
+
+    if len((request.razon or "").strip()) < 10:
+        raise HTTPException(status_code=400, detail="La razon debe tener al menos 10 caracteres")
+
+    canary = bd.query(CanaryDeployment).filter(CanaryDeployment.id == canary_id).first()
+    if not canary:
+        raise HTTPException(status_code=404, detail="Canary no encontrado")
+    if canary.estado != "activo":
+        raise HTTPException(status_code=400, detail=f"Canary en estado '{canary.estado}', no activo")
+
+    _revertir(bd, canary, f"Manual: {request.razon}")
+    bd.commit()
+    bd.refresh(canary)
+
+    return RespuestaAPI(
+        exito=True,
+        mensaje=f"Canary #{canary_id} revertido (datos conservados)",
+        datos=_serializar_canary(canary),
+    )

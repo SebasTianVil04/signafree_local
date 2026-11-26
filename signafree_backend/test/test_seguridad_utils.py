@@ -1,3 +1,5 @@
+import asyncio
+import inspect
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -10,6 +12,16 @@ from app.modelos.sesion_usuario import SesionUsuario
 from app.modelos.usuario import Usuario
 from app.utilidades import seguridad as seg
 from app.utilidades.configuracion import configuracion
+
+
+def correr(valor):
+    if inspect.isawaitable(valor):
+
+        async def esperar():
+            return await valor
+
+        return asyncio.run(esperar())
+    return valor
 
 
 def hacer_request(metodo="GET", path="/", cookies=None, headers=None):
@@ -96,32 +108,34 @@ def buscar_cookie(response, nombre):
 
 class TestPasswords:
     def test_hash_no_es_el_texto_plano(self):
-        h = seg.obtener_hash_password("Clave123!")
+        h = correr(seg.obtener_hash_password("Clave123!"))
         assert h != "Clave123!"
-        assert h.startswith("$2")
+        assert h.startswith("$argon2")
 
     def test_verifica_password_correcta(self):
-        h = seg.obtener_hash_password("Clave123!")
-        assert seg.verificar_password("Clave123!", h) is True
+        h = correr(seg.obtener_hash_password("Clave123!"))
+        assert correr(seg.verificar_password("Clave123!", h)) is True
 
     def test_rechaza_password_incorrecta(self):
-        h = seg.obtener_hash_password("Clave123!")
-        assert seg.verificar_password("otra", h) is False
+        h = correr(seg.obtener_hash_password("Clave123!"))
+        assert correr(seg.verificar_password("otra", h)) is False
 
     def test_mismo_password_genera_hashes_distintos(self):
-        assert seg.obtener_hash_password("Clave123!") != seg.obtener_hash_password("Clave123!")
+        a = correr(seg.obtener_hash_password("Clave123!"))
+        b = correr(seg.obtener_hash_password("Clave123!"))
+        assert a != b
 
     def test_password_muy_larga_funciona(self):
         larga = "a" * 500
-        h = seg.obtener_hash_password(larga)
-        assert seg.verificar_password(larga, h) is True
-        assert seg.verificar_password("a" * 499, h) is False
+        h = correr(seg.obtener_hash_password(larga))
+        assert correr(seg.verificar_password(larga, h)) is True
+        assert correr(seg.verificar_password("a" * 499, h)) is False
 
     def test_hash_invalido_devuelve_false(self):
-        assert seg.verificar_password("x", "esto-no-es-un-hash") is False
+        assert correr(seg.verificar_password("x", "esto-no-es-un-hash")) is False
 
     def test_verificacion_falsa_no_lanza_error(self):
-        assert seg.verificar_password_falso("x") is None
+        assert correr(seg.verificar_password_falso("x")) is None
 
 
 class TestAccessToken:

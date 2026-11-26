@@ -15,7 +15,7 @@ class MiembroEnsemble:
     modelo_id: int
     nombre: str
     peso: float
-    reconocedor: Any  # ServicioReconocimiento
+    reconocedor: Any
 
 
 def _ajustar_frames(tensor: torch.Tensor, n: int) -> torch.Tensor:
@@ -27,15 +27,6 @@ def _ajustar_frames(tensor: torch.Tensor, n: int) -> torch.Tensor:
 
 
 class ReconocedorEnsemble:
-    """
-    Misma interfaz que ServicioReconocimiento, pero combina las probabilidades
-    de varios modelos.
-
-    Los modelos PUEDEN tener conjuntos de clases distintos (p. ej. uno entrenado
-    con el alfabeto A-D y otro con señas como SOS). Las probabilidades de cada
-    modelo se alinean por NOMBRE de clase sobre la UNIÓN de todas las clases
-    presentes; las clases que un modelo no conoce reciben probabilidad 0.
-    """
 
     es_ensemble = True
 
@@ -47,14 +38,12 @@ class ReconocedorEnsemble:
         self._ref = miembros[0].reconocedor
         self.modelo_ids = [m.modelo_id for m in miembros]
 
-        # Unión ordenada de todas las clases de todos los modelos
         clases_union = set()
         for m in miembros:
             clases_union.update(m.reconocedor.clases)
         self.clases = sorted(clases_union)
         self.num_clases = len(self.clases)
 
-        # Para cada modelo, un vector de mapeo union_idx -> model_idx (-1 si no la tiene)
         self._mapeos: List[np.ndarray] = []
         for m in miembros:
             mapa = np.full(self.num_clases, -1, dtype=np.int64)
@@ -83,7 +72,6 @@ class ReconocedorEnsemble:
         )
         self.arquitectura = f"Ensemble({len(miembros)}): " + ", ".join(m.nombre for m in miembros)
 
-    # --- Preprocesamiento: delega en el modelo de referencia ---
     def _resultado_desde_keypoints(self, keypoints_list):
         return self._ref._resultado_desde_keypoints(keypoints_list)
 
@@ -93,11 +81,10 @@ class ReconocedorEnsemble:
     def _tensor_desde_resultado(self, resultado):
         return self._ref._tensor_desde_resultado(resultado)
 
-    # --- Predicción ---
     def predecir(self, tensor_keypoints: torch.Tensor, tipo_sena: str = None,
                  sena_esperada: str = None) -> Tuple[str, float, Dict]:
         tipo_sena = tipo_sena or 'DINAMICA'
-        resultados = []  # (miembro, peso, probs en espacio unión)
+        resultados = []
 
         for miembro, peso, mapa in zip(self.miembros, self._pesos, self._mapeos):
             rec = miembro.reconocedor
@@ -105,7 +92,6 @@ class ReconocedorEnsemble:
                 t = _ajustar_frames(tensor_keypoints.to(rec.device), rec.num_frames)
                 probs_raw = rec.probabilidades(t, tipo_sena)
 
-                # Proyectar probabilidades del modelo a la unión de clases
                 probs_union = np.zeros(self.num_clases, dtype=np.float64)
                 for union_idx in range(self.num_clases):
                     model_idx = int(mapa[union_idx])

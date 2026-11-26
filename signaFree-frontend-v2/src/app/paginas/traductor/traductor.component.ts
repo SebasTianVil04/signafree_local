@@ -35,6 +35,8 @@ export class TraductorComponent implements OnInit, OnDestroy, AfterViewInit {
 
   modoActual: 'voz-a-senas' | 'senas-a-texto' = 'voz-a-senas';
   camaraActiva = false;
+  cargandoDetector = false;
+  iniciandoCamara = false;
   procesando = false;
   error: string | null = null;
   escuchando = false;
@@ -113,6 +115,13 @@ export class TraductorComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   ngOnInit(): void {
+    const precargar = () => this.handDetectionSvc.precargar().catch(() => { });
+    if ('requestIdleCallback' in window) {
+      (window as any).requestIdleCallback(precargar);
+    } else {
+      setTimeout(precargar, 0);
+    }
+
     this.reconocimientoSvc.establecerModelo(null);
     this.reconocimientoSvc.establecerCategoria(null);
     this.reconocimientoSvc.establecerSenaEsperada(null);
@@ -131,6 +140,10 @@ export class TraductorComponent implements OnInit, OnDestroy, AfterViewInit {
     this.reconocimientoSvc.establecerSenaEsperada(null);
     this.reconocimientoSvc.establecerTipoSenaForzado(null);
     this.detenerColaVoz();
+  }
+
+  private refrescarUI(): void {
+    this.ngZone.run(() => this.cdr.detectChanges());
   }
 
   cargarModelosActivos(): void {
@@ -402,13 +415,30 @@ export class TraductorComponent implements OnInit, OnDestroy, AfterViewInit {
     }
   }
 
+  private esperarVideoListo(video: HTMLVideoElement): Promise<void> {
+    if (video.readyState >= 1) return Promise.resolve();
+    return new Promise<void>((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error('Timeout cargando video')), 10000);
+      video.onloadedmetadata = () => { clearTimeout(timeout); resolve(); };
+      video.onerror = () => { clearTimeout(timeout); reject(new Error('Error al cargar el video')); };
+    });
+  }
+
   async iniciarCamara(): Promise<void> {
+    if (this.iniciandoCamara || this.camaraActiva) return;
+
     this.error = null;
 
     if (!this.soporteNavegador.camara) {
       this.error = 'Tu navegador no soporta acceso a la cámara';
       return;
     }
+
+    this.iniciandoCamara = true;
+    this.cargandoDetector = true;
+
+    const detectorPromise = this.handDetectionSvc.precargar();
+    detectorPromise.catch(() => { });
 
     try {
       this.stream = await navigator.mediaDevices.getUserMedia({
@@ -425,37 +455,40 @@ export class TraductorComponent implements OnInit, OnDestroy, AfterViewInit {
       const canvas = this.canvasElement.nativeElement;
       video.srcObject = this.stream;
 
-      await new Promise<void>((resolve) => {
-        video.onloadedmetadata = () => {
-          video.play().then(() => {
-            canvas.width = video.videoWidth;
-            canvas.height = video.videoHeight;
-            resolve();
-          });
-        };
-      });
+      await this.esperarVideoListo(video);
+      await video.play();
+
+      canvas.width = video.videoWidth || 640;
+      canvas.height = video.videoHeight || 480;
 
       this.camaraActiva = true;
-      await new Promise(resolve => setTimeout(resolve, 500));
-      await this.inicializarDeteccionManos();
-    } catch (err: any) {
-      this.error = `Error al acceder a la cámara: ${err.message}`;
-      this.camaraActiva = false;
-    }
-  }
+      this.cdr.detectChanges();
 
-  private async inicializarDeteccionManos(): Promise<void> {
-    try {
-      await this.handDetectionSvc.inicializarDetector();
-      await new Promise(resolve => setTimeout(resolve, 300));
+      await detectorPromise;
 
       await this.handDetectionSvc.iniciarDeteccion(
-        this.videoElement.nativeElement,
-        this.canvasElement.nativeElement,
+        video,
+        canvas,
         (results: any) => this.onMediaPipeResults(results)
       );
-    } catch (err) {
-      this.error = 'Error al inicializar detección de manos';
+
+      this.cargandoDetector = false;
+      this.cdr.detectChanges();
+    } catch (err: any) {
+      this.cargandoDetector = false;
+
+      if (this.stream) {
+        this.stream.getTracks().forEach(track => track.stop());
+        this.stream = null;
+      }
+
+      this.error = err?.name === 'NotAllowedError' || err?.name === 'NotFoundError' || err?.name === 'NotReadableError'
+        ? `Error al acceder a la cámara: ${err.message}`
+        : 'Error al inicializar detección de manos';
+      this.camaraActiva = false;
+      this.cdr.detectChanges();
+    } finally {
+      this.iniciandoCamara = false;
     }
   }
 
@@ -467,10 +500,8 @@ export class TraductorComponent implements OnInit, OnDestroy, AfterViewInit {
     this.ultimosSlotsMP = this.handDetectionSvc.obtenerLandmarksConSlotsFijos(results);
 
     if (mano !== this.manoDetectada) {
-      this.ngZone.run(() => {
-        this.manoDetectada = mano;
-        this.cdr.detectChanges();
-      });
+      this.manoDetectada = mano;
+      this.refrescarUI();
     }
 
     if (this.traduciendo) {
@@ -481,45 +512,41 @@ export class TraductorComponent implements OnInit, OnDestroy, AfterViewInit {
   private procesarFase(results: any): void {
     const ok = this.posicionCorrecta(results);
 
-    this.ngZone.run(() => {
-      switch (this.fase) {
-        case 'posicionando':
+    switch (this.fase) {
+      case 'posicionando': {
+        if (this.posicionOk !== ok) {
           this.posicionOk = ok;
-          if (ok) {
-            if (!this.posicionOkDesde) this.posicionOkDesde = Date.now();
-            if (Date.now() - this.posicionOkDesde >= this.MS_POSICION_ESTABLE) {
-              this.iniciarCuenta();
-            }
-          } else {
-            this.posicionOkDesde = 0;
-          }
-          break;
-
-        case 'cuenta':
-          if (ok) {
-            this.framesSinPosicion = 0;
-          } else {
-            this.framesSinPosicion++;
-            if (this.framesSinPosicion > this.MAX_FRAMES_SIN_POSICION) {
-              this.reiniciarFases();
-            }
-          }
-          break;
-
-        case 'grabando': {
-          const hayMano = this.ultimosSlotsMP.some(s => Array.isArray(s) && s.length >= 21);
-          if (hayMano) {
-            this.framesCaptura.push({
-              frame_base64: '',
-              timestamp: Date.now(),
-              landmarks: this.handDetectionSvc.convertirSlotsASimplificados(this.ultimosSlotsMP)
-            });
-          }
-          break;
+          this.refrescarUI();
         }
+        if (ok) {
+          if (!this.posicionOkDesde) this.posicionOkDesde = Date.now();
+          if (Date.now() - this.posicionOkDesde >= this.MS_POSICION_ESTABLE) {
+            this.ngZone.run(() => this.iniciarCuenta());
+          }
+        } else {
+          this.posicionOkDesde = 0;
+        }
+        break;
       }
-      this.cdr.detectChanges();
-    });
+      case 'cuenta': {
+        if (ok) {
+          this.framesSinPosicion = 0;
+        } else if (++this.framesSinPosicion > this.MAX_FRAMES_SIN_POSICION) {
+          this.ngZone.run(() => this.reiniciarFases());
+        }
+        break;
+      }
+      case 'grabando': {
+        if (this.ultimosSlotsMP.some(s => Array.isArray(s) && s.length >= 21)) {
+          this.framesCaptura.push({
+            frame_base64: '',
+            timestamp: Date.now(),
+            landmarks: this.handDetectionSvc.convertirSlotsASimplificados(this.ultimosSlotsMP)
+          });
+        }
+        break;
+      }
+    }
   }
 
   private posicionCorrecta(results: any): boolean {
@@ -543,6 +570,11 @@ export class TraductorComponent implements OnInit, OnDestroy, AfterViewInit {
   private iniciarTraduccion(): void {
     if (!this.camaraActiva) {
       this.error = 'Primero debes iniciar la cámara';
+      return;
+    }
+
+    if (this.cargandoDetector) {
+      this.error = 'El detector de manos aún se está preparando. Espera un momento.';
       return;
     }
 
@@ -621,6 +653,8 @@ export class TraductorComponent implements OnInit, OnDestroy, AfterViewInit {
         this.cdr.detectChanges();
       });
     }, 1000);
+
+    this.cdr.detectChanges();
   }
 
   private iniciarCaptura(): void {
@@ -817,7 +851,7 @@ export class TraductorComponent implements OnInit, OnDestroy, AfterViewInit {
 
   detenerCamara(): void {
     this.detenerTraduccion();
-    this.handDetectionSvc.detenerDeteccion();
+    this.handDetectionSvc.detenerDeteccion().catch(() => { });
     this.reconocimientoSvc.detenerReconocimiento();
     this.detenerColaVoz();
 
@@ -834,6 +868,7 @@ export class TraductorComponent implements OnInit, OnDestroy, AfterViewInit {
     }
 
     this.camaraActiva = false;
+    this.cargandoDetector = false;
     this.manoDetectada = false;
     this.confianzaDeteccion = 0;
     this.ultimosSlotsMP = [[], []];

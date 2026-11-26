@@ -8,7 +8,7 @@ import { Subscription, firstValueFrom } from 'rxjs';
 import { QueryClient } from '@tanstack/angular-query-experimental';
 import { obtenerConfiguracionTiempo, ConfiguracionTiempo, NivelDificultad } from '../../../config/tiempos-practica.config';
 
-type Fase = 'posicionando' | 'cuenta' | 'grabando' | 'procesando' | 'continuo';
+type Fase = 'posicionando' | 'cuenta' | 'grabando' | 'procesando' | 'continuo' | 'espera';
 
 @Component({
   selector: 'app-camara-reconocimiento',
@@ -26,6 +26,7 @@ export class CamaraReconocimientoComponent implements OnInit, AfterViewInit, OnD
   @Input() nivelDificultad: NivelDificultad = 1;
   @Input() modoContinuo: boolean = false;
   @Input() activarAudio: boolean = true;
+  @Input() umbralConfianza: number = 0.60;
   @Output() resultadoEmitido = new EventEmitter<any>();
 
   private _categoriaId?: number;
@@ -37,7 +38,7 @@ export class CamaraReconocimientoComponent implements OnInit, AfterViewInit, OnD
     if (valor !== undefined && valor !== null && valor !== anterior) {
       this.reconocimientoService?.establecerCategoria(valor);
       if (this.categoriasDisponibles.length > 0) {
-        this.categoriaSeleccionada = this.categoriasDisponibles.find(cat => cat.id === valor);
+        this.categoriaSeleccionada = this.categoriasDisponibles.find(cat => cat.id === valor || cat.dataset_id === valor);
       }
     }
   }
@@ -50,6 +51,7 @@ export class CamaraReconocimientoComponent implements OnInit, AfterViewInit, OnD
   camaraActiva: boolean = false;
   reconocimientoActivo: boolean = false;
   cargando: boolean = false;
+  cargandoDetector: boolean = false;
   error: string = '';
   errorDetalle: string = '';
   pausado: boolean = false;
@@ -74,7 +76,7 @@ export class CamaraReconocimientoComponent implements OnInit, AfterViewInit, OnD
   configuracionTiempo: ConfiguracionTiempo;
   tiempoInicial: number = 45;
   umbralDeteccionEstable: number = 2;
-  umbralConfianzaMinima: number = 0.30;
+  umbralConfianzaMinima: number = 0.60;
 
   resultadosRecientes: any[] = [];
   deteccionesConsecutivas: number = 0;
@@ -91,11 +93,21 @@ export class CamaraReconocimientoComponent implements OnInit, AfterViewInit, OnD
   fase: Fase = 'posicionando';
   cuenta: number = 3;
   posicionOk: boolean = false;
+  posicionDetectada: boolean = false;
   progresoCaptura: number = 0;
   segundosRestantes: number = 0;
 
+  avisoDistancia: string = '';
+  esMovil: boolean = false;
+
+  aspectoVideo: string = '4 / 3';
+  ratioVideo: number = 4 / 3;
+  videoVertical: boolean = false;
+
   private reconocimientoSubscription?: Subscription;
   estaProcesando: boolean = false;
+
+  private categoriasPromise: Promise<void> = Promise.resolve();
 
   private ultimoFrameEnviado: number = 0;
   private minIntervaloEntreFrames: number = 55;
@@ -109,6 +121,10 @@ export class CamaraReconocimientoComponent implements OnInit, AfterViewInit, OnD
   private camaraInicializada: boolean = false;
 
   private readonly LETRAS_ESTABLES_CONTINUO = 2;
+  private readonly LETRAS_ESTABLES_CONTINUO_ESTATICA = 4;
+  private readonly MS_SOSTENER_LETRA_ESTATICA = 700;
+  private readonly MS_MANO_QUIETA_ESTATICA = 450;
+  private readonly UMBRAL_MOVIMIENTO_ESTATICA = 0.010;
   private readonly COOLDOWN_CONTINUO_MS = 500;
   private ultimaLetraEmitidaContinuo: string = '';
   private ultimoTimestampEmisionContinuo: number = 0;
@@ -117,13 +133,17 @@ export class CamaraReconocimientoComponent implements OnInit, AfterViewInit, OnD
   private readonly LADO_MAX_FRAME = 480;
   private readonly RETRASO_EMIT_EXITO_MS = 1300;
 
-  private readonly MS_POSICION_ESTABLE = 1000;
+  private readonly MS_POSICION_VERDE = 800;
+  private readonly MS_POSICION_ESTABLE = 1600;
   private readonly DURACION_ESTATICA_MS = 2000;
   private readonly DURACION_DINAMICA_MS = 4000;
   private readonly FRAMES_ESTATICA = 12;
   private readonly FRAMES_DINAMICA = 16;
   private readonly MIN_FRAMES_CAPTURA = 3;
+  private readonly MIN_FRAMES_UTILES_ESTATICA = 8;
+  private readonly MAX_EXTENSIONES_CAPTURA = 2;
   private readonly MAX_FRAMES_SIN_POSICION = 10;
+  private readonly MS_SIN_MANO_PARA_AVISO = 2000;
 
   private posicionOkDesde: number = 0;
   private framesSinPosicion: number = 0;
@@ -134,26 +154,27 @@ export class CamaraReconocimientoComponent implements OnInit, AfterViewInit, OnD
 
   private ultimosSlotsMP: any[] = [[], []];
 
+  private readonly MS_CALENTAMIENTO_DETECTOR = 700;
+  private inicioDeteccionMs: number = 0;
+  private readonly MS_GRACIA_MANO_PERDIDA = 600;
+  private ultimosSlotsValidos: any[] | null = null;
+  private ultimoMomentoConMano: number = 0;
+  private manoEfectiva: boolean = false;
+  private reintentosCaptura: number = 0;
+
+  private slotsPrevios: any[] | null = null;
+  private movimientoSuavizado: number = 0;
+  private quietaDesde: number = 0;
+  private manoQuieta: boolean = false;
+  private bufferLimpioPorMovimiento: boolean = false;
+  private letraCandidata: string = '';
+  private letraCandidataDesde: number = 0;
+
   private colaVoz: string[] = [];
   private hablandoVoz: boolean = false;
   private emitPendiente: any = null;
 
   private readonly LETRAS_DINAMICAS_LSP = ['J', 'Ñ', 'Z'];
-
-  private readonly NUMEROS_TEXTO: Record<string, string> = {
-    CERO: '0',
-    UNO: '1',
-    UN: '1',
-    DOS: '2',
-    TRES: '3',
-    CUATRO: '4',
-    CINCO: '5',
-    SEIS: '6',
-    SIETE: '7',
-    OCHO: '8',
-    NUEVE: '9',
-    DIEZ: '10'
-  };
 
   constructor(
     private http: HttpClient,
@@ -170,15 +191,22 @@ export class CamaraReconocimientoComponent implements OnInit, AfterViewInit, OnD
   }
 
   ngOnInit(): void {
+    this.esMovil = this.detectarMovilVertical();
+    if (this.esMovil) {
+      this.aspectoVideo = '3 / 4';
+      this.ratioVideo = 3 / 4;
+      this.videoVertical = true;
+    }
     this.configuracionTiempo = obtenerConfiguracionTiempo(this.nivelDificultad);
     this.aplicarConfiguracion();
-    this.cargarCategoriasDisponibles();
+    this.categoriasPromise = this.cargarCategoriasDisponibles();
+    this.handDetectionService.precargar().catch(() => { });
+    this.reconocimientoService.cargarSenasUnaMano().subscribe({ error: () => { } });
+    this.reconocimientoService.precalentarModelos(this._categoriaId).subscribe({ error: () => { } });
   }
 
   ngAfterViewInit(): void {
-    setTimeout(() => {
-      this.inicializarTodo();
-    }, 500);
+    Promise.resolve().then(() => this.inicializarTodo());
   }
 
   ngOnDestroy(): void {
@@ -192,22 +220,28 @@ export class CamaraReconocimientoComponent implements OnInit, AfterViewInit, OnD
     }
   }
 
+  private detectarMovilVertical(): boolean {
+    if (typeof window === 'undefined' || !window.matchMedia) return false;
+    return window.matchMedia('(max-width: 640px) and (orientation: portrait)').matches;
+  }
+
   private canonica(valor: string): string {
-    const texto = (valor || '').toString().trim().toUpperCase().replace(/\s+/g, ' ');
-    return this.NUMEROS_TEXTO[texto] ?? texto;
+    return (valor || '').toString().trim().toUpperCase().replace(/\s+/g, ' ');
   }
 
   get senaCanonica(): string {
     return this.canonica(this.senaObjetivo);
   }
 
+  private refrescarUI(): void {
+    this.ngZone.run(() => this.cdr.detectChanges());
+  }
+
   private async inicializarTodo(): Promise<void> {
     try {
-      await this.esperarCategoriasCargadas();
-      this.configurarCategoriaAutomatica();
       this.configurarSuscripciones();
       await this.inicializarCamara();
-    } catch (error: any) {
+    } catch {
       this.error = 'Error de inicialización';
       this.errorDetalle = 'Intenta recargar la página';
       this.cargando = false;
@@ -217,7 +251,7 @@ export class CamaraReconocimientoComponent implements OnInit, AfterViewInit, OnD
 
   private configurarCategoriaAutomatica(): void {
     if (this._categoriaId && this._categoriaId > 0) {
-      this.categoriaSeleccionada = this.categoriasDisponibles.find(cat => cat.id === this._categoriaId);
+      this.categoriaSeleccionada = this.categoriasDisponibles.find(cat => cat.id === this._categoriaId || cat.dataset_id === this._categoriaId);
     } else if (this.tipoContenido) {
       this._categoriaId = this.obtenerCategoriaPorTipo();
     } else if (this.senaObjetivo) {
@@ -233,19 +267,11 @@ export class CamaraReconocimientoComponent implements OnInit, AfterViewInit, OnD
     }
   }
 
-  private esperarCategoriasCargadas(): Promise<void> {
-    return new Promise((resolve) => {
-      const timeout = setTimeout(() => resolve(), 3000);
-      const verificar = () => {
-        if (!this.cargandoCategorias) {
-          clearTimeout(timeout);
-          resolve();
-        } else {
-          setTimeout(verificar, 200);
-        }
-      };
-      verificar();
-    });
+  private esperarCategorias(): Promise<void> {
+    return Promise.race([
+      this.categoriasPromise,
+      new Promise<void>(resolve => setTimeout(resolve, 3000))
+    ]);
   }
 
   private configurarSuscripciones(): void {
@@ -269,26 +295,25 @@ export class CamaraReconocimientoComponent implements OnInit, AfterViewInit, OnD
     );
   }
 
-  private cargarCategoriasDisponibles(): void {
+  private cargarCategoriasDisponibles(): Promise<void> {
     this.cargandoCategorias = true;
 
-    this.queryClient.fetchQuery({
+    return this.queryClient.fetchQuery({
       queryKey: ['categorias-con-modelos'],
       queryFn: () => firstValueFrom(this.categoriaService.listarCategoriasConModelos()),
       staleTime: Infinity
     }).then(response => {
       if (response.exito) {
-        this.categoriasDisponibles = response.datos.filter(cat => cat.activa && cat.tiene_modelo && cat.modelo_activo);
+        this.categoriasDisponibles = response.datos.filter(cat => cat.activa && cat.tiene_modelo);
         if (this._categoriaId) {
-          this.categoriaSeleccionada = this.categoriasDisponibles.find(cat => cat.id === this._categoriaId);
+          this.categoriaSeleccionada = this.categoriasDisponibles.find(cat => cat.id === this._categoriaId || cat.dataset_id === this._categoriaId);
         }
       }
-      this.cargandoCategorias = false;
-      this.cdr.detectChanges();
-    }).catch(() => {
-      this.cargandoCategorias = false;
-      this.cdr.detectChanges();
-    });
+    }).catch(() => { })
+      .finally(() => {
+        this.cargandoCategorias = false;
+        this.cdr.detectChanges();
+      });
   }
 
   private detectarTipoContenido(sena: string): 'letras' | 'numeros' | 'colores' | 'comunes' {
@@ -343,7 +368,8 @@ export class CamaraReconocimientoComponent implements OnInit, AfterViewInit, OnD
     this.tiempoInicial = this.configuracionTiempo.tiempo_segundos;
     this.temporizador = this.configuracionTiempo.tiempo_segundos;
     this.umbralDeteccionEstable = Math.max(2, this.configuracionTiempo.detecciones_requeridas - 2);
-    this.umbralConfianzaMinima = 0.30;
+    const valor = Number(this.umbralConfianza);
+    this.umbralConfianzaMinima = Number.isFinite(valor) && valor > 0 && valor <= 1 ? valor : 0.60;
   }
 
   async inicializarCamara(): Promise<void> {
@@ -368,45 +394,38 @@ export class CamaraReconocimientoComponent implements OnInit, AfterViewInit, OnD
         throw new Error('Tu navegador no soporta acceso a la cámara');
       }
 
-      try {
-        await Promise.race([
-          this.reconocimientoService.probarConexion().toPromise(),
-          new Promise((_, reject) => setTimeout(() => reject(new Error('Timeout')), 3000))
-        ]);
-      } catch (error) { }
+      this.reconocimientoService.probarConexion().subscribe({ error: () => { } });
 
-      await this.handDetectionService.inicializarDetector();
-      await new Promise(resolve => setTimeout(resolve, 300));
+      this.cargandoDetector = true;
+      const detectorPromise = this.handDetectionService.precargar();
+      detectorPromise.catch(() => { });
 
       const stream = await this.solicitarPermisoCamara();
       this.streamActivo = stream;
 
       const videoEl = this.videoElement.nativeElement;
       videoEl.srcObject = stream;
-
-      await new Promise<void>((resolve, reject) => {
-        const timeout = setTimeout(() => reject(new Error('Timeout cargando video')), 10000);
-        videoEl.onloadedmetadata = () => { clearTimeout(timeout); resolve(); };
-        videoEl.onerror = () => { clearTimeout(timeout); reject(new Error('Error al cargar el video')); };
-      });
-
+      await this.esperarVideoListo(videoEl);
       await videoEl.play();
-      await new Promise(resolve => setTimeout(resolve, 500));
 
       this.ajustarCanvasATamanioVideo();
+      this.actualizarAspectoVideo();
 
       this.camaraActiva = true;
       this.camaraInicializada = true;
       this.cargando = false;
       this.reintentosPermiso = 0;
       this.inicializacionEnProgreso = false;
-
       this.cdr.detectChanges();
 
-      await new Promise(resolve => setTimeout(resolve, 500));
+      await detectorPromise;
+      this.cargandoDetector = false;
+      this.cdr.detectChanges();
+
       await this.iniciarReconocimiento();
     } catch (error: any) {
       this.cargando = false;
+      this.cargandoDetector = false;
       this.inicializacionEnProgreso = false;
       this.camaraInicializada = false;
       this.manejarErrorCamara(error);
@@ -414,25 +433,122 @@ export class CamaraReconocimientoComponent implements OnInit, AfterViewInit, OnD
     }
   }
 
-  private async solicitarPermisoCamara(): Promise<MediaStream> {
-    try {
-      const constraints = {
+  private esperarVideoListo(video: HTMLVideoElement): Promise<void> {
+    if (video.readyState >= 1) return Promise.resolve();
+    return new Promise<void>((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error('Timeout cargando video')), 10000);
+      video.onloadedmetadata = () => { clearTimeout(timeout); resolve(); };
+      video.onerror = () => { clearTimeout(timeout); reject(new Error('Error al cargar el video')); };
+    });
+  }
+
+  private construirConstraintsCamara(): MediaStreamConstraints {
+    if (this.esMovil) {
+      // Formato vertical 3:4 con el sensor completo: se ve más torso y más cuerpo.
+      // 480x640 es más liviano para el detector que 720x960.
+      return {
         video: {
-          width: { ideal: 640, max: 1280 },
-          height: { ideal: 480, max: 720 },
           facingMode: 'user',
+          width: { ideal: 480 },
+          height: { ideal: 640 },
+          aspectRatio: { ideal: 3 / 4 },
           frameRate: { ideal: 24, max: 30 }
         },
         audio: false
       };
-      return await navigator.mediaDevices.getUserMedia(constraints);
+    }
+
+    return {
+      video: {
+        width: { ideal: 640, max: 1280 },
+        height: { ideal: 480, max: 720 },
+        facingMode: 'user',
+        frameRate: { ideal: 24, max: 30 }
+      },
+      audio: false
+    };
+  }
+
+  private async solicitarPermisoCamara(): Promise<MediaStream> {
+    this.esMovil = this.detectarMovilVertical();
+
+    const stream = await this.obtenerStreamCamara();
+    if (!this.esMovil) return stream;
+
+    const corregido = await this.asegurarEncuadreVertical(stream);
+    this.ampliarEncuadre(corregido);
+    return corregido;
+  }
+
+  private async obtenerStreamCamara(): Promise<MediaStream> {
+    try {
+      return await navigator.mediaDevices.getUserMedia(this.construirConstraintsCamara());
     } catch (error: any) {
       if (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError') {
         this.permisoDenegado = true;
         this.reintentosPermiso++;
+        throw error;
       }
+
+      if (error.name === 'OverconstrainedError' || error.name === 'ConstraintNotSatisfiedError') {
+        try {
+          return await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'user' },
+            audio: false
+          });
+        } catch (errorFallback: any) {
+          if (errorFallback.name === 'NotAllowedError' || errorFallback.name === 'PermissionDeniedError') {
+            this.permisoDenegado = true;
+            this.reintentosPermiso++;
+          }
+          throw errorFallback;
+        }
+      }
+
       throw error;
     }
+  }
+
+  /**
+   * Algunos celulares entregan la cámara frontal en horizontal (4:3) aunque
+   * la pantalla esté en vertical, y el encuadre queda corto. Si pasa, se pide
+   * de nuevo explícitamente en vertical.
+   */
+  private async asegurarEncuadreVertical(stream: MediaStream): Promise<MediaStream> {
+    const ajustes = stream.getVideoTracks()[0]?.getSettings?.();
+    if (!ajustes?.width || !ajustes?.height || ajustes.height >= ajustes.width) {
+      return stream;
+    }
+
+    try {
+      const alterno = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: 'user',
+          width: { ideal: 480 },
+          height: { ideal: 640 }
+        },
+        audio: false
+      });
+      const aj = alterno.getVideoTracks()[0]?.getSettings?.();
+      if (aj?.width && aj?.height && aj.height > aj.width) {
+        stream.getTracks().forEach(t => t.stop());
+        return alterno;
+      }
+      alterno.getTracks().forEach(t => t.stop());
+    } catch { }
+
+    return stream;
+  }
+
+  /** Si la cámara soporta zoom, se deja en el mínimo (más campo de visión). */
+  private ampliarEncuadre(stream: MediaStream): void {
+    try {
+      const track: any = stream.getVideoTracks()[0];
+      const capacidades: any = track?.getCapabilities?.();
+      if (capacidades?.zoom && typeof capacidades.zoom.min === 'number') {
+        track.applyConstraints({ advanced: [{ zoom: capacidades.zoom.min }] }).catch(() => { });
+      }
+    } catch { }
   }
 
   private mostrarInstruccionesPermiso(): void {
@@ -452,9 +568,24 @@ export class CamaraReconocimientoComponent implements OnInit, AfterViewInit, OnD
     }
   }
 
+  private actualizarAspectoVideo(): void {
+    const video = this.videoElement?.nativeElement;
+    if (video && video.videoWidth > 0 && video.videoHeight > 0) {
+      this.aspectoVideo = `${video.videoWidth} / ${video.videoHeight}`;
+      this.ratioVideo = video.videoWidth / video.videoHeight;
+      this.videoVertical = video.videoHeight > video.videoWidth;
+    }
+  }
+
+  onVideoResize(): void {
+    this.ajustarCanvasATamanioVideo();
+    this.actualizarAspectoVideo();
+  }
+
   private async iniciarDeteccionManos(): Promise<void> {
     if (!this.videoElement?.nativeElement || !this.canvasElement?.nativeElement) return;
 
+    this.inicioDeteccionMs = Date.now();
     await this.handDetectionService.iniciarDeteccion(
       this.videoElement.nativeElement,
       this.canvasElement.nativeElement,
@@ -462,80 +593,196 @@ export class CamaraReconocimientoComponent implements OnInit, AfterViewInit, OnD
     );
   }
 
+  private calcularAvisoDistancia(results: any): string {
+    const activo = !this.pausado && (this.modoContinuo || this.fase === 'posicionando');
+    if (!activo) return '';
+
+    const estado = this.handDetectionService.evaluarEncuadre(results, this.requiereDosManos);
+
+    if (estado === 'ok') return '';
+
+    if (estado === 'sin-mano') {
+      if (this.handDetectionService.msSinMano() < this.MS_SIN_MANO_PARA_AVISO) return '';
+    }
+
+    return this.handDetectionService.obtenerMensajeEncuadre(estado, this.requiereDosManos);
+  }
+
   private onMediaPipeResults(results: any): void {
     const video = this.videoElement?.nativeElement;
     if (!video || video.readyState < 2) return;
 
-    this.manosDetectadas = results.multiHandLandmarks ? results.multiHandLandmarks.length : 0;
-    this.manoDetectada = this.handDetectionService.verificarManoDetectada(results);
-    this.ultimosSlotsMP = this.handDetectionService.obtenerLandmarksConSlotsFijos(results);
+    const nManos = results.multiHandLandmarks ? results.multiHandLandmarks.length : 0;
+    const detectada = this.handDetectionService.verificarManoDetectada(results);
+    const aviso = this.calcularAvisoDistancia(results);
+    const cambio =
+      nManos !== this.manosDetectadas ||
+      detectada !== this.manoDetectada ||
+      aviso !== this.avisoDistancia;
 
-    if (this.modoContinuo) {
-      this.procesarMediaPipeContinuo();
+    this.manosDetectadas = nManos;
+    this.manoDetectada = detectada;
+    this.avisoDistancia = aviso;
+    const slotsActuales = this.handDetectionService.obtenerLandmarksConSlotsFijos(results);
+    const hayManoAhora = slotsActuales.some((s: any) => Array.isArray(s) && s.length >= 21);
+    const ahoraMs = Date.now();
+
+    if (hayManoAhora) {
+      this.ultimosSlotsMP = slotsActuales;
+      this.ultimosSlotsValidos = slotsActuales;
+      this.ultimoMomentoConMano = ahoraMs;
+      this.manoEfectiva = detectada;
+    } else if (this.ultimosSlotsValidos && ahoraMs - this.ultimoMomentoConMano < this.MS_GRACIA_MANO_PERDIDA) {
+      this.ultimosSlotsMP = this.ultimosSlotsValidos;
+      this.manoEfectiva = true;
+    } else {
+      this.ultimosSlotsMP = slotsActuales;
+      this.manoEfectiva = false;
+    }
+
+    if (ahoraMs - this.inicioDeteccionMs < this.MS_CALENTAMIENTO_DETECTOR) {
+      if (cambio) this.refrescarUI();
       return;
     }
 
-    if (this.pausado || !this.reconocimientoActivo) return;
+    if (this.modoContinuo) {
+      this.procesarMediaPipeContinuo();
+    } else if (!this.pausado && this.reconocimientoActivo) {
+      this.procesarFase(results);
+    }
 
-    this.procesarFase(results);
+    if (cambio) this.refrescarUI();
+  }
+
+  private get exigeManoQuieta(): boolean {
+    return !this.esSenaDinamica(this.senaObjetivo);
+  }
+
+  private calcularMovimiento(slots: any[]): number {
+    const previos = this.slotsPrevios;
+    if (!previos) return Number.POSITIVE_INFINITY;
+
+    let suma = 0;
+    let n = 0;
+    for (let i = 0; i < 2; i++) {
+      const a = slots[i];
+      const b = previos[i];
+      const aOk = Array.isArray(a) && a.length >= 21;
+      const bOk = Array.isArray(b) && b.length >= 21;
+      if (aOk !== bOk) return Number.POSITIVE_INFINITY;
+      if (!aOk) continue;
+      for (let k = 0; k < 21; k++) {
+        const dx = a[k].x - b[k].x;
+        const dy = a[k].y - b[k].y;
+        suma += Math.sqrt(dx * dx + dy * dy);
+        n++;
+      }
+    }
+    return n > 0 ? suma / n : Number.POSITIVE_INFINITY;
+  }
+
+  private actualizarEstabilidadMano(): void {
+    const slots = this.ultimosSlotsMP;
+    const movimiento = this.calcularMovimiento(slots);
+    this.slotsPrevios = slots.map(s => (Array.isArray(s) ? s.map((p: any) => ({ x: p.x, y: p.y })) : []));
+
+    if (!Number.isFinite(movimiento)) {
+      this.movimientoSuavizado = this.UMBRAL_MOVIMIENTO_ESTATICA * 3;
+    } else {
+      this.movimientoSuavizado = this.movimientoSuavizado * 0.6 + movimiento * 0.4;
+    }
+
+    if (this.movimientoSuavizado <= this.UMBRAL_MOVIMIENTO_ESTATICA) {
+      if (!this.quietaDesde) this.quietaDesde = Date.now();
+      this.manoQuieta = Date.now() - this.quietaDesde >= this.MS_MANO_QUIETA_ESTATICA;
+    } else {
+      this.quietaDesde = 0;
+      this.manoQuieta = false;
+    }
+  }
+
+  private reiniciarEstabilidadMano(): void {
+    this.slotsPrevios = null;
+    this.movimientoSuavizado = 0;
+    this.quietaDesde = 0;
+    this.manoQuieta = false;
+    this.bufferLimpioPorMovimiento = false;
+    this.letraCandidata = '';
+    this.letraCandidataDesde = 0;
   }
 
   private procesarMediaPipeContinuo(): void {
-    if (this.manoDetectada) {
-      const hayMano = this.ultimosSlotsMP.some(s => Array.isArray(s) && s.length >= 21);
-      if (hayMano) {
+    if (this.manoEfectiva) {
+      if (this.ultimosSlotsMP.some(s => Array.isArray(s) && s.length >= 21)) {
+        this.actualizarEstabilidadMano();
+
+        if (this.exigeManoQuieta && !this.manoQuieta) {
+          if (!this.bufferLimpioPorMovimiento) {
+            this.reconocimientoService.limpiarBuffer();
+            this.bufferLimpioPorMovimiento = true;
+          }
+          this.deteccionesConsecutivas = 0;
+          this.letraCandidata = '';
+          this.letraCandidataDesde = 0;
+          return;
+        }
+
+        this.bufferLimpioPorMovimiento = false;
         this.capturarYEnviarFrame();
       }
     } else {
       this.bloqueoRepeticionContinuo = false;
+      this.reiniciarEstabilidadMano();
       this.reconocimientoService.limpiarBuffer();
     }
-
-    this.cdr.markForCheck();
   }
 
   private procesarFase(results: any): void {
     const ok = this.posicionCorrecta(results);
 
-    this.ngZone.run(() => {
-      switch (this.fase) {
-        case 'posicionando':
-          this.posicionOk = ok;
-          if (ok) {
-            if (!this.posicionOkDesde) this.posicionOkDesde = Date.now();
-            if (Date.now() - this.posicionOkDesde >= this.MS_POSICION_ESTABLE) {
-              this.iniciarCuenta();
-            }
-          } else {
-            this.posicionOkDesde = 0;
-          }
-          break;
+    switch (this.fase) {
+      case 'posicionando': {
+        let detectada = false;
+        let verde = false;
 
-        case 'cuenta':
-          if (ok) {
-            this.framesSinPosicion = 0;
-          } else {
-            this.framesSinPosicion++;
-            if (this.framesSinPosicion > this.MAX_FRAMES_SIN_POSICION) {
-              this.reiniciarFases();
-            }
-          }
-          break;
+        if (ok) {
+          detectada = true;
+          if (!this.posicionOkDesde) this.posicionOkDesde = Date.now();
+          const transcurrido = Date.now() - this.posicionOkDesde;
 
-        case 'grabando': {
-          const hayMano = this.ultimosSlotsMP.some(s => Array.isArray(s) && s.length >= 21);
-          if (hayMano) {
-            this.framesCaptura.push({
-              frame_base64: '',
-              timestamp: Date.now(),
-              landmarks: this.handDetectionService.convertirSlotsASimplificados(this.ultimosSlotsMP)
-            });
+          verde = transcurrido >= this.MS_POSICION_VERDE;
+
+          if (transcurrido >= this.MS_POSICION_ESTABLE) {
+            this.posicionDetectada = true;
+            this.posicionOk = true;
+            this.ngZone.run(() => this.iniciarCuenta());
+            break;
           }
-          break;
+        } else {
+          this.posicionOkDesde = 0;
         }
+
+        if (this.posicionOk !== verde || this.posicionDetectada !== detectada) {
+          this.posicionOk = verde;
+          this.posicionDetectada = detectada;
+          this.refrescarUI();
+        }
+        break;
       }
-      this.cdr.detectChanges();
-    });
+      case 'cuenta': {
+        break;
+      }
+      case 'grabando': {
+        if (this.ultimosSlotsMP.some(s => Array.isArray(s) && s.length >= 21)) {
+          this.framesCaptura.push({
+            frame_base64: '',
+            timestamp: Date.now(),
+            landmarks: this.handDetectionService.convertirSlotsASimplificados(this.ultimosSlotsMP)
+          });
+        }
+        break;
+      }
+    }
   }
 
   private posicionCorrecta(results: any): boolean {
@@ -571,17 +818,36 @@ export class CamaraReconocimientoComponent implements OnInit, AfterViewInit, OnD
     this.fase = 'posicionando';
     this.cuenta = 3;
     this.posicionOk = false;
+    this.posicionDetectada = false;
     this.posicionOkDesde = 0;
     this.framesSinPosicion = 0;
     this.framesCaptura = [];
+    this.avisoDistancia = '';
+    this.handDetectionService.setManosEsperadas(this.requiereDosManos ? 2 : 1);
     this.handDetectionService.setDibujarLandmarks(true);
     this.cdr.detectChanges();
+  }
+
+  reanudar(): void {
+    if (!this.camaraActiva || !this.camaraInicializada) return;
+
+    if (this.emitPendiente) {
+      clearTimeout(this.emitPendiente);
+      this.emitPendiente = null;
+    }
+
+    this.reconocimientoService.establecerSenaEsperada(this.senaCanonica || null);
+    this.pausado = false;
+    this.tiempoInicio = Date.now();
+    this.reconocimientoActivo = true;
+    this.reiniciarFases();
   }
 
   private iniciarCuenta(): void {
     this.fase = 'cuenta';
     this.cuenta = 3;
     this.framesSinPosicion = 0;
+    this.avisoDistancia = '';
     this.handDetectionService.setDibujarLandmarks(false);
 
     this.timerCuenta = setInterval(() => {
@@ -595,13 +861,15 @@ export class CamaraReconocimientoComponent implements OnInit, AfterViewInit, OnD
         this.cdr.detectChanges();
       });
     }, 1000);
+
+    this.cdr.detectChanges();
   }
 
-  private iniciarCaptura(): void {
+  private iniciarCaptura(conservar: boolean = false): void {
     const duracion = this.duracionCapturaMs;
 
     this.fase = 'grabando';
-    this.framesCaptura = [];
+    if (!conservar) this.framesCaptura = [];
     this.progresoCaptura = 0;
     this.segundosRestantes = Math.ceil(duracion / 1000);
 
@@ -638,16 +906,28 @@ export class CamaraReconocimientoComponent implements OnInit, AfterViewInit, OnD
   private finalizarCaptura(): void {
     this.limpiarTimerProgreso();
     this.ngZone.run(() => {
+      const minimoUtil = this.esSenaDinamica(this.senaObjetivo) ? this.MIN_FRAMES_CAPTURA : this.MIN_FRAMES_UTILES_ESTATICA;
+      if (this.framesCaptura.length < minimoUtil && this.reintentosCaptura < this.MAX_EXTENSIONES_CAPTURA) {
+        this.reintentosCaptura++;
+        this.iniciarCaptura(true);
+        return;
+      }
+
       if (this.framesCaptura.length < this.MIN_FRAMES_CAPTURA) {
+        this.reintentosCaptura = 0;
         this.mostrarFeedbackTemporal('error', 'No se detectaron tus manos. Intenta de nuevo.');
         this.reiniciarFases();
         return;
       }
+      this.reintentosCaptura = 0;
 
       this.fase = 'procesando';
       this.cdr.detectChanges();
 
-      const frames = this.muestrear(this.framesCaptura, this.framesAEnviar);
+      const base = this.esSenaDinamica(this.senaObjetivo)
+        ? this.framesCaptura
+        : this.framesCaptura.slice(-Math.max(this.framesAEnviar * 2, this.framesAEnviar));
+      const frames = this.muestrear(base, this.framesAEnviar);
 
       this.reconocimientoService
         .procesarSecuenciaFrames(frames, this._categoriaId)
@@ -687,7 +967,7 @@ export class CamaraReconocimientoComponent implements OnInit, AfterViewInit, OnD
     const resultado = {
       exito: acierto,
       precision: conf,
-      sena_reconocida: acierto ? this.senaObjetivo : senaDetectadaTexto,
+      sena_reconocida: sena,
       tiempo: Math.floor((Date.now() - this.tiempoInicio) / 1000),
       intentos: this.intentos,
       mensaje: acierto ? 'Reconocimiento exitoso' : 'No se reconoció la seña',
@@ -698,13 +978,14 @@ export class CamaraReconocimientoComponent implements OnInit, AfterViewInit, OnD
     };
 
     this.reconocimientoActivo = false;
+    this.fase = 'espera';
     this.handDetectionService.setDibujarLandmarks(false);
 
     if (acierto) {
       if (this.activarAudio) {
-        this.reproducirLetraPorVoz(this.senaObjetivo);
+        this.reproducirLetraPorVoz(sena);
       }
-      this.mostrarFeedbackTemporal('exito', `¡Correcto! Seña ${this.senaObjetivo} detectada`);
+      this.mostrarFeedbackTemporal('exito', `¡Correcto! Seña ${sena} detectada`);
     }
 
     const retraso = acierto && this.activarAudio ? this.RETRASO_EMIT_EXITO_MS : 0;
@@ -763,11 +1044,8 @@ export class CamaraReconocimientoComponent implements OnInit, AfterViewInit, OnD
       if (!this.videoElement?.nativeElement) throw new Error('Elemento de video no disponible');
       if (!this.camaraActiva || !this.camaraInicializada) throw new Error('Cámara no activa');
 
-      await new Promise(resolve => setTimeout(resolve, 300));
-
-      if (this._categoriaId && this._categoriaId > 0) {
-        this.reconocimientoService.establecerCategoria(this._categoriaId);
-      }
+      await this.esperarCategorias();
+      this.configurarCategoriaAutomatica();
 
       this.reconocimientoService.establecerSenaEsperada(this.senaCanonica || null);
 
@@ -782,9 +1060,11 @@ export class CamaraReconocimientoComponent implements OnInit, AfterViewInit, OnD
       this.ultimasSenasDetectadas = [];
       this.ultimoFrameEnviado = 0;
       this.confianza = 0;
+      this.avisoDistancia = '';
       this.ultimaLetraEmitidaContinuo = '';
       this.ultimoTimestampEmisionContinuo = 0;
       this.bloqueoRepeticionContinuo = false;
+      this.reiniciarEstabilidadMano();
 
       if (this.modoContinuo) {
         const tipoInicial = this.esSenaDinamica(this.senaObjetivo) ? 'DINAMICA' : 'ESTATICA';
@@ -799,6 +1079,7 @@ export class CamaraReconocimientoComponent implements OnInit, AfterViewInit, OnD
         this.reiniciarFases();
       }
 
+      this.handDetectionService.setManosEsperadas(this.requiereDosManos ? 2 : 1);
       await this.iniciarDeteccionManos();
     } catch (error: any) {
       this.error = 'Error al iniciar reconocimiento';
@@ -812,7 +1093,7 @@ export class CamaraReconocimientoComponent implements OnInit, AfterViewInit, OnD
     if (!this.modoContinuo) return;
     if (!this.reconocimientoActivo || this.pausado) return;
 
-    this.senaDetectada = (resultado.sena_detectada || '').trim().toUpperCase();
+    this.senaDetectada = this.canonica(resultado.sena_detectada || '');
     this.confianza = resultado.confianza || 0;
     this.letraEnVivo = this.senaDetectada;
     this.confianzaEnVivo = this.confianza;
@@ -824,15 +1105,31 @@ export class CamaraReconocimientoComponent implements OnInit, AfterViewInit, OnD
 
   private verificarDeteccionContinua(): void {
     const letra = this.senaDetectada.trim().toUpperCase();
+    const estatica = this.exigeManoQuieta;
 
     if (!letra || letra === 'DESCONOCIDO' || letra === '?') {
       this.deteccionesConsecutivas = 0;
       this.bloqueoRepeticionContinuo = false;
+      this.letraCandidata = '';
+      this.letraCandidataDesde = 0;
       return;
     }
     if (this.confianza < this.umbralConfianzaMinima) {
       this.deteccionesConsecutivas = 0;
+      this.letraCandidata = '';
+      this.letraCandidataDesde = 0;
       return;
+    }
+    if (estatica && !this.manoQuieta) {
+      this.deteccionesConsecutivas = 0;
+      this.letraCandidata = '';
+      this.letraCandidataDesde = 0;
+      return;
+    }
+
+    if (letra !== this.letraCandidata) {
+      this.letraCandidata = letra;
+      this.letraCandidataDesde = Date.now();
     }
 
     if (letra !== this.ultimaLetraEmitidaContinuo) {
@@ -848,7 +1145,9 @@ export class CamaraReconocimientoComponent implements OnInit, AfterViewInit, OnD
     this.ultimasSenasDetectadas.push(letra);
     if (this.ultimasSenasDetectadas.length > 5) this.ultimasSenasDetectadas.shift();
 
-    if (this.deteccionesConsecutivas < this.LETRAS_ESTABLES_CONTINUO) return;
+    const requeridas = estatica ? this.LETRAS_ESTABLES_CONTINUO_ESTATICA : this.LETRAS_ESTABLES_CONTINUO;
+    if (this.deteccionesConsecutivas < requeridas) return;
+    if (estatica && Date.now() - this.letraCandidataDesde < this.MS_SOSTENER_LETRA_ESTATICA) return;
 
     if (letra === this.ultimaLetraEmitidaContinuo && this.bloqueoRepeticionContinuo) return;
 
@@ -1007,6 +1306,7 @@ export class CamaraReconocimientoComponent implements OnInit, AfterViewInit, OnD
   togglePausa(): void {
     this.pausado = !this.pausado;
     if (this.pausado) {
+      this.avisoDistancia = '';
       this.detenerTemporizador();
       this.reconocimientoService.detenerReconocimiento();
     } else {
@@ -1035,6 +1335,7 @@ export class CamaraReconocimientoComponent implements OnInit, AfterViewInit, OnD
     this.intentos = 0;
     this.aciertos = 0;
     this.pausado = false;
+    this.avisoDistancia = '';
     this.ultimaLetraEmitidaContinuo = '';
     this.ultimoTimestampEmisionContinuo = 0;
     this.bloqueoRepeticionContinuo = false;
@@ -1052,6 +1353,7 @@ export class CamaraReconocimientoComponent implements OnInit, AfterViewInit, OnD
     this.reconocimientoActivo = false;
     this.estaProcesando = false;
     this.pausado = true;
+    this.avisoDistancia = '';
   }
 
   resetearEstadoSinDetener(): void {
@@ -1059,6 +1361,7 @@ export class CamaraReconocimientoComponent implements OnInit, AfterViewInit, OnD
     this.ultimasSenasDetectadas = [];
     this.senaDetectada = '';
     this.confianza = 0;
+    this.avisoDistancia = '';
     this.reconocimientoService.limpiarBuffer();
   }
 
@@ -1098,6 +1401,7 @@ export class CamaraReconocimientoComponent implements OnInit, AfterViewInit, OnD
     this.reconocimientoActivo = false;
     this.camaraActiva = false;
     this.camaraInicializada = false;
+    this.cargandoDetector = false;
     this.pausado = false;
     this.estaProcesando = false;
     this.manosDetectadas = 0;
@@ -1105,10 +1409,18 @@ export class CamaraReconocimientoComponent implements OnInit, AfterViewInit, OnD
     this.ultimoFrameEnviado = 0;
     this.inicializacionEnProgreso = false;
     this.ultimosSlotsMP = [[], []];
+    this.ultimosSlotsValidos = null;
+    this.ultimoMomentoConMano = 0;
+    this.manoEfectiva = false;
+    this.reintentosCaptura = 0;
+    this.reiniciarEstabilidadMano();
     this.bloqueoRepeticionContinuo = false;
     this.framesCaptura = [];
+    this.posicionOk = false;
+    this.posicionDetectada = false;
     this.posicionOkDesde = 0;
     this.framesSinPosicion = 0;
+    this.avisoDistancia = '';
   }
 
   cancelarPractica(): void {
@@ -1181,8 +1493,24 @@ export class CamaraReconocimientoComponent implements OnInit, AfterViewInit, OnD
 
   get requiereDosManos(): boolean {
     const s = this.senaCanonica;
-    if (s.length > 1) return true;
-    return s === 'J' || s === 'Ñ';
+    if (this.reconocimientoService.esSenaUnaMano(s)) return false;
+    return s.length > 1;
+  }
+
+  get textoGuia(): string {
+    if (this.posicionOk) return '¡Perfecto! No te muevas';
+    if (this.posicionDetectada) return 'Casi listo, mantén la posición...';
+    if (this.avisoDistancia) return this.avisoDistancia;
+
+    if (this.esMovil) {
+      return this.requiereDosManos
+        ? 'Aleja el celular hasta ver tu torso y ambas manos abiertas a los lados'
+        : 'Aleja el celular hasta ver tu torso y tu mano completa';
+    }
+
+    return this.requiereDosManos
+      ? 'Ubica tu rostro en el óvalo y tus manos abiertas a los lados'
+      : 'Ubica tu rostro en el óvalo y tu mano dentro del encuadre';
   }
 
   get progresoDeteccion(): number {

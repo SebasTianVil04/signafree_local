@@ -40,7 +40,17 @@
   box-sizing: border-box;
 }
 
-h1, h2, h3, h4, p, dl, dd, dt, ul, li, pre {
+h1,
+h2,
+h3,
+h4,
+p,
+dl,
+dd,
+dt,
+ul,
+li,
+pre {
   margin: 0;
 }
 
@@ -908,11 +918,69 @@ h1, h2, h3, h4, p, dl, dd, dt, ul, li, pre {
 }
 
 .video-container {
+  position: relative;
   width: 100%;
   background: #000000;
   border-radius: 12px;
   overflow: hidden;
   margin-bottom: 1rem;
+}
+
+.flecha-video {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  background: rgba(15, 23, 42, 0.65);
+  color: #ffffff;
+  font-size: 1.25rem;
+  cursor: pointer;
+  transition: background-color 0.15s, opacity 0.15s;
+
+  &--izq {
+    left: 0.6rem;
+  }
+
+  &--der {
+    right: 0.6rem;
+  }
+
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      background: rgba(29, 78, 216, 0.9);
+    }
+  }
+
+  &:focus-visible {
+    outline: 3px solid #ffffff;
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+  }
+
+  @media (max-width: 575.98px) {
+    width: 38px;
+    height: 38px;
+    font-size: 1.05rem;
+  }
+}
+
+.modal-contador {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--c-muted);
+  white-space: nowrap;
 }
 
 .video-frame {
@@ -979,7 +1047,7 @@ h1, h2, h3, h4, p, dl, dd, dt, ul, li, pre {
   padding: 0.85rem 1rem;
   font-size: 0.9rem;
 
-  > div {
+  >div {
     overflow-wrap: anywhere;
     min-width: 0;
   }
@@ -992,6 +1060,7 @@ h1, h2, h3, h4, p, dl, dd, dt, ul, li, pre {
 
 @media (max-width: 991.98px) {
   .tabla-videos {
+
     .col-fps,
     .col-frames {
       display: none;
@@ -1126,6 +1195,7 @@ h1, h2, h3, h4, p, dl, dd, dt, ul, li, pre {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   *,
   *::before,
   *::after {

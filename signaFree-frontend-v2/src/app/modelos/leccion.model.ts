@@ -1,4 +1,4 @@
-import { 
+import {
   Leccion as LeccionServicio,
   LeccionCrear as LeccionCrearServicio,
   LeccionActualizar as LeccionActualizarServicio
@@ -98,7 +98,7 @@ export function obtenerEtiquetaNivel(nivel: NivelDificultad | number): string {
     };
     return mapeo[nivel] || 'Desconocido';
   }
-  
+
   const niv = NIVELES_DIFICULTAD.find(n => n.valor === nivel);
   return niv?.etiqueta || nivel;
 }

@@ -9,6 +9,20 @@ from app.servicios.config_tipo_senas import (
     es_sena_emergencia,
 )
 
+NOMBRES_NUMEROS = {
+    'CERO', 'ZERO', 'UNO', 'UN', 'ONE',
+    'DOS', 'TWO', 'TRES', 'THREE', 'CUATRO', 'FOUR',
+    'CINCO', 'FIVE', 'SEIS', 'SIX', 'SIETE', 'SEVEN',
+    'OCHO', 'EIGHT', 'NUEVE', 'NINE', 'DIEZ', 'TEN',
+}
+
+
+def _es_numero_o_texto(sena: str) -> bool:
+    if not sena:
+        return False
+    s = sena.strip().upper()
+    return s.isdigit() or s in NOMBRES_NUMEROS
+
 
 def _severidad_confusion(sena: str) -> float:
     confusiones = obtener_confusiones_comunes(sena)
@@ -20,8 +34,8 @@ def _severidad_confusion(sena: str) -> float:
 
 
 def obtener_configuracion_sampler(clases: List[str]) -> Dict[str, Any]:
-    numeros = [c for c in clases if c.isdigit()]
-    letras = [c for c in clases if len(c) == 1 and c.isalpha()]
+    numeros = [c for c in clases if _es_numero_o_texto(c)]
+    letras = [c for c in clases if len(c) == 1 and c.isalpha() and not c.isdigit()]
     palabras = [c for c in clases if c not in numeros and c not in letras]
     severidades = {c: _severidad_confusion(c) for c in clases}
     severidad_maxima = max(severidades.values()) if severidades else 0
@@ -40,7 +54,7 @@ def _multiplicador_oversampling(sena: str, config_sampler: Dict[str, Any], total
 
     if es_sena_emergencia(sena):
         base = 4.0
-    elif sena.isdigit():
+    elif _es_numero_o_texto(sena):
         base = 3.0
     elif len(sena) == 1 and sena.isalpha():
         base = 1.5
@@ -81,8 +95,8 @@ def crear_sampler_balanceado(train_labels: List[int], train_senas: List[str], cl
 
 
 def obtener_parametros_entrenamiento_optimizados(clases: List[str]) -> Dict[str, Any]:
-    numeros = [c for c in clases if c.isdigit()]
-    letras = [c for c in clases if len(c) == 1 and c.isalpha()]
+    numeros = [c for c in clases if _es_numero_o_texto(c)]
+    letras = [c for c in clases if len(c) == 1 and c.isalpha() and not c.isdigit()]
     palabras = [c for c in clases if c not in numeros and c not in letras]
 
     total = len(clases)

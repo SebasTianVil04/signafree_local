@@ -327,6 +327,25 @@ button:focus-visible {
   flex-shrink: 0;
 }
 
+.nav-skeleton {
+  width: 120px;
+  height: 40px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.12);
+  animation: sf-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes sf-pulse {
+  0%,
+  100% {
+    opacity: 0.4;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
 .nav-link {
   display: flex;
   align-items: center;
@@ -623,6 +642,11 @@ button:focus-visible {
   .nav-links > li {
     width: 100%;
     position: static;
+  }
+
+  .nav-skeleton {
+    width: 100%;
+    height: 50px;
   }
 
   .nav-link {

@@ -1,4 +1,4 @@
-<nav class="navbar" *ngIf="usuario" aria-label="Navegación principal" (document:keydown.escape)="cerrarMenus()">
+<nav class="navbar" *ngIf="usuario" aria-label="Navegación principal">
   <div class="navbar-top">
     <div class="navbar-top-container">
       <button type="button" class="logo" (click)="navegarA($event, '/inicio')" aria-label="SignaFree, ir al inicio">
@@ -69,6 +69,13 @@
     </div>
 
     <ul class="nav-links">
+      <ng-container *ngIf="cargandoMenu && menuItems.length === 0">
+        <li class="nav-skeleton" aria-hidden="true"></li>
+        <li class="nav-skeleton" aria-hidden="true"></li>
+        <li class="nav-skeleton" aria-hidden="true"></li>
+        <li class="nav-skeleton" aria-hidden="true"></li>
+      </ng-container>
+
       <li *ngFor="let item of menuItems; trackBy: trackByLabel"
         [class.has-submenu]="item.hijos && item.hijos.length > 0">
 

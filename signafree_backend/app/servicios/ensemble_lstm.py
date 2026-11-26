@@ -148,7 +148,6 @@ class LSTMEnsemblePredictor:
         return resultado
 
     def _weighted_average(self, predicciones: Dict, top_k: int) -> Dict:
-        # Unión de todas las clases de todos los modelos
         clases_union = set()
         for info in predicciones.values():
             clases_union.update(info['clases'])

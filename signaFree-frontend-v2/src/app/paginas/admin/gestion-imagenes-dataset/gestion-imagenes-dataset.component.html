@@ -42,10 +42,21 @@
 
         <div class="campo-grupo">
           <label class="etiqueta" for="filtroCategoria">Categoría</label>
-          <select id="filtroCategoria" class="campo" [(ngModel)]="categoriaFiltro" (ngModelChange)="onCategoriaChange()">
+          <select id="filtroCategoria" class="campo" [(ngModel)]="categoriaFiltro"
+            (ngModelChange)="onCategoriaChange()">
             <option [ngValue]="null">Todas las categorías</option>
             <option *ngFor="let categoria of categorias" [ngValue]="categoria.id">
               {{ categoria.nombre | titlecase }}
+            </option>
+          </select>
+        </div>
+
+        <div class="campo-grupo">
+          <label class="etiqueta" for="filtroSena">Seña</label>
+          <select id="filtroSena" class="campo" [(ngModel)]="senaFiltro" (ngModelChange)="onSenaChange()">
+            <option [ngValue]="null">Todas las señas ({{ senasDisponibles.length }})</option>
+            <option *ngFor="let opcion of senasDisponibles" [ngValue]="opcion.sena">
+              {{ opcion.sena }} ({{ opcion.total }})
             </option>
           </select>
         </div>
@@ -121,21 +132,30 @@
         </div>
 
         <div class="grupo-masivo">
+          <button type="button" class="boton boton--secundario boton--pequeno" (click)="descargarSena()"
+            [disabled]="senaFiltro === null || descargandoSena || descargandoZip || procesandoMasivo"
+            [title]="senaFiltro === null
+              ? 'Selecciona una seña en los filtros para descargar solo sus videos'
+              : 'Descargar en un ZIP los videos de la seña ' + senaFiltro + ' según los filtros actuales'">
+            <span *ngIf="descargandoSena" class="spinner spinner--mini" aria-hidden="true"></span>
+            <i *ngIf="!descargandoSena" class="bi bi-download" aria-hidden="true"></i>
+            <span>{{ descargandoSena ? 'Generando ZIP...' : 'Descargar seña' }}</span>
+          </button>
           <button type="button" class="boton boton--secundario boton--pequeno" (click)="descargarZip()"
-            [disabled]="descargandoZip || procesandoMasivo"
+            [disabled]="descargandoZip || descargandoSena || procesandoMasivo"
             title="Descargar en un ZIP los videos aprobados de la categoría seleccionada, con manifiesto y hashes">
             <span *ngIf="descargandoZip" class="spinner spinner--mini" aria-hidden="true"></span>
             <i *ngIf="!descargandoZip" class="bi bi-file-earmark-zip-fill" aria-hidden="true"></i>
             <span>{{ descargandoZip ? 'Generando ZIP...' : 'Descargar ZIP' }}</span>
           </button>
           <button type="button" class="boton boton--primario boton--pequeno" (click)="aprobarTodos()"
-            [disabled]="videosFiltrados.length === 0 || procesandoMasivo || descargandoZip"
+            [disabled]="videosFiltrados.length === 0 || procesandoMasivo || descargandoZip || descargandoSena"
             title="Aprobar todos los videos visibles">
             <i class="bi bi-check-all" aria-hidden="true"></i>
             <span>Aprobar visibles</span>
           </button>
           <button type="button" class="boton boton--peligro boton--pequeno" (click)="eliminarTodos()"
-            [disabled]="videosFiltrados.length === 0 || procesandoMasivo || descargandoZip"
+            [disabled]="videosFiltrados.length === 0 || procesandoMasivo || descargandoZip || descargandoSena"
             title="Eliminar permanentemente todos los videos visibles">
             <i class="bi bi-trash-fill" aria-hidden="true"></i>
             <span>Eliminar visibles</span>
@@ -169,8 +189,9 @@
             </td>
             <td class="col-sena"><strong>{{ video.sena || 'Sin nombre' }}</strong></td>
             <td class="col-categoria" data-label="Categoría">{{ video.categoria_nombre || 'Sin categoría' }}</td>
-            <td class="col-duracion" data-label="Duración">{{ video.duracion_segundos ? (video.duracion_segundos + 's') : 'N/A' }}</td>
-            <td class="col-fps" data-label="FPS">{{ video.fps || 'N/A' }}</td>
+            <td class="col-duracion" data-label="Duración">{{ video.duracion_segundos ? ((video.duracion_segundos |
+              number:'1.0-2') + 's') : 'N/A' }}</td>
+            <td class="col-fps" data-label="FPS">{{ video.fps ? (video.fps | number:'1.0-1') : 'N/A' }}</td>
             <td class="col-frames" data-label="Frames">{{ video.frames_extraidos || 0 }}</td>
             <td class="col-estado">
               <span [class]="obtenerClaseEstado(video)">
@@ -215,6 +236,9 @@
           <span [class]="obtenerClaseEstado(videoSeleccionado)">
             {{ obtenerEstadoVideo(videoSeleccionado) | titlecase }}
           </span>
+          <span *ngIf="indiceVideoActual >= 0" class="modal-contador" aria-live="polite">
+            {{ indiceVideoActual + 1 }} / {{ videosFiltrados.length }}
+          </span>
         </div>
         <button type="button" class="aviso-cerrar" aria-label="Cerrar" (click)="cerrarModal()">
           <i class="bi bi-x-lg" aria-hidden="true"></i>
@@ -248,18 +272,30 @@
               </ng-template>
             </ng-container>
           </ng-template>
+
+          <button type="button" class="flecha-video flecha-video--izq" (click)="videoAnterior()"
+            [disabled]="!hayVideoAnterior" aria-label="Video anterior" title="Video anterior (←)">
+            <i class="bi bi-chevron-left" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="flecha-video flecha-video--der" (click)="videoSiguiente()"
+            [disabled]="!hayVideoSiguiente" aria-label="Video siguiente" title="Video siguiente (→)">
+            <i class="bi bi-chevron-right" aria-hidden="true"></i>
+          </button>
         </div>
 
         <div class="video-details">
           <div><strong>Seña:</strong> {{ videoSeleccionado.sena }}</div>
           <div><strong>Categoría:</strong> {{ videoSeleccionado.categoria_nombre || 'N/A' }}</div>
-          <div><strong>Duración:</strong> {{ videoSeleccionado.duracion_segundos ? (videoSeleccionado.duracion_segundos + 's') : 'N/A' }}</div>
-          <div><strong>FPS:</strong> {{ videoSeleccionado.fps || 'N/A' }}</div>
+          <div><strong>Duración:</strong> {{ videoSeleccionado.duracion_segundos ?
+            ((videoSeleccionado.duracion_segundos | number:'1.0-2') + 's') : 'N/A' }}</div>
+          <div><strong>FPS:</strong> {{ videoSeleccionado.fps ? (videoSeleccionado.fps | number:'1.0-1') : 'N/A' }}
+          </div>
           <div><strong>Resolución:</strong> {{ videoSeleccionado.resolucion || 'N/A' }}</div>
           <div><strong>Formato:</strong> {{ videoSeleccionado.formato || 'N/A' }}</div>
           <div><strong>Frames:</strong> {{ videoSeleccionado.frames_extraidos || 0 }}</div>
           <div><strong>Fecha:</strong> {{ videoSeleccionado.fecha_subida | date:'short' }}</div>
-          <div *ngIf="videoSeleccionado.subido_por"><strong>Subido por:</strong> {{ videoSeleccionado.subido_por }}</div>
+          <div *ngIf="videoSeleccionado.subido_por"><strong>Subido por:</strong> {{ videoSeleccionado.subido_por }}
+          </div>
         </div>
       </div>
 

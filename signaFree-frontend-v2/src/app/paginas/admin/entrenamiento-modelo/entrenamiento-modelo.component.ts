@@ -3,10 +3,13 @@ import { injectQuery, injectQueryClient } from '@tanstack/angular-query-experime
 import { AdminService, ModeloIA, ConfiguracionEnsemble } from '../../../servicios/admin.service';
 import { of, firstValueFrom } from 'rxjs';
 import { catchError, timeout } from 'rxjs/operators';
+import { Subject } from 'rxjs';
+import { takeUntil } from 'rxjs/operators';
 import Swal from 'sweetalert2';
 import { Categoria, CategoriaService } from '../../../servicios/categoria.service';
-import { CategoriaDataset, DatasetService, EstadisticasDataset, ResultadoValidacionModelo } from '../../../servicios/dataset.service';
-import { EntrenamientoEstadoService } from '../../../servicios/entrenamiento-estado.service';
+import { CategoriaDataset, DatasetService, EstadisticasDataset, EstadoCopias, ModoEntrenamiento, ResultadoValidacionModelo } from '../../../servicios/dataset.service';
+import { EntrenamientoEstadoService, ResultadoEntrenamiento } from '../../../servicios/entrenamiento-estado.service';
+import { CopiasEstadoService } from '../../../servicios/copias-estado.service';
 
 export type SeccionEntrenamiento = 'resumen' | 'subir' | 'cargar-modelo' | 'entrenar' | 'asignaciones' | 'modelos';
 
@@ -14,6 +17,25 @@ export interface ModeloEnsembleVista {
   nombre: string;
   peso: number;
   accuracy: number;
+}
+
+export interface VideoCarpeta {
+  archivo: File;
+  sena: string;
+  categoriaId: number;
+  categoriaNombre: string;
+  ruta: string;
+}
+
+export interface ResumenCarpeta {
+  categoria: string;
+  sena: string;
+  total: number;
+}
+
+export interface ArchivoPool {
+  archivo: File;
+  ruta: string;
 }
 
 const QK_CATEGORIAS = ['categorias'] as const;
@@ -35,7 +57,7 @@ const STALE_CATEGORIAS_CON_MODELOS = 30 * 1000;
   standalone: false
 })
 export class EntrenamientoModeloComponent implements OnInit, OnDestroy {
-  accionEnCurso: boolean = false;
+  accionEnCurso = false;
   error: string | null = null;
   mensaje: string | null = null;
 
@@ -44,7 +66,9 @@ export class EntrenamientoModeloComponent implements OnInit, OnDestroy {
   modelosDisponibles: ModeloIA[] = [];
   categoriasConModelos: Categoria[] = [];
   asignacionesModelo: Map<number, number> = new Map();
-  mostrarModalAsignacion: boolean = false;
+  mostrarModalAsignacion = false;
+
+  clasesFaltantes: Map<number, number> = new Map();
 
   estadisticas: EstadisticasDataset | null = null;
   categorias: CategoriaDataset[] = [];
@@ -53,56 +77,78 @@ export class EntrenamientoModeloComponent implements OnInit, OnDestroy {
   configuracion = {
     nombre_modelo: '',
     categoria_ids: [] as number[],
-    epochs: 50
+    epochs: 50,
+    modo_entrenamiento: 'multi_modelo' as ModoEntrenamiento
   };
 
   archivosSeleccionados: File[] = [];
   categoriaSeleccionada: number | null = null;
-  senaSeleccionada: string = '';
+  senaSeleccionada = '';
+
+  generarCopiasAlSubir = true;
+  copiasPorVideo = 3;
+  sobrescribirCopias = false;
+  categoriaCopias: number | null = null;
+  senaCopias = '';
+  generandoCopias = false;
+  estadoCopias: EstadoCopias | null = null;
+
+  modoSubida: 'carpeta' | 'individual' = 'carpeta';
+  videosCarpeta: VideoCarpeta[] = [];
+  omitidosCarpeta: string[] = [];
+  erroresCarpeta: string[] = [];
+  subiendoCarpeta = false;
+  progresoCarpeta = { total: 0, hechos: 0, ok: 0, error: 0 };
+  arrastrando = false;
+  private poolCarpeta: ArchivoPool[] = [];
+  private readonly CONCURRENCIA_CARPETA = 2;
 
   archivoModeloSeleccionado: File | null = null;
-  nombreModeloCarga: string = '';
-  descripcionModeloCarga: string = '';
-  clasesModeloCarga: string = '';
+  nombreModeloCarga = '';
+  descripcionModeloCarga = '';
+  clasesModeloCarga = '';
   clasesDetectadas: string[] = [];
-  validandoModelo: boolean = false;
-  cargandoModelo: boolean = false;
+  validandoModelo = false;
+  cargandoModelo = false;
   resultadoValidacion: ResultadoValidacionModelo | null = null;
 
   datosClases: number[] = [];
   etiquetasClases: string[] = [];
 
-  modoEnsemble: boolean = false;
+  modoEnsemble = false;
   modelosSeleccionadosEnsemble: string[] = [];
   pesosEnsemble: { [key: string]: number } = {};
-  configurandoEnsemble: boolean = false;
+  configurandoEnsemble = false;
   configuracionEnsemble: ConfiguracionEnsemble | null = null;
-  entrenando: boolean = false;
+  entrenando = false;
   modeloActualEntrenando: string | null = null;
-  progresoActual: number = 0;
-  estadoEntrenamiento: string = 'preparando';
-  epochActual: number = 0;
-  totalEpochs: number = 0;
-  accuracyActual: number = 0;
-  lossActual: number = 0;
-  trainAccuracyActual: number = 0;
-  trainLossActual: number = 0;
-  mensajeProgreso: string = '';
-  tiempoTranscurrido: string = '0:00';
-  framesProcesados: number = 0;
-  totalFrames: number = 0;
-  numClases: number = 0;
+  progresoActual = 0;
+  estadoEntrenamiento = 'preparando';
+  epochActual = 0;
+  totalEpochs = 0;
+  accuracyActual = 0;
+  lossActual = 0;
+  trainAccuracyActual = 0;
+  trainLossActual = 0;
+  mensajeProgreso = '';
+  tiempoTranscurrido = '0:00';
+  framesProcesados = 0;
+  totalFrames = 0;
+  numClases = 0;
   clasesActuales: string[] = [];
 
-  private entrenandoAnterior: boolean = false;
+  descargandoModelo: string | null = null;
+
+  private entrenandoAnterior = false;
   private readonly TIMEOUT_MS = 10000;
+  private readonly destroy$ = new Subject<void>();
 
   private queryClient = injectQueryClient();
 
   private categoriasQuery = injectQuery(() => ({
     queryKey: QK_CATEGORIAS,
     queryFn: () => firstValueFrom(
-      this.datasetService.obtenerCategorias().pipe(
+      this.datasetService.obtenerCategorias(true).pipe(
         timeout(this.TIMEOUT_MS),
         catchError(() => of({ exito: false, datos: [] as CategoriaDataset[], mensaje: 'Error' }))
       )
@@ -113,7 +159,7 @@ export class EntrenamientoModeloComponent implements OnInit, OnDestroy {
   private estadisticasQuery = injectQuery(() => ({
     queryKey: QK_ESTADISTICAS,
     queryFn: () => firstValueFrom(
-      this.datasetService.obtenerEstadisticas().pipe(
+      this.datasetService.obtenerEstadisticas(true).pipe(
         timeout(this.TIMEOUT_MS),
         catchError(() => of({ exito: false, datos: null as EstadisticasDataset | null, mensaje: 'Error' }))
       )
@@ -158,12 +204,14 @@ export class EntrenamientoModeloComponent implements OnInit, OnDestroy {
     private adminService: AdminService,
     private datasetService: DatasetService,
     private categoriaService: CategoriaService,
-    private entrenamientoEstado: EntrenamientoEstadoService
+    private entrenamientoEstado: EntrenamientoEstadoService,
+    private copiasEstado: CopiasEstadoService
   ) {
     effect(() => {
       const res = this.categoriasQuery.data();
       if (res?.exito && res.datos) {
         this.categorias = [...res.datos];
+        this.cargarClasesFaltantes();
       }
     });
 
@@ -207,6 +255,21 @@ export class EntrenamientoModeloComponent implements OnInit, OnDestroy {
         this.mostrarError('No se pudieron cargar algunos datos. Intenta de nuevo.');
       }
     });
+
+    this.copiasEstado.estado$
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(estado => {
+        const estabaEnCurso = this.generandoCopias;
+        this.generandoCopias = estado.en_curso;
+        this.estadoCopias = estado;
+
+        if (estabaEnCurso && !estado.en_curso && this.copiasEstado.hayResumenPendiente) {
+          const resumen = this.copiasEstado.consumirResumen();
+          if (resumen && this.copiasEstado.esResumenValido(resumen.estado)) {
+            this.finalizarCopias(resumen.estado, resumen.mostrar);
+          }
+        }
+      });
   }
 
   get cargando(): boolean {
@@ -220,36 +283,74 @@ export class EntrenamientoModeloComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.suscribirEstadoEntrenamiento();
+    this.copiasEstado.reanudar();
+
+    if (!this.copiasEstado.hayResumenPendiente) return;
+    const resumen = this.copiasEstado.consumirResumen();
+    if (resumen) {
+      this.finalizarCopias(resumen.estado, resumen.mostrar);
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
   }
 
   cambiarSeccion(seccion: SeccionEntrenamiento): void {
     this.seccionActiva = seccion;
   }
 
-  private suscribirEstadoEntrenamiento(): void {
-    this.entrenamientoEstado.estado$.subscribe(estado => {
-      this.entrenando = estado.entrenando;
-      this.modeloActualEntrenando = estado.modeloActualEntrenando;
-      this.progresoActual = estado.progresoActual;
-      this.estadoEntrenamiento = estado.estadoEntrenamiento;
-      this.epochActual = estado.epochActual;
-      this.totalEpochs = estado.totalEpochs;
-      this.accuracyActual = estado.accuracyActual;
-      this.lossActual = estado.lossActual;
-      this.trainAccuracyActual = estado.trainAccuracyActual;
-      this.trainLossActual = estado.trainLossActual;
-      this.mensajeProgreso = estado.mensajeProgreso;
-      this.tiempoTranscurrido = estado.tiempoTranscurrido;
-      this.framesProcesados = estado.framesProcesados;
-      this.totalFrames = estado.totalFrames;
-      this.numClases = estado.numClases;
-      this.clasesActuales = estado.clasesActuales;
-
-      if (this.entrenandoAnterior && !estado.entrenando) {
-        this.manejarFinDeEntrenamiento();
+  private mostrarMensajeTemporal(mensaje: string, duracionMs = 4000): void {
+    this.mensaje = mensaje;
+    setTimeout(() => {
+      if (this.mensaje === mensaje) {
+        this.mensaje = null;
       }
-      this.entrenandoAnterior = estado.entrenando;
+    }, duracionMs);
+  }
+
+  private cargarClasesFaltantes(): void {
+    this.categorias.forEach(cat => {
+      this.datasetService.obtenerClasesFaltantes(cat.id).subscribe({
+        next: (res) => {
+          if (res.exito && res.datos && res.datos.faltantes && res.datos.faltantes.length > 0) {
+            this.clasesFaltantes.set(cat.id, res.datos.faltantes.length);
+          } else {
+            this.clasesFaltantes.delete(cat.id);
+          }
+        },
+        error: () => this.clasesFaltantes.delete(cat.id)
+      });
     });
+  }
+
+  private suscribirEstadoEntrenamiento(): void {
+    this.entrenamientoEstado.estado$
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(estado => {
+        this.entrenando = estado.entrenando;
+        this.modeloActualEntrenando = estado.modeloActualEntrenando;
+        this.progresoActual = estado.progresoActual;
+        this.estadoEntrenamiento = estado.estadoEntrenamiento;
+        this.epochActual = estado.epochActual;
+        this.totalEpochs = estado.totalEpochs;
+        this.accuracyActual = estado.accuracyActual;
+        this.lossActual = estado.lossActual;
+        this.trainAccuracyActual = estado.trainAccuracyActual;
+        this.trainLossActual = estado.trainLossActual;
+        this.mensajeProgreso = estado.mensajeProgreso;
+        this.tiempoTranscurrido = estado.tiempoTranscurrido;
+        this.framesProcesados = estado.framesProcesados;
+        this.totalFrames = estado.totalFrames;
+        this.numClases = estado.numClases;
+        this.clasesActuales = estado.clasesActuales;
+
+        if (this.entrenandoAnterior && !estado.entrenando) {
+          this.manejarFinDeEntrenamiento();
+        }
+        this.entrenandoAnterior = estado.entrenando;
+      });
 
     if (!this.entrenamientoEstado.enCurso && this.entrenamientoEstado.resultadoPendiente) {
       this.manejarFinDeEntrenamiento();
@@ -260,30 +361,134 @@ export class EntrenamientoModeloComponent implements OnInit, OnDestroy {
     const resultado = this.entrenamientoEstado.consumirResultadoPendiente();
     this.resetearConfiguracionEntrenamiento();
     this.queryClient.invalidateQueries({ queryKey: QK_MODELOS });
+    this.queryClient.invalidateQueries({ queryKey: QK_CATEGORIAS_CON_MODELOS });
+    this.cargarClasesFaltantes();
+    this.mensaje = null;
 
     if (!resultado) return;
 
-    if (resultado.exito) {
-      setTimeout(() => {
-        Swal.fire({
-          icon: 'success',
-          title: '¡Entrenamiento Completado!',
-          html: `
-            <div style="text-align: left; padding: 15px;">
-              <p style="margin: 10px 0;"><strong>Modelo:</strong> ${resultado.nombre_modelo}</p>
-              <p style="margin: 10px 0;"><strong>Accuracy:</strong> ${((resultado.accuracy || 0) * 100).toFixed(2)}%</p>
-              <p style="margin: 10px 0;"><strong>Épocas:</strong> ${resultado.epochs_entrenadas}</p>
-              <p style="margin: 10px 0;"><strong>Clases:</strong> ${resultado.num_clases}</p>
-            </div>
-          `,
-          confirmButtonColor: '#28a745',
-          confirmButtonText: 'Aceptar',
-          allowOutsideClick: false,
-          width: '500px'
-        });
-      }, 200);
-    } else {
-      this.mostrarError(resultado.error || 'Error en el entrenamiento');
+    const lista = resultado.resultados && resultado.resultados.length > 0
+      ? resultado.resultados
+      : [resultado];
+
+    void this.procesarResultados(lista);
+  }
+
+  private tieneRegresion(resultado: ResultadoEntrenamiento): boolean {
+    return resultado.estado === 'completado_con_regresion'
+      && !!resultado.regresiones
+      && resultado.regresiones.length > 0;
+  }
+
+  private async procesarResultados(lista: ResultadoEntrenamiento[]): Promise<void> {
+    if (lista.length === 1) {
+      const unico = lista[0];
+
+      if (this.tieneRegresion(unico)) {
+        await this.mostrarModalRegresion(unico);
+        return;
+      }
+
+      if (unico.exito) {
+        setTimeout(() => {
+          Swal.fire({
+            icon: 'success',
+            title: '¡Entrenamiento Completado!',
+            html: `
+              <div style="text-align: left; padding: 15px;">
+                <p style="margin: 10px 0;"><strong>Modelo:</strong> ${this.escaparHtml(unico.nombre_modelo ?? '')}</p>
+                <p style="margin: 10px 0;"><strong>Accuracy:</strong> ${((unico.accuracy || 0) * 100).toFixed(2)}%</p>
+                <p style="margin: 10px 0;"><strong>Épocas:</strong> ${unico.epochs_entrenadas}</p>
+                <p style="margin: 10px 0;"><strong>Clases:</strong> ${unico.num_clases}</p>
+              </div>
+            `,
+            confirmButtonColor: '#28a745',
+            confirmButtonText: 'Aceptar',
+            allowOutsideClick: false,
+            width: '500px'
+          });
+        }, 200);
+      } else {
+        this.mostrarError(unico.error || 'Error en el entrenamiento');
+      }
+      return;
+    }
+
+    for (const item of lista.filter(r => this.tieneRegresion(r))) {
+      await this.mostrarModalRegresion(item);
+    }
+
+    const activados = lista.filter(r => r.exito && !this.tieneRegresion(r));
+    const mantenidos = lista.filter(r => this.tieneRegresion(r));
+    const fallidos = lista.filter(r => !r.exito);
+
+    const detalles: string[] = [
+      ...activados.map(r => `${r.nombre_modelo}: activado (${((r.accuracy || 0) * 100).toFixed(2)}%)`),
+      ...mantenidos.map(r => `${r.nombre_modelo}: no superó al modelo anterior, se mantiene el anterior`),
+      ...fallidos.map(r => `${r.nombre_modelo}: ${r.error || 'error en el entrenamiento'}`)
+    ];
+
+    const icono: 'success' | 'warning' | 'error' = activados.length === 0
+      ? 'error'
+      : mantenidos.length > 0 || fallidos.length > 0
+        ? 'warning'
+        : 'success';
+
+    this.mostrarResumen(
+      icono,
+      'Entrenamiento por categoría finalizado',
+      `${activados.length} de ${lista.length} modelos activados.`,
+      detalles
+    );
+  }
+
+  private async mostrarModalRegresion(resultado: any): Promise<void> {
+    const detalle = resultado.regresiones.map((r: any) => `<li style="margin-bottom: 5px;">${this.escaparHtml(r.clase)}: <strong style="color: #dc3545;">${((r.delta) * 100).toFixed(2)}%</strong></li>`).join('');
+
+    const { value: razon } = await Swal.fire({
+      icon: 'warning',
+      title: 'Regresión Detectada',
+      html: `
+        <div style="text-align: left;">
+          <p>El modelo <strong>${this.escaparHtml(resultado.nombre_modelo ?? '')}</strong> tiene <strong>peor precisión</strong> en las siguientes clases y <strong>NO</strong> ha sido activado:</p>
+          <ul style="color: #333; margin: 15px 0; padding-left: 20px;">${detalle}</ul>
+          <p>¿Deseas activarlo de todas formas? <br><small class="texto-suave">Esto sobrescribirá el modelo actual.</small></p>
+        </div>
+      `,
+      input: 'text',
+      inputPlaceholder: 'Escribe la razón (mínimo 10 caracteres)',
+      inputValidator: (value) => {
+        if (!value || value.length < 10) {
+          return 'Debes escribir una razón válida de al menos 10 caracteres';
+        }
+        return null;
+      },
+      showCancelButton: true,
+      confirmButtonText: 'Activar forzado',
+      cancelButtonText: 'Mantener anterior',
+      confirmButtonColor: '#dc3545',
+      cancelButtonColor: '#6c757d',
+      allowOutsideClick: false
+    });
+
+    if (razon) {
+      this.accionEnCurso = true;
+      this.adminService.activarModeloForzado(resultado.nombre_modelo!, razon).subscribe({
+        next: (res) => {
+          this.accionEnCurso = false;
+          if (res.exito) {
+            this.mostrarExito(res.mensaje);
+            this.queryClient.invalidateQueries({ queryKey: QK_MODELOS });
+            this.queryClient.invalidateQueries({ queryKey: QK_CATEGORIAS_CON_MODELOS });
+          } else {
+            this.mostrarError(res.mensaje);
+          }
+        },
+        error: () => {
+          this.accionEnCurso = false;
+          this.mostrarError('Error al forzar la activación del modelo');
+        }
+      });
     }
   }
 
@@ -291,11 +496,9 @@ export class EntrenamientoModeloComponent implements OnInit, OnDestroy {
     this.configuracion = {
       nombre_modelo: '',
       categoria_ids: [],
-      epochs: 50
+      epochs: 50,
+      modo_entrenamiento: 'multi_modelo'
     };
-  }
-
-  ngOnDestroy(): void {
   }
 
   cargarDatos(): void {
@@ -358,6 +561,42 @@ export class EntrenamientoModeloComponent implements OnInit, OnDestroy {
     });
   }
 
+  private escaparHtml(texto: string): string {
+    return String(texto ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  private mostrarResumen(
+    icono: 'success' | 'warning' | 'error',
+    titulo: string,
+    mensaje: string,
+    detalles: string[] = []
+  ): void {
+    const maxLineas = 12;
+    const lista = detalles
+      .slice(0, maxLineas)
+      .map(d => `<li style="margin-bottom: 4px;">${this.escaparHtml(d)}</li>`)
+      .join('');
+    const extra = detalles.length > maxLineas
+      ? `<p style="margin-top: 8px; font-size: 0.85rem;">... y ${detalles.length - maxLineas} más</p>`
+      : '';
+    const bloqueLista = lista
+      ? `<ul style="text-align: left; max-height: 240px; overflow: auto; font-size: 0.85rem; padding-left: 20px; margin-top: 12px;">${lista}</ul>${extra}`
+      : '';
+
+    Swal.fire({
+      icon: icono,
+      title: titulo,
+      html: `<p>${this.escaparHtml(mensaje)}</p>${bloqueLista}`,
+      confirmButtonColor: icono === 'error' ? '#dc3545' : icono === 'warning' ? '#ffc107' : '#28a745',
+      width: '640px'
+    });
+  }
+
   private async confirmarAccion(titulo: string, mensaje: string): Promise<boolean> {
     const result = await Swal.fire({
       title: titulo,
@@ -370,6 +609,105 @@ export class EntrenamientoModeloComponent implements OnInit, OnDestroy {
       cancelButtonText: 'Cancelar'
     });
     return result.isConfirmed;
+  }
+
+  get porcentajeCopias(): number {
+    const estado = this.estadoCopias;
+    if (!estado || estado.total === 0) return 0;
+    return Math.min(100, (estado.procesados / estado.total) * 100);
+  }
+
+  private textoCopiasGeneradas(total: number): string {
+    return this.generarCopiasAlSubir && total > 0 ? ` y se generaron ${total} copias aumentadas` : '';
+  }
+
+  async iniciarGeneracionCopias(): Promise<void> {
+    if (this.copiasEstado.enCurso) return;
+
+    if (this.entrenamientoEstado.enCurso) {
+      this.mostrarAdvertencia('Hay un entrenamiento en curso. Espera a que termine para generar copias');
+      return;
+    }
+
+    const copias = Math.max(1, Math.min(6, Math.floor(Number(this.copiasPorVideo) || 3)));
+    this.copiasPorVideo = copias;
+
+    const categoria = this.categorias.find(c => c.id === Number(this.categoriaCopias));
+    const sena = this.senaCopias.trim().toUpperCase();
+
+    const alcance = [
+      categoria ? `de la categoría "${categoria.nombre}"` : 'de todas las categorías',
+      sena ? `de la seña "${sena}"` : 'de todas las señas'
+    ].join(', ');
+
+    const confirmar = await this.confirmarAccion(
+      'Generar copias aumentadas',
+      `Se generarán hasta ${copias} copias por cada video aprobado ${alcance}. ` +
+      `${this.sobrescribirCopias ? 'Se reemplazarán las copias existentes. ' : 'Se omitirán los videos que ya tienen copias. '}` +
+      `Puede tardar varios minutos y no podrás entrenar mientras corre.`
+    );
+    if (!confirmar) return;
+
+    this.estadoCopias = null;
+
+    this.copiasEstado.iniciar({
+      categoria_ids: categoria ? [categoria.id] : [],
+      sena,
+      copias,
+      sobrescribir: this.sobrescribirCopias
+    }).subscribe({
+      next: (response) => {
+        if (!response.exito) {
+          this.mostrarError(response.mensaje || 'No se pudo iniciar la generación de copias');
+          return;
+        }
+        this.mostrarMensajeTemporal(
+          `Generando copias para ${response.datos?.total_videos ?? 0} videos...`
+        );
+      },
+      error: (err) => {
+        this.mostrarError(err?.message || 'Error al iniciar la generación de copias');
+      }
+    });
+  }
+
+  private finalizarCopias(estado: EstadoCopias, mostrar: boolean): void {
+    if (!mostrar) return;
+
+    if (estado.error_conexion) {
+      this.mostrarAdvertencia(
+        'Se perdió la conexión con el servidor. La generación puede seguir en curso; recarga la página para ver el estado.'
+      );
+      return;
+    }
+
+    const detalles: string[] = [];
+    if (estado.omitidos_con_copias > 0) {
+      detalles.push(`${estado.omitidos_con_copias} videos ya tenían copias y se omitieron`);
+    }
+    if (estado.omitidos_keypoints_cliente > 0) {
+      detalles.push(`${estado.omitidos_keypoints_cliente} videos usan keypoints del cliente y se omitieron`);
+    }
+    if (estado.sin_archivo.length > 0) {
+      detalles.push(`Sin archivo disponible (ids): ${estado.sin_archivo.join(', ')}`);
+    }
+    if (estado.sin_copias_validas.length > 0) {
+      detalles.push(`No se detectó la mano en ninguna copia (ids): ${estado.sin_copias_validas.join(', ')}`);
+    }
+
+    const falloGeneral = (estado.mensaje || '').startsWith('Error');
+    const icono: 'success' | 'warning' | 'error' = falloGeneral
+      ? 'error'
+      : estado.copias_generadas > 0 && detalles.length === 0
+        ? 'success'
+        : 'warning';
+
+    this.mostrarResumen(
+      icono,
+      icono === 'error' ? 'Error al generar copias' : 'Copias aumentadas',
+      `${estado.copias_generadas} copias para ${estado.videos_con_copias} videos. ${estado.mensaje}`,
+      detalles
+    );
   }
 
   toggleModoEnsemble(): void {
@@ -790,40 +1128,432 @@ export class EntrenamientoModeloComponent implements OnInit, OnDestroy {
     this.mensaje = null;
     let totalSubidos = 0;
     let totalErrores = 0;
+    let totalCopias = 0;
+    const detallesErrores: string[] = [];
+    const detallesAvisos: string[] = [];
 
     for (const archivo of this.archivosSeleccionados) {
       try {
-        const response = await this.datasetService.subirVideo(
-          archivo,
-          this.categoriaSeleccionada!,
-          this.senaSeleccionada.toUpperCase()
-        ).toPromise();
-        if (response?.exito) {
-          totalSubidos++;
-        } else {
+        const response = await firstValueFrom(
+          this.datasetService.subirVideo(
+            archivo,
+            this.categoriaSeleccionada!,
+            this.senaSeleccionada.toUpperCase(),
+            this.generarCopiasAlSubir
+          )
+        );
+        const datos = response?.datos;
+
+        if (!response?.exito) {
           totalErrores++;
+          detallesErrores.push(`${archivo.name}: ${response?.mensaje || 'Error desconocido'}`);
+        } else if (datos?.duplicado) {
+          totalErrores++;
+          detallesErrores.push(`${archivo.name}: descartado por el servidor como duplicado (misma seña y mismo tamaño)`);
+        } else if (!datos?.id) {
+          totalErrores++;
+          detallesErrores.push(`${archivo.name}: el servidor respondió éxito pero no devolvió el ID del video`);
+        } else {
+          totalSubidos++;
+          totalCopias += datos.copias_generadas ?? 0;
+          if (datos.advertencia) {
+            detallesAvisos.push(`${archivo.name}: ${datos.advertencia}`);
+          }
         }
-        this.mensaje = `Subiendo: ${totalSubidos + totalErrores}/${this.archivosSeleccionados.length}`;
-      } catch (error) {
+      } catch (error: any) {
         totalErrores++;
+        detallesErrores.push(`${archivo.name}: ${error?.message || 'Error de red'}`);
       }
+      this.mensaje = `Subiendo: ${totalSubidos + totalErrores}/${this.archivosSeleccionados.length}`;
     }
 
+    const detalles = [
+      ...detallesErrores,
+      ...detallesAvisos.map(a => `Guardado con aviso: ${a}`)
+    ];
+
     if (totalSubidos > 0) {
-      this.mostrarExito(`Se subieron ${totalSubidos} video(s). Errores: ${totalErrores}`);
       this.limpiarFormulario();
       this.queryClient.invalidateQueries({ queryKey: QK_ESTADISTICAS });
       this.queryClient.invalidateQueries({ queryKey: QK_CATEGORIAS });
-    } else {
-      this.mostrarError('No se pudo subir ningún video');
+      this.cargarClasesFaltantes();
     }
+
+    this.mensaje = null;
     this.accionEnCurso = false;
+
+    if (totalSubidos > 0 && totalErrores === 0 && detallesAvisos.length === 0) {
+      this.mostrarExito(`Se subieron ${totalSubidos} video(s) correctamente${this.textoCopiasGeneradas(totalCopias)}`);
+    } else if (totalSubidos > 0) {
+      this.mostrarResumen(
+        'warning',
+        'Subida con avisos',
+        `Guardados: ${totalSubidos}. Con error: ${totalErrores}. Con aviso: ${detallesAvisos.length}. Copias aumentadas: ${totalCopias}.`,
+        detalles
+      );
+    } else {
+      this.mostrarResumen('error', 'No se pudo subir ningún video', 'Revisa el detalle.', detalles);
+    }
+  }
+
+  get resumenCarpeta(): ResumenCarpeta[] {
+    const mapa = new Map<string, ResumenCarpeta>();
+    for (const v of this.videosCarpeta) {
+      const clave = `${v.categoriaId}|${v.sena}`;
+      const actual = mapa.get(clave);
+      if (actual) {
+        actual.total++;
+      } else {
+        mapa.set(clave, { categoria: v.categoriaNombre, sena: v.sena, total: 1 });
+      }
+    }
+    return Array.from(mapa.values()).sort((a, b) =>
+      a.categoria.localeCompare(b.categoria) || a.sena.localeCompare(b.sena, undefined, { numeric: true })
+    );
+  }
+
+  get porcentajeCarpeta(): number {
+    return this.progresoCarpeta.total === 0
+      ? 0
+      : (this.progresoCarpeta.hechos / this.progresoCarpeta.total) * 100;
+  }
+
+  private normalizarNombre(texto: string): string {
+    return (texto || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[_\-]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLowerCase();
+  }
+
+  private carpetasDeRuta(ruta: string): string[] {
+    const partes = ruta.split('/').filter(p => p.length > 0);
+    return partes.slice(0, -1);
+  }
+
+  private esVideoPermitido(nombre: string): boolean {
+    const ext = nombre.split('.').pop()?.toLowerCase();
+    return ext === 'mp4' || ext === 'webm';
+  }
+
+  private claveArchivo(ruta: string, archivo: File): string {
+    return `${ruta}|${archivo.size}`;
+  }
+
+  private agregarAlPool(items: ArchivoPool[]): void {
+    const claves = new Set(this.poolCarpeta.map(p => this.claveArchivo(p.ruta, p.archivo)));
+    for (const item of items) {
+      if (!this.esVideoPermitido(item.archivo.name)) continue;
+      const clave = this.claveArchivo(item.ruta, item.archivo);
+      if (claves.has(clave)) continue;
+      claves.add(clave);
+      this.poolCarpeta.push(item);
+    }
+    this.reconstruirCarpeta();
+  }
+
+  private reconstruirCarpeta(): void {
+    this.videosCarpeta = [];
+    this.omitidosCarpeta = [];
+    this.erroresCarpeta = [];
+    this.progresoCarpeta = { total: 0, hechos: 0, ok: 0, error: 0 };
+
+    const categoriasPorNombre = new Map(this.categorias.map(c => [this.normalizarNombre(c.nombre), c]));
+    const fija = this.categoriaSeleccionada
+      ? this.categorias.find(c => c.id === Number(this.categoriaSeleccionada))
+      : undefined;
+    const nombreFija = fija ? this.normalizarNombre(fija.nombre) : '';
+
+    let candidatos = this.poolCarpeta;
+    if (fija) {
+      const coinciden = candidatos.filter(p =>
+        this.carpetasDeRuta(p.ruta).some(d => this.normalizarNombre(d) === nombreFija)
+      );
+      if (coinciden.length > 0) {
+        const descartados = candidatos.filter(p => !coinciden.includes(p));
+        this.omitidosCarpeta.push(...descartados.map(p => p.ruta));
+        candidatos = coinciden;
+      }
+    }
+
+    for (const item of candidatos) {
+      const dirs = this.carpetasDeRuta(item.ruta);
+
+      if (dirs.length === 0) {
+        this.omitidosCarpeta.push(item.ruta);
+        continue;
+      }
+
+      const carpetaSena = dirs[dirs.length - 1];
+      const carpetaCategoria = dirs.length >= 2 ? dirs[dirs.length - 2] : '';
+      const categoria = fija ?? categoriasPorNombre.get(this.normalizarNombre(carpetaCategoria))
+        ?? categoriasPorNombre.get(this.normalizarNombre(carpetaSena));
+
+      if (!categoria) {
+        this.omitidosCarpeta.push(item.ruta);
+        continue;
+      }
+
+      if (this.normalizarNombre(carpetaSena) === this.normalizarNombre(categoria.nombre)) {
+        this.omitidosCarpeta.push(item.ruta);
+        continue;
+      }
+
+      const sena = carpetaSena.replace(/_/g, ' ').trim().toUpperCase().slice(0, 50);
+      if (!sena) {
+        this.omitidosCarpeta.push(item.ruta);
+        continue;
+      }
+
+      this.videosCarpeta.push({
+        archivo: item.archivo,
+        sena,
+        categoriaId: categoria.id,
+        categoriaNombre: categoria.nombre,
+        ruta: item.ruta
+      });
+    }
+
+    this.progresoCarpeta.total = this.videosCarpeta.length;
+  }
+
+  cambiarCategoriaCarpeta(id: number | null): void {
+    this.categoriaSeleccionada = id;
+    if (!this.subiendoCarpeta) {
+      this.reconstruirCarpeta();
+    }
+  }
+
+  onCarpetaSelect(event: any): void {
+    const archivos: File[] = Array.from(event.target.files || []);
+    const items: ArchivoPool[] = archivos.map(a => ({
+      archivo: a,
+      ruta: ((a as any).webkitRelativePath as string) || a.name
+    }));
+    event.target.value = '';
+    this.agregarAlPool(items);
+  }
+
+  onDragOver(event: DragEvent): void {
+    event.preventDefault();
+    if (!this.subiendoCarpeta) {
+      this.arrastrando = true;
+    }
+  }
+
+  onDragLeave(event: DragEvent): void {
+    event.preventDefault();
+    this.arrastrando = false;
+  }
+
+  async onDrop(event: DragEvent): Promise<void> {
+    event.preventDefault();
+    this.arrastrando = false;
+    if (this.subiendoCarpeta) return;
+
+    const items = event.dataTransfer?.items;
+    if (!items) return;
+
+    const entradas: any[] = [];
+    for (let i = 0; i < items.length; i++) {
+      const entrada = (items[i] as any).webkitGetAsEntry?.();
+      if (entrada) {
+        entradas.push(entrada);
+      }
+    }
+
+    const resultado: ArchivoPool[] = [];
+    for (const entrada of entradas) {
+      try {
+        await this.recorrerEntrada(entrada, '', resultado);
+      } catch (e) {
+        console.error('Error leyendo carpeta arrastrada', e);
+      }
+    }
+    this.agregarAlPool(resultado);
+  }
+
+  private async recorrerEntrada(entrada: any, prefijo: string, salida: ArchivoPool[]): Promise<void> {
+    if (entrada.isFile) {
+      const archivo: File = await new Promise<File>((resolver, rechazar) => entrada.file(resolver, rechazar));
+      salida.push({ archivo, ruta: `${prefijo}${entrada.name}` });
+      return;
+    }
+
+    if (entrada.isDirectory) {
+      const lector = entrada.createReader();
+      const hijos: any[] = [];
+      while (true) {
+        const lote: any[] = await new Promise<any[]>((resolver, rechazar) => lector.readEntries(resolver, rechazar));
+        if (lote.length === 0) break;
+        hijos.push(...lote);
+      }
+      for (const hijo of hijos) {
+        await this.recorrerEntrada(hijo, `${prefijo}${entrada.name}/`, salida);
+      }
+    }
+  }
+
+  limpiarCarpeta(): void {
+    this.poolCarpeta = [];
+    this.videosCarpeta = [];
+    this.omitidosCarpeta = [];
+    this.erroresCarpeta = [];
+    this.progresoCarpeta = { total: 0, hechos: 0, ok: 0, error: 0 };
+    const input = document.querySelector('#carpetaVideos') as HTMLInputElement;
+    if (input) {
+      input.value = '';
+    }
+  }
+
+  async subirCarpeta(): Promise<void> {
+    if (this.subiendoCarpeta || this.videosCarpeta.length === 0) return;
+
+    const confirmar = await this.confirmarAccion(
+      'Subir carpeta',
+      `Se subirán ${this.videosCarpeta.length} videos en ${this.resumenCarpeta.length} señas. ¿Continuar?`
+    );
+    if (!confirmar) return;
+
+    this.subiendoCarpeta = true;
+    this.erroresCarpeta = [];
+    this.progresoCarpeta = { total: this.videosCarpeta.length, hechos: 0, ok: 0, error: 0 };
+
+    let totalAntes: number | null = null;
+    try {
+      const antes = await firstValueFrom(this.datasetService.obtenerEstadisticas(true));
+      totalAntes = antes?.exito && antes.datos ? antes.datos.total_videos : null;
+    } catch {
+      totalAntes = null;
+    }
+
+    const cola = [...this.videosCarpeta];
+    const clavesFallidas = new Set<string>();
+    const conAvisos: string[] = [];
+    let copiasGeneradas = 0;
+
+    const trabajador = async (): Promise<void> => {
+      while (cola.length > 0) {
+        const item = cola.shift();
+        if (!item) return;
+        const clave = this.claveArchivo(item.ruta, item.archivo);
+        try {
+          const respuesta = await firstValueFrom(
+            this.datasetService.subirVideo(item.archivo, item.categoriaId, item.sena, this.generarCopiasAlSubir)
+          );
+          const datos = respuesta?.datos;
+
+          if (!respuesta?.exito) {
+            this.progresoCarpeta.error++;
+            clavesFallidas.add(clave);
+            this.erroresCarpeta.push(`${item.ruta}: ${respuesta?.mensaje || 'Error desconocido'}`);
+          } else if (datos?.duplicado) {
+            this.progresoCarpeta.error++;
+            clavesFallidas.add(clave);
+            this.erroresCarpeta.push(`${item.ruta}: descartado por el servidor como duplicado (misma seña y mismo tamaño)`);
+          } else if (!datos?.id) {
+            this.progresoCarpeta.error++;
+            clavesFallidas.add(clave);
+            this.erroresCarpeta.push(`${item.ruta}: el servidor respondió éxito pero no devolvió el ID del video`);
+          } else {
+            this.progresoCarpeta.ok++;
+            copiasGeneradas += datos.copias_generadas ?? 0;
+            if (datos.advertencia) {
+              conAvisos.push(`${item.ruta}: ${datos.advertencia}`);
+            }
+          }
+        } catch (e: any) {
+          this.progresoCarpeta.error++;
+          clavesFallidas.add(clave);
+          this.erroresCarpeta.push(`${item.ruta}: ${e?.message || 'Error de red'}`);
+        }
+        this.progresoCarpeta.hechos++;
+      }
+    };
+
+    await Promise.all(
+      Array.from({ length: this.CONCURRENCIA_CARPETA }, () => trabajador())
+    );
+
+    let sinConfirmar = 0;
+    if (totalAntes !== null) {
+      try {
+        const despues = await firstValueFrom(this.datasetService.obtenerEstadisticas(true));
+        if (despues?.exito && despues.datos) {
+          const crecimiento = despues.datos.total_videos - totalAntes;
+          sinConfirmar = Math.max(0, this.progresoCarpeta.ok - crecimiento);
+          if (sinConfirmar > 0) {
+            this.erroresCarpeta.push(
+              `El servidor reportó éxito en ${this.progresoCarpeta.ok} videos pero solo registró ${Math.max(0, crecimiento)} nuevos en la base de datos (faltan ${sinConfirmar}).`
+            );
+          }
+        }
+      } catch {
+        sinConfirmar = 0;
+      }
+    }
+
+    this.subiendoCarpeta = false;
+    this.queryClient.invalidateQueries({ queryKey: QK_ESTADISTICAS });
+    this.queryClient.invalidateQueries({ queryKey: QK_CATEGORIAS });
+    this.cargarClasesFaltantes();
+
+    const { ok, error } = this.progresoCarpeta;
+
+    if (ok > 0 && error === 0 && conAvisos.length === 0 && sinConfirmar === 0) {
+      this.mostrarExito(`Se subieron ${ok} videos correctamente${this.textoCopiasGeneradas(copiasGeneradas)}`);
+      this.limpiarCarpeta();
+      this.mensaje = null;
+      return;
+    }
+
+    const detalles = [
+      ...this.erroresCarpeta,
+      ...conAvisos.map(a => `Guardado con aviso: ${a}`)
+    ];
+    const progresoFinal = { ...this.progresoCarpeta };
+
+    if (sinConfirmar === 0) {
+      this.poolCarpeta = this.poolCarpeta.filter(p => clavesFallidas.has(this.claveArchivo(p.ruta, p.archivo)));
+    }
+    this.reconstruirCarpeta();
+    this.progresoCarpeta = progresoFinal;
+    this.erroresCarpeta = detalles;
+
+    if (sinConfirmar > 0) {
+      this.mostrarResumen(
+        'warning',
+        'Subida incompleta',
+        `Se esperaban ${ok} videos nuevos pero faltan ${sinConfirmar} en el servidor.`,
+        detalles
+      );
+    } else if (ok > 0 && error === 0) {
+      this.mostrarResumen(
+        'warning',
+        'Subida completada con avisos',
+        `Se guardaron ${ok} videos, pero ${conAvisos.length} quedaron con aviso (sin aprobar, extracción fallida o sin Drive). Copias aumentadas: ${copiasGeneradas}.`,
+        detalles
+      );
+    } else if (ok > 0) {
+      this.mostrarResumen(
+        'warning',
+        'Subida parcial',
+        `Guardados: ${ok}. Con error: ${error}. Con aviso: ${conAvisos.length}. Copias aumentadas: ${copiasGeneradas}. Los fallidos quedaron en la lista para reintentar.`,
+        detalles
+      );
+    } else {
+      this.mostrarResumen('error', 'No se subió ningún video', 'Revisa el detalle.', detalles);
+    }
+
+    this.mensaje = null;
   }
 
   limpiarFormulario(): void {
     this.archivosSeleccionados = [];
     this.senaSeleccionada = '';
-    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
+    const fileInput = document.querySelector('#campo-videos-subida') as HTMLInputElement;
     if (fileInput) {
       fileInput.value = '';
     }
@@ -856,15 +1586,27 @@ export class EntrenamientoModeloComponent implements OnInit, OnDestroy {
       return;
     }
 
+    if (this.generandoCopias) {
+      this.mostrarAdvertencia('Se están generando copias aumentadas. Espera a que termine para entrenar');
+      return;
+    }
+
     if (!this.validarEntrenamiento()) {
       return;
     }
 
+    const nombreIndicado = this.configuracion.nombre_modelo.trim();
+    const porCategoria = this.configuracion.modo_entrenamiento === 'multi_modelo';
+
     const mensaje = `¿Estás seguro de iniciar el entrenamiento?\n\n` +
       `Configuración:\n` +
-      `- Modelo: ${this.configuracion.nombre_modelo}\n` +
+      `- Modo: ${porCategoria ? 'un modelo por categoría' : 'un solo modelo'}\n` +
+      `- Nombre: ${nombreIndicado || 'automático según la categoría'}\n` +
       `- Categorías: ${this.configuracion.categoria_ids.length}\n` +
       `- Épocas: ${this.configuracion.epochs}\n\n` +
+      (porCategoria
+        ? `Cada modelo reemplaza al anterior de su categoría solo si no empeora; si empeora se mantiene el anterior y se te avisa.\n\n`
+        : '') +
       `El entrenamiento puede tardar varios minutos. Puedes navegar a otras ` +
       `secciones mientras entrena: el progreso sigue corriendo y lo verás al volver aquí.`;
 
@@ -879,12 +1621,12 @@ export class EntrenamientoModeloComponent implements OnInit, OnDestroy {
     this.datasetService.entrenarModeloAdaptativo(configuracionEnviada).subscribe({
       next: (response) => {
         if (response.exito && response.datos) {
-          const nombreModelo = response.datos.nombre_modelo || configuracionEnviada.nombre_modelo || '';
+          const nombres = (response.datos.modelos ?? []).map(m => m.nombre).filter(n => !!n);
           const epocasRetornadas = response.datos.epocas || configuracionEnviada.epochs;
 
-          if (nombreModelo) {
-            this.mensaje = `Entrenamiento iniciado: ${nombreModelo}`;
-            this.entrenamientoEstado.iniciarMonitoreo(nombreModelo, epocasRetornadas, this.datasetService);
+          if (nombres.length > 0) {
+            this.mostrarMensajeTemporal(`Entrenamiento iniciado: ${nombres.join(', ')}`);
+            this.entrenamientoEstado.iniciarMonitoreo(nombres, epocasRetornadas, this.datasetService, response.datos.modo);
             this.resetearConfiguracionEntrenamiento();
           } else {
             this.mostrarError('No se pudo obtener el nombre del modelo');
@@ -900,12 +1642,19 @@ export class EntrenamientoModeloComponent implements OnInit, OnDestroy {
   }
 
   private validarEntrenamiento(): boolean {
-    if (!this.configuracion.nombre_modelo || this.configuracion.nombre_modelo.trim() === '') {
+    const nombre = (this.configuracion.nombre_modelo || '').trim();
+    const porCategoria = this.configuracion.modo_entrenamiento === 'multi_modelo';
+
+    if (!porCategoria && nombre === '') {
       this.mostrarError('El nombre del modelo es obligatorio');
       return false;
     }
-    if (this.configuracion.nombre_modelo.length < 3) {
+    if (nombre !== '' && nombre.length < 3) {
       this.mostrarError('El nombre del modelo debe tener al menos 3 caracteres');
+      return false;
+    }
+    if (nombre !== '' && !/^[A-Za-z0-9_\-]+$/.test(nombre)) {
+      this.mostrarError('El nombre solo puede contener letras, números, guiones y guiones bajos');
       return false;
     }
     if (!this.estadisticas || this.estadisticas.videos_aprobados < 5) {
@@ -958,7 +1707,7 @@ export class EntrenamientoModeloComponent implements OnInit, OnDestroy {
     });
   }
 
-  async eliminarModelo(modelo: ModeloIA, eliminarVideos: boolean = false): Promise<void> {
+  async eliminarModelo(modelo: ModeloIA, eliminarVideos = false): Promise<void> {
     const mensaje = eliminarVideos
       ? `¿Eliminar "${modelo.nombre}" Y TODOS sus videos asociados?`
       : `¿Eliminar el modelo "${modelo.nombre}"?`;
@@ -980,6 +1729,131 @@ export class EntrenamientoModeloComponent implements OnInit, OnDestroy {
         this.mostrarError(err.error?.mensaje || 'Error al eliminar modelo');
       }
     });
+  }
+
+  private guardarBlob(blob: Blob, nombreArchivo: string): void {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = nombreArchivo;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  async descargarModelo(modelo: ModeloIA): Promise<void> {
+    if (!modelo.nombre || this.descargandoModelo) return;
+    this.descargandoModelo = modelo.nombre;
+    try {
+      const blob = await firstValueFrom(this.adminService.descargarModelo(modelo.nombre));
+      this.guardarBlob(blob, `${modelo.nombre}.pth`);
+      this.mostrarExito(`Modelo ${modelo.nombre} descargado`);
+    } catch {
+      this.mostrarError('Error al descargar el modelo');
+    } finally {
+      this.descargandoModelo = null;
+    }
+  }
+
+  async descargarMetadatosModelo(modelo: ModeloIA): Promise<void> {
+    if (!modelo.nombre) return;
+    try {
+      const blob = await firstValueFrom(this.adminService.descargarMetadatosModelo(modelo.nombre));
+      this.guardarBlob(blob, `${modelo.nombre}.meta.json`);
+      this.mostrarExito('Metadatos descargados');
+    } catch {
+      this.mostrarError('No se encontraron metadatos para este modelo');
+    }
+  }
+
+  async verConfusionesModelo(modelo: ModeloIA): Promise<void> {
+    if (!modelo.nombre) return;
+    try {
+      const res = await firstValueFrom(this.adminService.verMetadatosModelo(modelo.nombre));
+      if (!res.exito) {
+        this.mostrarError('No se pudieron cargar los metadatos');
+        return;
+      }
+      const texto = JSON.stringify(res.datos, null, 2);
+
+      await Swal.fire({
+        title: `Metadatos de ${this.escaparHtml(modelo.nombre)}`,
+        html: `
+          <div style="text-align:left">
+            <p style="margin-bottom:8px">
+              <a href="#" id="btn-descargar-meta" style="text-decoration:underline;color:#0072b2">
+                Descargar .meta.json
+              </a>
+            </p>
+            <pre style="max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0;padding:12px;border-radius:6px;font-size:0.72rem;text-align:left">${this.escaparHtml(texto)}</pre>
+          </div>`,
+        width: '900px',
+        showCloseButton: true,
+        showConfirmButton: false,
+        didOpen: () => {
+          document.getElementById('btn-descargar-meta')?.addEventListener('click', async (ev) => {
+            ev.preventDefault();
+            await this.descargarMetadatosModelo(modelo);
+          });
+        }
+      });
+    } catch {
+      this.mostrarError('Error al consultar el modelo');
+    }
+  }
+
+  async verCatalogosConfusiones(): Promise<void> {
+    try {
+      const res = await firstValueFrom(this.adminService.listarCatalogosConfusiones());
+      const catalogos: any[] = res?.datos?.catalogos ?? [];
+      if (catalogos.length === 0) {
+        this.mostrarAdvertencia('No hay catálogos de confusiones generados aún');
+        return;
+      }
+      const html = catalogos.map(c =>
+        `<button type="button" class="btn-cat" data-nombre="${this.escaparHtml(c.nombre)}"
+          style="display:block;width:100%;margin:6px 0;padding:10px;border:1px solid #0072b2;background:#fff;color:#0072b2;border-radius:6px;cursor:pointer;text-align:left">
+          <strong>${this.escaparHtml(c.nombre)}</strong>
+          <span style="float:right;color:#6c757d">${(c.bytes / 1024).toFixed(1)} KB</span>
+        </button>`
+      ).join('');
+
+      await Swal.fire({
+        title: 'Catálogos de confusiones',
+        html: `<div style="text-align:left;max-height:60vh;overflow:auto">${html}</div>`,
+        width: '640px',
+        showConfirmButton: false,
+        showCloseButton: true,
+        didOpen: () => {
+          document.querySelectorAll('.btn-cat').forEach(el => {
+            el.addEventListener('click', async (ev) => {
+              const nombre = (ev.currentTarget as HTMLElement).getAttribute('data-nombre');
+              if (nombre) await this.verCatalogoConfusiones(nombre);
+            });
+          });
+        }
+      });
+    } catch {
+      this.mostrarError('Error al listar catálogos');
+    }
+  }
+
+  async verCatalogoConfusiones(nombre: string): Promise<void> {
+    try {
+      const res = await firstValueFrom(this.adminService.verCatalogoConfusiones(nombre));
+      if (!res.exito) return;
+      const texto = JSON.stringify(res.datos, null, 2);
+      await Swal.fire({
+        title: `Catálogo: ${nombre}`,
+        html: `<pre style="max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0;padding:12px;border-radius:6px;font-size:0.72rem;text-align:left">${this.escaparHtml(texto)}</pre>`,
+        width: '900px',
+        showConfirmButton: false,
+        showCloseButton: true
+      });
+    } catch {
+      this.mostrarError('Error al cargar el catálogo');
+    }
   }
 
   private obtenerCalidadModelo(accuracy?: number): string {

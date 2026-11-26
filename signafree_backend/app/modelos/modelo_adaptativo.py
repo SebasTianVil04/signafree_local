@@ -5,11 +5,13 @@ import logging
 
 logger = logging.getLogger(__name__)
 
+MIN_BATCH_BN_ENTRENAMIENTO = 4
+
 
 class BatchNorm1dSeguro(nn.BatchNorm1d):
 
     def forward(self, x):
-        if self.training and x.dim() == 2 and x.size(0) == 1:
+        if self.training and x.dim() == 2 and x.size(0) < MIN_BATCH_BN_ENTRENAMIENTO:
             return F.batch_norm(
                 x,
                 self.running_mean,
@@ -109,6 +111,9 @@ class ModeloAdaptativoSenas(nn.Module):
                         nn.init.orthogonal_(param.data)
                     elif 'bias' in name:
                         nn.init.constant_(param.data, 0)
+                        if 'bias_ih' in name:
+                            oculto = m.hidden_size
+                            param.data[oculto:2 * oculto].fill_(1.0)
 
     def _validar_input_size(self, x, esperado):
         _, _, features = x.shape
@@ -118,8 +123,8 @@ class ModeloAdaptativoSenas(nn.Module):
     def _seleccionar_mano_valida(self, x):
         mitad_a = x[:, :, :self.input_size_una_mano]
         mitad_b = x[:, :, self.input_size_una_mano:]
-        energia_a = mitad_a.abs().sum(dim=2, keepdim=True)
-        energia_b = mitad_b.abs().sum(dim=2, keepdim=True)
+        energia_a = mitad_a.abs().sum(dim=(1, 2), keepdim=True)
+        energia_b = mitad_b.abs().sum(dim=(1, 2), keepdim=True)
         usar_b = energia_b > energia_a
         return torch.where(usar_b, mitad_b, mitad_a)
 

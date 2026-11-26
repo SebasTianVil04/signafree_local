@@ -16,19 +16,24 @@ interface Mascara {
 })
 export class PrivacyFilterService {
   private canvas: HTMLCanvasElement = document.createElement('canvas');
-  private ctx: CanvasRenderingContext2D = this.canvas.getContext('2d')!;
+  private ctx: CanvasRenderingContext2D = this.canvas.getContext('2d', { alpha: false })!;
+
+  private canvasMascara: HTMLCanvasElement = document.createElement('canvas');
+  private ctxMascara: CanvasRenderingContext2D = this.canvasMascara.getContext('2d')!;
+  private mascaraSucia = true;
 
   private historial: Mascara[][] = [];
   private video: HTMLVideoElement | null = null;
   private renderFrameId: number | null = null;
   private idRender = 0;
   private resultadosSinMano = 0;
+  private ultimoTiempoVideo = -1;
 
-  private readonly FPS_MAXIMO = 30;
-  private readonly RESULTADOS_EN_HISTORIAL = 3;
+  private readonly RESULTADOS_EN_HISTORIAL = 4;
   private readonly RESULTADOS_SIN_MANO_TOLERADOS = 8;
   private readonly MARGEN = 0.25;
   private readonly MARGEN_MINIMO_PX = 16;
+  private readonly ESCALA_MASCARA = 0.5;
 
   constructor(private ngZone: NgZone) {}
 
@@ -50,8 +55,9 @@ export class PrivacyFilterService {
 
     if (mascaras.length === 0) {
       this.resultadosSinMano++;
-      if (this.resultadosSinMano > this.RESULTADOS_SIN_MANO_TOLERADOS) {
+      if (this.resultadosSinMano > this.RESULTADOS_SIN_MANO_TOLERADOS && this.historial.length > 0) {
         this.historial = [];
+        this.mascaraSucia = true;
       }
       return;
     }
@@ -61,20 +67,22 @@ export class PrivacyFilterService {
     if (this.historial.length > this.RESULTADOS_EN_HISTORIAL) {
       this.historial.shift();
     }
+    this.mascaraSucia = true;
   }
 
   iniciarRender(video: HTMLVideoElement): void {
     this.detenerRender();
     this.video = video;
+    this.ultimoTiempoVideo = -1;
+    this.mascaraSucia = true;
     const id = ++this.idRender;
-    const intervaloMinimo = 1000 / this.FPS_MAXIMO;
-    let ultimoDibujo = 0;
 
-    const bucle = (marca: number) => {
+    const bucle = () => {
       if (!this.video || id !== this.idRender) return;
 
-      if (marca - ultimoDibujo >= intervaloMinimo - 2) {
-        ultimoDibujo = marca;
+      const actual = this.video.currentTime;
+      if (actual !== this.ultimoTiempoVideo || this.mascaraSucia) {
+        this.ultimoTiempoVideo = actual;
         this.dibujar();
       }
 
@@ -106,6 +114,7 @@ export class PrivacyFilterService {
   reiniciar(): void {
     this.historial = [];
     this.resultadosSinMano = 0;
+    this.mascaraSucia = true;
   }
 
   private dibujar(): void {
@@ -121,35 +130,56 @@ export class PrivacyFilterService {
       this.canvas.height = h;
     }
 
+    const mw = Math.max(1, Math.round(w * this.ESCALA_MASCARA));
+    const mh = Math.max(1, Math.round(h * this.ESCALA_MASCARA));
+
+    if (this.canvasMascara.width !== mw || this.canvasMascara.height !== mh) {
+      this.canvasMascara.width = mw;
+      this.canvasMascara.height = mh;
+      this.mascaraSucia = true;
+    }
+
+    if (this.mascaraSucia) {
+      this.pintarMascara(mw, mh);
+      this.mascaraSucia = false;
+    }
+
     const ctx = this.ctx;
     ctx.globalCompositeOperation = 'source-over';
-    ctx.clearRect(0, 0, w, h);
+    ctx.drawImage(video, 0, 0, w, h);
+    ctx.drawImage(this.canvasMascara, 0, 0, w, h);
+  }
 
-    ctx.fillStyle = '#fff';
-    ctx.strokeStyle = '#fff';
-    ctx.lineJoin = 'round';
+  private pintarMascara(mw: number, mh: number): void {
+    const m = this.ctxMascara;
+
+    m.globalCompositeOperation = 'source-over';
+    m.clearRect(0, 0, mw, mh);
+    m.fillStyle = '#000';
+    m.fillRect(0, 0, mw, mh);
+
+    m.globalCompositeOperation = 'destination-out';
+    m.fillStyle = '#fff';
+    m.strokeStyle = '#fff';
+    m.lineJoin = 'round';
+
     for (const mascaras of this.historial) {
-      for (const m of mascaras) {
-        const tam = Math.max(m.ancho * w, m.alto * h);
-        const pad = Math.max(this.MARGEN_MINIMO_PX, tam * this.MARGEN);
+      for (const mascara of mascaras) {
+        const tam = Math.max(mascara.ancho * mw, mascara.alto * mh);
+        const pad = Math.max(this.MARGEN_MINIMO_PX * this.ESCALA_MASCARA, tam * this.MARGEN);
 
-        ctx.beginPath();
-        m.puntos.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x * w, p.y * h) : ctx.lineTo(p.x * w, p.y * h)));
-        ctx.closePath();
-        ctx.lineWidth = pad * 2;
-        ctx.fill();
-        ctx.stroke();
+        m.beginPath();
+        mascara.puntos.forEach((p, i) =>
+          i === 0 ? m.moveTo(p.x * mw, p.y * mh) : m.lineTo(p.x * mw, p.y * mh)
+        );
+        m.closePath();
+        m.lineWidth = pad * 2;
+        m.fill();
+        m.stroke();
       }
     }
 
-    ctx.globalCompositeOperation = 'source-in';
-    ctx.drawImage(video, 0, 0, w, h);
-
-    ctx.globalCompositeOperation = 'destination-over';
-    ctx.fillStyle = '#000';
-    ctx.fillRect(0, 0, w, h);
-
-    ctx.globalCompositeOperation = 'source-over';
+    m.globalCompositeOperation = 'source-over';
   }
 
   private envolventeConvexa(puntos: Punto[]): Punto[] {

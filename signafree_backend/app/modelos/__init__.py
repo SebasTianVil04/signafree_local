@@ -11,6 +11,8 @@ from .token_recuperacion import TokenRecuperacion
 from .estudio import SesionEstudio
 from .dataset import CategoriaDataset, VideoDataset, CalibracionUsuario
 from .tipo_categoria import TipoCategoria
+from .catalogo_categoria import CatalogoCategoria
+from .version_modelo import VersionModelo
 
 __all__ = [
     "Usuario",
@@ -32,4 +34,6 @@ __all__ = [
     "VideoDataset",
     "CalibracionUsuario",
     "TipoCategoria",
+    "CatalogoCategoria",
+    "VersionModelo"
 ]

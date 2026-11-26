@@ -1,0 +1,67 @@
+# Catálogo de señas.
+# Las clases van SIEMPRE entre comillas ('NO', '0', 'Y').
+# Sube `version` en cada cambio.
+categoria: EMERGENCIA
+version: 1
+tipo: EMERGENCIA
+clases: [ACCIDENTE, AMBULANCIA, AUXILIO, DUELE MUCHO, EMERGENCIA, ESTOY ATRAPADO, FUEGO, LLAMEN A ALGUIEN, ME SIENTO MAL, NECESITO AYUDA URGENTE, NO PUEDO RESPIRAR,
+  PELIGRO, POLICIA, SOCORRO, SOS]
+umbral_por_clase:
+  ACCIDENTE: 0.45
+  AMBULANCIA: 0.45
+  AUXILIO: 0.45
+  DUELE MUCHO: 0.45
+  EMERGENCIA: 0.45
+  ESTOY ATRAPADO: 0.45
+  FUEGO: 0.45
+  LLAMEN A ALGUIEN: 0.45
+  ME SIENTO MAL: 0.45
+  NECESITO AYUDA URGENTE: 0.45
+  NO PUEDO RESPIRAR: 0.45
+  PELIGRO: 0.45
+  POLICIA: 0.45
+  SOCORRO: 0.45
+  SOS: 0.45
+confusiones:
+  ACCIDENTE: [EMERGENCIA, PELIGRO, FUEGO, DOCTOR]
+  AMBULANCIA: [DOCTOR, HOSPITAL, EMERGENCIA]
+  AUXILIO: [SOS, AYUDA, SOCORRO]
+  DUELE MUCHO: [ME SIENTO MAL, DOCTOR]
+  EMERGENCIA: [SOS, PELIGRO, AYUDA, ACCIDENTE, POLICIA, AMBULANCIA, NO PUEDO RESPIRAR, NECESITO AYUDA URGENTE]
+  ESTOY ATRAPADO: [PELIGRO, AYUDA]
+  FUEGO: [PELIGRO, ACCIDENTE]
+  LLAMEN A ALGUIEN: [AYUDA, SOS]
+  ME SIENTO MAL: [DUELE MUCHO, NO PUEDO RESPIRAR, MAL]
+  NECESITO AYUDA URGENTE: [AYUDA, SOS, EMERGENCIA]
+  NO PUEDO RESPIRAR: [ME SIENTO MAL, EMERGENCIA]
+  PELIGRO: [EMERGENCIA, FUEGO, ACCIDENTE, POLICIA, ESTOY ATRAPADO]
+  POLICIA: [AYUDA, EMERGENCIA, PELIGRO, ABOGADO]
+  SOCORRO: [SOS, AYUDA, AUXILIO]
+  SOS: [AYUDA, SOCORRO, AUXILIO, EMERGENCIA, NECESITO AYUDA URGENTE, LLAMEN A ALGUIEN]
+augmentacion:
+  rotation_range: 12.0
+  brightness_range: [0.7, 1.3]
+  no_flip: false
+  no_flip_clases: [AUXILIO, EMERGENCIA, FUEGO, PELIGRO, POLICIA, SOCORRO, SOS]
+oversampling:
+  base: 4.0
+penalizacion: 3.5
+detalle:
+  EMERGENCIA:
+    perfil: emergencia
+    confusiones_principales: [PELIGRO, ACCIDENTE]
+    caracteristicas_clave: [urgencia, movimiento_amplio]
+    penalizacion: 4.0
+    diferencias_criticas:
+      vs_PELIGRO: EMERGENCIA implica necesidad de ayuda inmediata; PELIGRO advierte de un riesgo
+  SOS:
+    perfil: emergencia
+    confusiones_principales: [SOCORRO, AUXILIO, AYUDA]
+    caracteristicas_clave: [patron_repetitivo_marcado, expresion_facial_urgente]
+    penalizacion: 4.0
+    diferencias_criticas:
+      vs_AYUDA: SOS suele repetirse/enfatizarse; AYUDA es una sola seña sin repetición marcada
+      vs_SOCORRO: Verificar con un intérprete de LSP la forma exacta de cada una en la región del usuario
+grupos_alta_confusion:
+- orden: 9
+  clases: [AUXILIO, EMERGENCIA, SOCORRO, SOS]

@@ -1,0 +1,9 @@
+categoria: verbos
+actualizado_en: '2026-11-16T04:27:41'
+confusiones:
+- origen: BEBER DE LA TASA
+  confundida: AYUDAR
+  frecuencia: 0.25
+  severidad: 0.0938
+  modelo_origen: verbos
+  aplicado_en: '2026-11-16T04:27:41'

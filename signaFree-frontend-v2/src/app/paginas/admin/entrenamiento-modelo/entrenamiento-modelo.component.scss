@@ -623,8 +623,14 @@ ul.lista {
 
 .rejilla-campos {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
-  gap: 1rem;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+  align-items: start;
+  margin-top: 1rem;
+
+  @media (max-width: 768px) {
+    grid-template-columns: 1fr;
+  }
 }
 
 .rejilla-doble {
@@ -653,8 +659,14 @@ ul.lista {
 .campo-grupo {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
-  min-width: 0;
+  gap: 0.5rem;
+
+  &[style*="dashed"] {
+    background-color: rgba(37, 99, 235, 0.05);
+    border-radius: 0.5rem;
+    padding: 1rem;
+    transition: all 0.2s ease;
+  }
 }
 
 .ancho-completo {
@@ -663,23 +675,10 @@ ul.lista {
 }
 
 .etiqueta {
-  display: block;
+  font-size: 0.875rem;
   font-weight: 600;
-  font-size: 0.9rem;
-  color: var(--c-text);
-
-  &--en-linea {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    margin: 0;
-    cursor: pointer;
-    font-size: 0.9rem;
-  }
-
-  &--pequena {
-    font-size: 0.8rem;
-  }
+  color: #334155;
+  margin-bottom: 0.25rem;
 }
 
 .campo {
@@ -713,6 +712,29 @@ ul.lista {
   &--mono {
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 0.9rem;
+  }
+
+  &[type="file"] {
+    padding: 0.4rem;
+    cursor: pointer;
+    background-color: var(--c-surface-alt);
+
+    &::file-selector-button {
+      padding: 0.6rem 1rem;
+      margin-right: 1rem;
+      border: none;
+      border-radius: 6px;
+      background-color: var(--c-primary);
+      color: #ffffff;
+      font-weight: 600;
+      font-size: 0.875rem;
+      cursor: pointer;
+      transition: background-color 0.2s;
+
+      &:hover {
+        background-color: var(--c-primary-hover);
+      }
+    }
   }
 }
 

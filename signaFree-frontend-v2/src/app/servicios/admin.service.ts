@@ -31,6 +31,8 @@ export interface ModeloIA {
   arquitectura?: string;
   tipo_modelo?: string;
   tamaño_mb?: number;
+  parametros?: number;
+  ruta_metadatos?: string;
   clases?: string[];
   origen?: string;
 }
@@ -42,12 +44,21 @@ export interface RespuestaAPI<T = any> {
   errores?: string[];
 }
 
+/** Respuesta con `datos` obligatorio (usada por endpoints de inspección). */
+export interface RespuestaConDatos<T = any> {
+  exito: boolean;
+  mensaje?: string;
+  datos: T;
+  errores?: string[];
+}
+
 export interface ModeloActivo {
   nombre: string;
   accuracy: number;
   num_clases: number;
   tipo: string;
   fecha_activacion: string;
+  peso?: number;
 }
 
 export interface ConfiguracionEnsemble {
@@ -90,13 +101,31 @@ export class AdminService {
     }).pipe(timeout(opciones.ms ?? this.TIMEOUT_MS));
   }
 
-  private handleError(error: HttpErrorResponse, operacion: string = 'operación'): Observable<RespuestaAPI> {
+  private peticionBlob(ruta: string, ms: number = this.TIMEOUT_SUBIDA_MS): Observable<Blob> {
+    return this.http
+      .get(`${this.apiUrl}${ruta}`, { responseType: 'blob' })
+      .pipe(timeout(ms));
+  }
+
+  /**
+   * Devuelve un fallback tipado como `T`. El `datos: undefined` permite que
+   * encaje tanto en `RespuestaAPI` (datos opcional) como en
+   * `RespuestaConDatos` (datos obligatorio, pero `any` acepta undefined).
+   */
+  private handleError<T = RespuestaAPI>(
+    error: HttpErrorResponse,
+    operacion: string = 'operación'
+  ): Observable<T> {
     const detalle = error.error?.detail;
     const mensaje = error.error instanceof ErrorEvent
       ? `Error de conexión: ${error.error.message}`
-      : (typeof detalle === 'string' ? detalle : null) || error.error?.mensaje || error.message || `Error en ${operacion}`;
+      : (typeof detalle === 'string' ? detalle : null)
+        || error.error?.mensaje
+        || error.message
+        || `Error en ${operacion}`;
 
-    return of({ exito: false, mensaje, errores: [mensaje] });
+    const fallback = { exito: false, mensaje, datos: undefined, errores: [mensaje] };
+    return of(fallback as unknown as T);
   }
 
   obtenerDashboard(): Observable<DashboardEstadisticas> {
@@ -180,9 +209,17 @@ export class AdminService {
   }
 
   activarModelo(nombreModelo: string): Observable<RespuestaAPI> {
-    return this.peticion<RespuestaAPI>('POST', '/modelo/activar', { body: { nombre_modelo: nombreModelo } }).pipe(
-      catchError(error => this.handleError(error, 'activar modelo'))
-    );
+    return this.peticion<RespuestaAPI>('POST', '/modelo/activar', {
+      body: { nombre_modelo: nombreModelo }
+    }).pipe(catchError(error => this.handleError(error, 'activar modelo')));
+  }
+
+  activarModeloForzado(nombreModelo: string, razon: string): Observable<RespuestaAPI> {
+    return this.peticion<RespuestaAPI>(
+      'POST',
+      `/modelos/${encodeURIComponent(nombreModelo)}/activar-forzado?razon=${encodeURIComponent(razon)}`,
+      { body: {}, ms: this.TIMEOUT_CORTO_MS }
+    ).pipe(catchError(error => this.handleError(error, 'activar forzado')));
   }
 
   activarMultiplesModelos(nombresModelos: string[], pesos: number[] = []): Observable<RespuestaAPI> {
@@ -224,12 +261,65 @@ export class AdminService {
 
   eliminarModelo(nombreModelo: string, eliminarVideos: boolean = false): Observable<RespuestaAPI> {
     if (!nombreModelo?.trim()) {
-      return of({ exito: false, mensaje: 'Nombre de modelo no válido', errores: ['El nombre del modelo no puede estar vacío'] });
+      return of({
+        exito: false,
+        mensaje: 'Nombre de modelo no válido',
+        errores: ['El nombre del modelo no puede estar vacío']
+      });
     }
 
     return this.peticion<RespuestaAPI>('DELETE', `/modelos/${encodeURIComponent(nombreModelo)}`, {
       params: new HttpParams().set('eliminar_videos', eliminarVideos.toString()),
       ms: this.TIMEOUT_DELETE_MS
     }).pipe(catchError(error => this.handleError(error, `eliminar modelo '${nombreModelo}'`)));
+  }
+
+
+  descargarModelo(nombre: string): Observable<Blob> {
+    return this.peticionBlob(
+      `/modelos/${encodeURIComponent(nombre)}/descargar`,
+      this.TIMEOUT_SUBIDA_MS
+    );
+  }
+
+
+  descargarMetadatosModelo(nombre: string): Observable<Blob> {
+    return this.peticionBlob(
+      `/modelos/${encodeURIComponent(nombre)}/descargar-metadatos`,
+      this.TIMEOUT_MS
+    );
+  }
+
+
+  verMetadatosModelo(nombre: string): Observable<RespuestaConDatos> {
+    return this.peticion<RespuestaConDatos>(
+      'GET',
+      `/modelos/${encodeURIComponent(nombre)}/metadatos-json`
+    ).pipe(
+      catchError(error => this.handleError<RespuestaConDatos>(error, 'ver metadatos'))
+    );
+  }
+
+
+
+  listarCatalogosConfusiones(): Observable<RespuestaConDatos<{ catalogos: any[] }>> {
+    return this.peticion<RespuestaConDatos<{ catalogos: any[] }>>(
+      'GET',
+      '/modelos/catalogos'
+    ).pipe(
+      catchError(error =>
+        this.handleError<RespuestaConDatos<{ catalogos: any[] }>>(error, 'listar catálogos')
+      )
+    );
+  }
+
+
+  verCatalogoConfusiones(nombre: string): Observable<RespuestaConDatos> {
+    return this.peticion<RespuestaConDatos>(
+      'GET',
+      `/modelos/catalogos/${encodeURIComponent(nombre)}`
+    ).pipe(
+      catchError(error => this.handleError<RespuestaConDatos>(error, 'ver catálogo'))
+    );
   }
 }

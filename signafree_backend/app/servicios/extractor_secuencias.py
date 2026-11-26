@@ -7,15 +7,17 @@ import cv2
 import mediapipe as mp
 import numpy as np
 
-from app.utilidades.normalizar_manos import normalizar_una_mano
-
 logger = logging.getLogger(__name__)
 
 FEATURES_POR_MANO = 63
 FEATURES_TOTALES = 126
-VERSION_SECUENCIAS = 3
+VERSION_SECUENCIAS = 5
 INDICE_MUÑECA = 0
 INDICE_REFERENCIA_ESCALA = 9
+MAX_MANOS_DETECTADAS = 4
+MAX_MANOS_USADAS = 2
+TAMANO_MIN_MANO = 0.05
+RATIO_MIN_MANO_SECUNDARIA = 0.55
 
 
 @dataclass
@@ -37,7 +39,7 @@ def crear_detector_manos(
 ):
     return mp.solutions.hands.Hands(
         static_image_mode=estatico,
-        max_num_hands=2,
+        max_num_hands=MAX_MANOS_DETECTADAS,
         model_complexity=1,
         min_detection_confidence=confianza_deteccion,
         min_tracking_confidence=confianza_seguimiento,
@@ -66,11 +68,46 @@ def _limpiar_seguimiento(hands) -> None:
             break
 
 
+def _tamano_mano(landmarks, aspecto: float) -> float:
+    puntos = landmarks.landmark
+
+    def dist(a: int, b: int) -> float:
+        return float(np.hypot(
+            (puntos[a].x - puntos[b].x) * aspecto,
+            puntos[a].y - puntos[b].y,
+        ))
+
+    return (dist(0, 9) + dist(5, 17)) / 2
+
+
+def _seleccionar_manos_principales(resultados, aspecto: float) -> list:
+    candidatas = [
+        (landmarks, lateralidad, _tamano_mano(landmarks, aspecto))
+        for landmarks, lateralidad in zip(
+            resultados.multi_hand_landmarks, resultados.multi_handedness
+        )
+    ]
+    candidatas = [c for c in candidatas if c[2] >= TAMANO_MIN_MANO]
+    if not candidatas:
+        return []
+
+    candidatas.sort(key=lambda c: c[2], reverse=True)
+    mayor = candidatas[0][2]
+    elegidas = [
+        c for i, c in enumerate(candidatas)
+        if i == 0 or c[2] >= mayor * RATIO_MIN_MANO_SECUNDARIA
+    ]
+    return elegidas[:MAX_MANOS_USADAS]
+
+
 def landmarks_de_frame(frame: np.ndarray, hands) -> Tuple[np.ndarray, np.ndarray]:
     if frame.ndim == 2:
         frame = cv2.cvtColor(frame, cv2.COLOR_GRAY2BGR)
     elif frame.shape[2] == 4:
         frame = cv2.cvtColor(frame, cv2.COLOR_BGRA2BGR)
+
+    alto, ancho = frame.shape[:2]
+    aspecto = ancho / alto if alto else 1.0
 
     resultados = hands.process(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
 
@@ -78,13 +115,15 @@ def landmarks_de_frame(frame: np.ndarray, hands) -> Tuple[np.ndarray, np.ndarray
     presencia = np.zeros(2, dtype=bool)
 
     if resultados.multi_hand_landmarks and resultados.multi_handedness:
-        for landmarks, lateralidad in zip(resultados.multi_hand_landmarks, resultados.multi_handedness):
+        for landmarks, lateralidad, _ in _seleccionar_manos_principales(resultados, aspecto):
             etiqueta = lateralidad.classification[0].label
             slot = 0 if etiqueta == 'Right' else 1
+            if presencia[slot] and not presencia[1 - slot]:
+                slot = 1 - slot
             valores = np.array(
                 [[p.x, p.y, p.z] for p in landmarks.landmark], dtype=np.float32
             ).reshape(-1)
-            if valores.size == FEATURES_POR_MANO:
+            if valores.size == FEATURES_POR_MANO and not presencia[slot]:
                 fila[slot * FEATURES_POR_MANO:(slot + 1) * FEATURES_POR_MANO] = valores
                 presencia[slot] = True
 
@@ -208,8 +247,6 @@ def construir_secuencia(
     if n == 0:
         return vacio
 
-    filas = normalizar_filas(filas)
-
     datos = np.zeros((n, FEATURES_TOTALES), dtype=np.float32)
     estados = np.zeros((n, 2), dtype=np.int8)
 
@@ -235,8 +272,6 @@ def construir_secuencia(
     estado = estado_frame[indices]
 
     lateralidad = _lateralidad_de_secuencia(secuencia)
-    secuencia = normalizar_una_mano(secuencia)
-
     keypoints_validos = int((estado == 2).sum())
 
     detectados = presencias.any(axis=1)

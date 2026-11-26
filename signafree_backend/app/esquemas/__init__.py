@@ -8,3 +8,4 @@ from .usuario_schemas import *
 from .respuesta_schemas import *
 from .respuestas import *
 from .estadisticas import *
+from .catalogo_schemas import *

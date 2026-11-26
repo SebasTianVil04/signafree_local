@@ -209,14 +209,17 @@ input:focus-visible {
   display: none;
   align-items: center;
   justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
   background: var(--c-surface);
   border: 1.5px solid var(--c-border);
   border-radius: 8px;
   cursor: pointer;
   color: var(--c-text);
-  font-size: 16px;
-  min-width: 44px;
-  min-height: 44px;
+  font-size: 14px;
+  font-weight: 700;
+  touch-action: manipulation;
 }
 
 .lista-clases {
@@ -1396,6 +1399,30 @@ input:focus-visible {
   .menu-clases.abierto .lista-clases {
     max-height: 50vh;
     overflow-y: auto;
+  }
+
+    .menu-clases:not(.abierto) {
+    padding: 10px 14px;
+  }
+
+  .clase-contenedor.en-practica {
+    .clase-descripcion,
+    .clase-progreso-header {
+      display: none;
+    }
+
+    .clase-encabezado {
+      padding: 10px 14px;
+      margin-bottom: 10px;
+    }
+
+    .area-principal {
+      padding: 8px;
+    }
+
+    .pestanas-modo {
+      margin-bottom: 12px;
+    }
   }
 }
 
