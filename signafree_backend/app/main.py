@@ -2,22 +2,56 @@ import os
 import importlib
 import threading
 import traceback
+import json
+import logging
+import sys
+import uuid
+from contextvars import ContextVar
+from datetime import datetime, timezone
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from prometheus_fastapi_instrumentator import Instrumentator
+from sqlalchemy import text
 
 from app.utilidades.configuracion import configuracion
 from app.utilidades.base_datos import crear_tablas
 from app.utilidades.seguridad import verificar_csrf
 
 from app.servicios.scheduler import iniciar_scheduler, detener_scheduler
+from app.utilidades.base_datos import SessionLocal
+from app.utilidades.redis_cliente import obtener_redis
+
+
+request_id_context = ContextVar("request_id", default="-")
+
+
+class JsonFormatter(logging.Formatter):
+    def format(self, record):
+        payload = {
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "level": record.levelname.lower(),
+            "logger": record.name,
+            "request_id": request_id_context.get(),
+            "message": record.getMessage(),
+        }
+        if record.exc_info:
+            payload["exception"] = self.formatException(record.exc_info)
+        return json.dumps(payload, ensure_ascii=False)
+
+
+handler = logging.StreamHandler(sys.stdout)
+handler.setFormatter(JsonFormatter())
+root_logger = logging.getLogger()
+root_logger.handlers.clear()
+root_logger.addHandler(handler)
+root_logger.setLevel(logging.INFO)
 
 
 def log(mensaje: str):
-    print(mensaje, flush=True)
+    logging.getLogger("signafree.operacion").info(mensaje)
 
 
 ES_PRODUCCION = configuracion.entorno == "prod"
@@ -104,6 +138,8 @@ def respuesta_error_interno(exc: Exception, detalle_traceback: str) -> JSONRespo
 
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
+    request_id = request.headers.get("x-request-id") or uuid.uuid4().hex
+    request_id_context.set(request_id)
     origin = request.headers.get("origin")
     method = request.method
     path = request.url.path
@@ -120,6 +156,7 @@ async def log_requests(request: Request, call_next):
         log(detalle)
         response = respuesta_error_interno(exc, detalle)
     log(f"OUT {method} {path} | Status: {response.status_code}")
+    response.headers["X-Request-ID"] = request_id
     return response
 
 
@@ -337,6 +374,39 @@ async def root():
 @app.get("/health", tags=["General"])
 async def health_check():
     return {"estado": "saludable", "version": "2.0.0"}
+
+
+@app.get("/ready", tags=["General"])
+async def readiness_check():
+    dependencias = {
+        "postgresql": {"estado": "no_disponible"},
+        "redis": {"estado": "no_disponible"},
+    }
+    db = SessionLocal()
+    try:
+        db.execute(text("SELECT 1"))
+        dependencias["postgresql"]["estado"] = "disponible"
+    except Exception:
+        logging.getLogger("signafree.ready").warning("PostgreSQL no disponible")
+    finally:
+        db.close()
+
+    try:
+        obtener_redis().ping()
+        dependencias["redis"]["estado"] = "disponible"
+    except Exception:
+        logging.getLogger("signafree.ready").warning("Redis no disponible")
+
+    disponible = all(item["estado"] == "disponible" for item in dependencias.values())
+    contenido = {
+        "estado": "listo" if disponible else "no_listo",
+        "version": "2.0.0",
+        "dependencias": dependencias,
+    }
+    return JSONResponse(
+        status_code=200 if disponible else 503,
+        content=contenido,
+    )
 
 
 @app.get("/api/v1/test-cors", tags=["General"])

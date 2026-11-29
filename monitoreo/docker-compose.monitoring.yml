@@ -6,6 +6,31 @@ networks:
     name: signafree-local_default
 
 services:
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    container_name: mon-alertmanager
+    mem_limit: 64m
+    memswap_limit: 64m
+    command:
+      - '--config.file=/etc/alertmanager/alertmanager.yml'
+      - '--config.expand-env'
+      - '--storage.path=/alertmanager'
+    environment:
+      ALERTMANAGER_SMARTHOST: ${ALERTMANAGER_SMARTHOST:?Definir ALERTMANAGER_SMARTHOST}
+      ALERTMANAGER_SMTP_USER: ${ALERTMANAGER_SMTP_USER:?Definir ALERTMANAGER_SMTP_USER}
+      ALERTMANAGER_SMTP_PASSWORD: ${ALERTMANAGER_SMTP_PASSWORD:?Definir ALERTMANAGER_SMTP_PASSWORD}
+      ALERTMANAGER_EMAIL_FROM: ${ALERTMANAGER_EMAIL_FROM:?Definir ALERTMANAGER_EMAIL_FROM}
+      ALERTMANAGER_EMAIL_TO: ${ALERTMANAGER_EMAIL_TO:?Definir ALERTMANAGER_EMAIL_TO}
+      ALERTMANAGER_WEBHOOK_URL: ${ALERTMANAGER_WEBHOOK_URL:?Definir ALERTMANAGER_WEBHOOK_URL}
+    volumes:
+      - ./alertmanager:/etc/alertmanager:ro
+      - alertmanager-data:/alertmanager
+    ports:
+      - "127.0.0.1:19093:9093"
+    networks:
+      - mon-net
+    restart: unless-stopped
+
   prometheus:
     image: prom/prometheus:v2.53.0
     container_name: mon-prometheus
@@ -100,3 +125,4 @@ services:
 volumes:
   prometheus-data:
   grafana-data:
+  alertmanager-data:
