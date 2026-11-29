@@ -9,11 +9,16 @@ from app.servicios.servicio_tickets import (
 
 
 def test_calculo_prioridad_matriz():
-    assert calcular_prioridad_p1p4("critico", "critica") == "P1"
-    assert calcular_prioridad_p1p4("alto", "alta") == "P1"
-    assert calcular_prioridad_p1p4("medio", "alta") == "P2"
-    assert calcular_prioridad_p1p4("medio", "baja") == "P3"
-    assert calcular_prioridad_p1p4("bajo", "baja") == "P4"
+    matriz_esperada = {
+        "bajo": {"baja": "P4", "media": "P4", "alta": "P3", "critica": "P3"},
+        "medio": {"baja": "P4", "media": "P3", "alta": "P2", "critica": "P2"},
+        "alto": {"baja": "P3", "media": "P2", "alta": "P1", "critica": "P1"},
+        "critico": {"baja": "P3", "media": "P2", "alta": "P1", "critica": "P1"},
+    }
+
+    for impacto, urgencias in matriz_esperada.items():
+        for urgencia, prioridad in urgencias.items():
+            assert calcular_prioridad_p1p4(impacto, urgencia) == prioridad
 
 
 def test_tiempos_sla_y_resolucion():

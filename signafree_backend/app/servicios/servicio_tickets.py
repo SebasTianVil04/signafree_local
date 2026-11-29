@@ -28,8 +28,12 @@ TRANSICIONES = {
 MAX_COMENTARIOS_SOLICITANTE = 30
 
 
-VALORES_IMPACTO = {"bajo": 1, "medio": 2, "alto": 3, "critico": 4}
-VALORES_URGENCIA = {"baja": 1, "media": 2, "alta": 3, "critica": 4}
+MATRIZ_PRIORIDAD_P1P4 = {
+    "bajo": {"baja": "P4", "media": "P4", "alta": "P3", "critica": "P3"},
+    "medio": {"baja": "P4", "media": "P3", "alta": "P2", "critica": "P2"},
+    "alto": {"baja": "P3", "media": "P2", "alta": "P1", "critica": "P1"},
+    "critico": {"baja": "P3", "media": "P2", "alta": "P1", "critica": "P1"},
+}
 
 # Valores operativos propuestos; requieren confirmación del equipo.
 SLA_PROPUESTOS = {
@@ -41,14 +45,7 @@ SLA_PROPUESTOS = {
 
 
 def calcular_prioridad_p1p4(impacto: str, urgencia: str) -> str:
-    puntaje = VALORES_IMPACTO.get(impacto, 1) + VALORES_URGENCIA.get(urgencia, 1)
-    if puntaje >= 7:
-        return "P1"
-    if puntaje >= 5:
-        return "P2"
-    if puntaje >= 3:
-        return "P3"
-    return "P4"
+    return MATRIZ_PRIORIDAD_P1P4.get(impacto, MATRIZ_PRIORIDAD_P1P4["bajo"]).get(urgencia, "P4")
 
 
 def aplicar_sla_propuesto(ticket: TicketSoporte) -> None:

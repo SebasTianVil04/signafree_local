@@ -9,7 +9,7 @@ Todos los responsables, horarios y tiempos son **PROPUESTOS – confirmar con el
 | Alto | P3 | P2 | P1 | P1 |
 | Crítico | P3 | P2 | P1 | P1 |
 
-Puntaje: impacto + urgencia; 7–8=P1, 5–6=P2, 3–4=P3, 2=P4.
+La prioridad se determina directamente con la matriz impacto × urgencia anterior.
 
 ## Categorías reales
 
