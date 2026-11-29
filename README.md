@@ -85,3 +85,21 @@ Para ejecutar las pruebas (210 pytest, 74 Karma, 14 Playwright):
 
 ## 🤝 Contribución
 Usa Conventional Commits (`feat:`, `fix:`, `docs:`). Asegúrate de que el CI local esté en verde antes de abrir un Pull Request.
+
+## Operación y continuidad
+
+- [Monitoreo: indicadores y umbrales](docs/monitoreo/matriz-indicadores-umbrales.md)
+- [Monitoreo: política de eventos](docs/monitoreo/politica-gestion-eventos.md)
+- [Monitoreo: flujo de alertas](docs/monitoreo/flujo-alertas.md)
+- [Incidentes: procedimiento](docs/incidentes/procedimiento-incidentes.md)
+- [Incidentes: matriz P1-P4](docs/incidentes/matriz-priorizacion-p1-p4.md)
+- [Incidentes: escalamiento](docs/incidentes/flujo-escalamiento.md)
+- [Incidentes: SLA](docs/incidentes/sla.md)
+- [Incidentes: KPIs](docs/incidentes/registro-kpis.md)
+- [Continuidad: DRP](docs/continuidad/drp.md)
+- [Continuidad: riesgos y activos](docs/continuidad/matriz-riesgos-activos.md)
+- [Continuidad: RTO/RPO](docs/continuidad/rto-rpo.md)
+- [Continuidad: respaldo 3-2-1](docs/continuidad/plan-respaldos-3-2-1.md)
+- [Continuidad: restauración](docs/continuidad/procedimiento-restauracion.md)
+- [APF3](docs/apf3/observaciones.md)
+- [Evidencias de calidad y producción](docs/calidad/evidencias-produccion.md)
