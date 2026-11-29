@@ -13,6 +13,7 @@ import {
   TicketAdminUpdate,
   TicketDetalle,
   TicketResumen,
+  TicketKPIs,
   etiquetaDe,
 } from '../../../modelos/ticket.modelo';
 import { AutenticacionService } from '../../../servicios/autenticacion.service';
@@ -41,6 +42,7 @@ export class GestionTickets implements OnInit {
   cargando = signal(false);
   error = signal('');
   aviso = signal('');
+  kpis = signal<TicketKPIs | null>(null);
 
   get yo() {
     return this.auth.usuarioActualValor;
@@ -94,6 +96,14 @@ export class GestionTickets implements OnInit {
 
   ngOnInit(): void {
     this.cargar();
+    this.cargarKpis();
+  }
+
+  cargarKpis(): void {
+    this.api.kpisAdmin().subscribe({
+      next: (datos) => this.kpis.set(datos),
+      error: () => this.kpis.set(null),
+    });
   }
 
   etiquetaEstado(valor: string): string {

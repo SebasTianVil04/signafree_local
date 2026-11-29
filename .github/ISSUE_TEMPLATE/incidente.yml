@@ -1,0 +1,42 @@
+name: Incidente operativo
+description: Registrar una incidencia P1-P4
+title: "[INCIDENTE] "
+labels:
+  - incidente
+body:
+  - type: dropdown
+    id: prioridad
+    attributes:
+      label: Prioridad
+      options:
+        - P1
+        - P2
+        - P3
+        - P4
+    validations:
+      required: true
+  - type: dropdown
+    id: categoria
+    attributes:
+      label: Categoría
+      options:
+        - API caída
+        - Base de datos
+        - Reconocimiento de señas
+        - Autenticación
+        - Drive/videos
+        - Despliegue
+    validations:
+      required: true
+  - type: textarea
+    id: impacto
+    attributes:
+      label: Impacto y urgencia
+      description: Usuarios, servicios afectados y urgencia
+    validations:
+      required: true
+  - type: textarea
+    id: acciones
+    attributes:
+      label: Acciones y evidencia
+      description: Alertas, logs, mitigar, ticket interno y resolución
