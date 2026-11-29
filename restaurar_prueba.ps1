@@ -1,4 +1,6 @@
+param()
 Set-Location $PSScriptRoot
+$inicio = Get-Date
 $ultimo = Get-ChildItem backups -Filter "respaldo_*.sql" -ErrorAction SilentlyContinue |
     Sort-Object LastWriteTime -Descending | Select-Object -First 1
 if (-not $ultimo) {
@@ -25,3 +27,22 @@ if ($tablasOrig -eq $tablasRest -and $usuOrig -eq $usuRest) {
     Write-Host "ATENCION: los conteos no coinciden" -ForegroundColor Red
 }
 docker compose exec -T db psql -U signafree -d postgres -c "DROP DATABASE signafree_restore"
+$fin = Get-Date
+$duracion = [math]::Round(($fin - $inicio).TotalSeconds, 2)
+$checksum = (Get-FileHash -Algorithm SHA256 -Path $ruta).Hash.ToLowerInvariant()
+$actaDir = Join-Path $PSScriptRoot "docs\continuidad\evidencia"
+New-Item -ItemType Directory -Force -Path $actaDir | Out-Null
+$acta = Join-Path $actaDir ("acta-restauracion-" + (Get-Date -Format "yyyyMMdd-HHmmss") + ".md")
+@"
+# Acta de restauración
+
+- Inicio: $($inicio.ToUniversalTime().ToString("o"))
+- Fin: $($fin.ToUniversalTime().ToString("o"))
+- Duración: $duracion segundos
+- Archivo: $($ultimo.Name)
+- SHA-256: $checksum
+- Tablas originales/restauradas: $tablasOrig/$tablasRest
+- Usuarios originales/restaurados: $usuOrig/$usuRest
+- Resultado: $(if ($tablasOrig -eq $tablasRest -and $usuOrig -eq $usuRest) { "EXITOSO" } else { "ATENCION" })
+"@ | Set-Content -Encoding UTF8 $acta
+Write-Host "Acta generada: $acta"
