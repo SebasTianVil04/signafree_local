@@ -5,7 +5,7 @@ services:
     environment:
       POSTGRES_DB: signafree
       POSTGRES_USER: signafree
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cambiar_en_env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Definir POSTGRES_PASSWORD}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:

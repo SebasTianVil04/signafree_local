@@ -7,7 +7,7 @@ Monorepo oficial del proyecto **SignaFree**, que incluye el frontend (Angular), 
 *   **Sistema Operativo:** Windows (los scripts están diseñados para PowerShell).
 *   **Docker Desktop:** Requerido para base de datos, entorno de desarrollo y CI local.
 *   **Node.js 20:** Para el frontend.
-*   **Python 3.10:** Para el backend.
+*   **Python 3.11:** Version oficial del backend en Docker. La ejecucion local manual puede usar Python 3.11.
 *   **Git:** Para el control de versiones.
 
 ## 📂 Estructura del Proyecto
@@ -29,6 +29,12 @@ Por seguridad, las credenciales reales **no** se suben al repositorio.
     cp .env.backend.example .env.backend
 
 3. Abre tu nuevo archivo `.env.backend` y rellena cada variable con tus credenciales locales.
+
+Variables adicionales obligatorias:
+
+- Base local: `POSTGRES_PASSWORD`.
+- Monitoreo: copia `.env.monitoring.example` a `.env.monitoring` y define `GRAFANA_ADMIN_USER`, `GRAFANA_ADMIN_PASSWORD`, `POSTGRES_EXPORTER_DSN`; las variables SMTP son opcionales.
+- Pruebas de carga: copia `.env.locust.example` a `.env.locust` y define `LOCUST_TEST_EMAIL` y `LOCUST_TEST_PASSWORD`.
 
 ### Backend (Python)
 > ⚠️ **IMPORTANTE:** Instala PyTorch antes de instalar el resto de dependencias.
