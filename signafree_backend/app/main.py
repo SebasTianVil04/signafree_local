@@ -152,8 +152,10 @@ async def log_requests(request: Request, call_next):
         response = await call_next(request)
     except Exception as exc:
         detalle = traceback.format_exc()
-        log(f"Error no manejado en {method} {path}: {str(exc)}")
-        log(detalle)
+        logging.getLogger("signafree.operacion").error(
+            f"Error no manejado en {method} {path}: {str(exc)}",
+            exc_info=True,
+        )
         response = respuesta_error_interno(exc, detalle)
     log(f"OUT {method} {path} | Status: {response.status_code}")
     response.headers["X-Request-ID"] = request_id
