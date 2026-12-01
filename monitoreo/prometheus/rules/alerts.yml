@@ -66,14 +66,24 @@ groups:
           description: "El contenedor supera 80% de un núcleo durante 5 minutos."
 
       - alert: MemoriaContenedorAlta
-        expr: 100 * container_memory_usage_bytes / clamp_min(container_spec_memory_limit_bytes, 1) > 85
+        expr: 100 * container_memory_working_set_bytes{name=~".+"} / (container_spec_memory_limit_bytes{name=~".+"} > 0) > 85
         for: 5m
         labels:
           severity: warning
           service: contenedores
         annotations:
           summary: "Memoria alta en {{ $labels.name }}"
-          description: "El contenedor supera el 85% de su límite configurado."
+          description: "El working set del contenedor supera el 85% de su límite configurado."
+
+      - alert: MemoriaHostAlta
+        expr: 100 * (1 - windows_memory_available_bytes{job="windows-exporter"} / (windows_cs_physical_memory_bytes{job="windows-exporter"} > 0)) > 90
+        for: 10m
+        labels:
+          severity: warning
+          service: host
+        annotations:
+          summary: "Memoria física del host por encima del 90%"
+          description: "La memoria física disponible del host Windows lleva 10 minutos por debajo del 10%."
 
       - alert: PostgreSQLConexionesSaturadas
         expr: 100 * sum(pg_stat_activity_count) / clamp_min(avg(pg_settings_max_connections), 1) > 80

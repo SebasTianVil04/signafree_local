@@ -11,9 +11,12 @@ Los valores son **PROPUESTOS – confirmar con el equipo**. Herramienta seleccio
 | Redis | Ping `/ready` | Disponible | Latencia o 1 reinicio | No disponible por 1 min | Backend/DevOps |
 | Frontend/Caddy | Blackbox HTTP 2xx | 200 | Fallo intermitente | 0 por 2 min | Frontend/DevOps |
 | Contenedores | CPU cAdvisor | < 70 % | 70–80 % por 5 min | > 80 % por 5 min | DevOps |
-| Contenedores | Memoria cAdvisor | < 75 % | 75–85 % | > 85 % por 5 min | DevOps |
+| Contenedores con nombre y límite de memoria configurado | cAdvisor `container_memory_working_set_bytes / container_spec_memory_limit_bytes` | ≤ 85 % | > 85 % por 5 min | — | DevOps |
+| Host Windows | Windows exporter `100 × (1 − memoria disponible / memoria física)` | ≤ 90 % | > 90 % por 10 min | — | DevOps |
 | Modelo de visión | p95 inferencia | ≤ 1 s | > 2 s por 5 min | > 5 s o fallas continuas | IA/Backend |
 | Modelo de visión | Rechazos por umbral | Línea base estable | Aumento sostenido | > 100/10 min | IA |
 | Google Drive | Operación de acceso/subida | Sin errores | Errores intermitentes | Fallos continuos | Backend |
 
 Dashboard: los dashboards existentes se encuentran en `monitoreo/grafana/provisioning/dashboards/`. Las alertas técnicas están en `monitoreo/prometheus/rules/alerts.yml`.
+
+La alerta de contenedor solo evalúa series con etiqueta `name` y límite mayor que cero; utiliza `working_set` para no contar la caché de páginas como memoria activa. La alerta de host cubre la presión global de memoria, incluidos los contenedores sin límite configurado, usando la memoria física disponible respecto del total informado por Windows exporter.
