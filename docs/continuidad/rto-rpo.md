@@ -1,4 +1,4 @@
-# RTO y RPO
+﻿# RTO y RPO
 
 Los objetivos son **PROPUESTOS – confirmar con el equipo**. Las mediciones son reales y se indican con su fecha.
 
@@ -6,7 +6,7 @@ Los objetivos son **PROPUESTOS – confirmar con el equipo**. Las mediciones son
 
 | Componente | RPO | RTO | Estado |
 |---|---|---|---|
-| PostgreSQL | 24 h (respaldo diario) | **PROPUESTO: 2 h** | RTO real pendiente: se mide con `restaurar_prueba.ps1` |
+| PostgreSQL | 24 h (respaldo diario) | **PROPUESTO: 2 h** | Restauracion de datos medida: ~4 s (ver mediciones y actas). El RTO de desastre es mayor |
 | API/backend | Último artefacto desplegado | **PROPUESTO: 30 min** | Medido: ver tabla de mediciones |
 | Frontend/Caddy | Código versionado en Git | **PROPUESTO: 30 min** | Pendiente de medir |
 | Redis | Sin persistencia; caché recreable | **PROPUESTO: 15 min** | No requiere restauración de datos |
@@ -33,4 +33,4 @@ Lectura: si la imagen existe, el servicio responde en menos de 1 minuto, aunque 
 - El RPO de 24 h solo se cumple mientras la tarea programada de respaldo diario esté registrada y ejecutándose. El respaldo previo a la migración (`pf-antes.dump`, 1.43 MB) se hizo manualmente.
 - Los datos creados después del último respaldo se pierden. Para reducir el RPO por debajo de 24 h se requeriría archivado WAL o respaldos más frecuentes.
 
-El RTO real de PostgreSQL se calcula con `restaurar_prueba.ps1` y se registra en `docs/continuidad/evidencia/acta-restauracion-*.md`.
+La restauracion de PostgreSQL se midio con `restaurar_prueba.ps1` y queda registrada en `docs/continuidad/evidencia/acta-restauracion-*.md`.
