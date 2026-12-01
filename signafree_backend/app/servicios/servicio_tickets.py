@@ -28,6 +28,51 @@ TRANSICIONES = {
 MAX_COMENTARIOS_SOLICITANTE = 30
 
 
+MATRIZ_PRIORIDAD_P1P4 = {
+    "bajo": {"baja": "P4", "media": "P4", "alta": "P3", "critica": "P3"},
+    "medio": {"baja": "P4", "media": "P3", "alta": "P2", "critica": "P2"},
+    "alto": {"baja": "P3", "media": "P2", "alta": "P1", "critica": "P1"},
+    "critico": {"baja": "P3", "media": "P2", "alta": "P1", "critica": "P1"},
+}
+
+# Valores operativos propuestos; requieren confirmación del equipo.
+SLA_PROPUESTOS = {
+    "P1": (15, 240),
+    "P2": (30, 480),
+    "P3": (120, 1440),
+    "P4": (480, 2880),
+}
+
+
+def calcular_prioridad_p1p4(impacto: str, urgencia: str) -> str:
+    return MATRIZ_PRIORIDAD_P1P4.get(impacto, MATRIZ_PRIORIDAD_P1P4["bajo"]).get(urgencia, "P4")
+
+
+def aplicar_sla_propuesto(ticket: TicketSoporte) -> None:
+    if not ticket.prioridad_p1p4:
+        return
+    respuesta, resolucion = SLA_PROPUESTOS[ticket.prioridad_p1p4]
+    if ticket.sla_respuesta_min is None:
+        ticket.sla_respuesta_min = respuesta
+    if ticket.sla_resolucion_min is None:
+        ticket.sla_resolucion_min = resolucion
+
+
+def ticket_cumple_sla(ticket: TicketSoporte) -> Optional[bool]:
+    if not ticket.fecha_primera_respuesta or not ticket.fecha_creacion:
+        return None
+    respuesta_cumple = True
+    if ticket.sla_respuesta_min is not None:
+        respuesta_cumple = (ticket.fecha_primera_respuesta - ticket.fecha_creacion).total_seconds() <= ticket.sla_respuesta_min * 60
+
+    if ticket.fecha_resolucion:
+        resolucion_cumple = True
+        if ticket.sla_resolucion_min is not None:
+            resolucion_cumple = (ticket.fecha_resolucion - ticket.fecha_creacion).total_seconds() <= ticket.sla_resolucion_min * 60
+        return respuesta_cumple and resolucion_cumple
+    return respuesta_cumple
+
+
 def crear_ticket(
     db: Session,
     *,
@@ -122,6 +167,9 @@ def agregar_comentario(
     )
     db.add(comentario)
 
+    if es_soporte and ticket.fecha_primera_respuesta is None:
+        ticket.fecha_primera_respuesta = datetime.utcnow()
+
     if not es_soporte and ticket.estado == "esperando_usuario":
         ticket.estado = "en_atencion"
 
@@ -138,15 +186,41 @@ def actualizar_ticket_admin(
     estado: Optional[EstadoTicket],
     prioridad: Optional[str],
     asignado_a_id: Optional[int],
+    impacto: Optional[str] = None,
+    urgencia: Optional[str] = None,
+    prioridad_p1p4: Optional[str] = None,
+    categoria_incidente: Optional[str] = None,
+    fecha_escalamiento: Optional[datetime] = None,
+    nivel_escalamiento: Optional[str] = None,
 ) -> TicketSoporte:
     if asignado_a_id is not None:
         asignado = db.query(Usuario).filter(Usuario.id == asignado_a_id, Usuario.activo == True).first()
         if not asignado:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="El responsable no existe o está inactivo")
         ticket.asignado_a_id = asignado_a_id
+        if ticket.prioridad_p1p4 in {"P1", "P2"} and ticket.fecha_escalamiento is None:
+            ticket.fecha_escalamiento = datetime.utcnow()
+            ticket.nivel_escalamiento = ticket.nivel_escalamiento or "nivel_1"
 
     if prioridad is not None:
         ticket.prioridad = prioridad
+
+    if impacto is not None:
+        ticket.impacto = impacto
+    if urgencia is not None:
+        ticket.urgencia = urgencia
+    if prioridad_p1p4 is not None:
+        ticket.prioridad_p1p4 = prioridad_p1p4
+    if categoria_incidente is not None:
+        ticket.categoria_incidente = categoria_incidente
+    if fecha_escalamiento is not None:
+        ticket.fecha_escalamiento = fecha_escalamiento
+    if nivel_escalamiento is not None:
+        ticket.nivel_escalamiento = nivel_escalamiento
+
+    if ticket.impacto and ticket.urgencia and prioridad_p1p4 is None:
+        ticket.prioridad_p1p4 = calcular_prioridad_p1p4(ticket.impacto, ticket.urgencia)
+    aplicar_sla_propuesto(ticket)
 
     if estado is not None:
         nuevo = estado.value
@@ -164,6 +238,8 @@ def actualizar_ticket_admin(
             ticket.estado = nuevo
             if nuevo in ESTADOS_TERMINALES:
                 ticket.fecha_cierre = datetime.utcnow()
+                if nuevo == "cerrada" and ticket.fecha_resolucion is None:
+                    ticket.fecha_resolucion = datetime.utcnow()
 
     ticket.fecha_actualizacion = datetime.utcnow()
     db.commit()

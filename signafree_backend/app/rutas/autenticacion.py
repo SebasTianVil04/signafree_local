@@ -141,9 +141,11 @@ async def login_usuario(
 
     if not usuario_db:
         await verificar_password_falso(credenciales.password)
+        logger.warning("login fallido | status=%s", status.HTTP_401_UNAUTHORIZED)
         raise ERROR_LOGIN
 
     if not await verificar_password(credenciales.password, usuario_db.password_hash):
+        logger.warning("login fallido | status=%s", status.HTTP_401_UNAUTHORIZED)
         raise ERROR_LOGIN
 
     if not usuario_db.activo:

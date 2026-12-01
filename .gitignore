@@ -4,7 +4,11 @@ dist/
 *.log
 .env
 .env.*
+!.env*.example
 backups/
+*.sql
+*.dump
+*.bak
 playwright-report/
 test-results/
 __pycache__/

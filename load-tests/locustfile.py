@@ -1,10 +1,11 @@
 import json
+import os
 from locust import HttpUser, task, between, SequentialTaskSet
 
 class SignaFreeUser(SequentialTaskSet):
     def on_start(self):
-        self.email = "test.qa@correo.com"
-        self.password = "Segura#2026"
+        self.email = os.environ["LOCUST_TEST_EMAIL"]
+        self.password = os.environ["LOCUST_TEST_PASSWORD"]
         self.headers = {}
 
         with self.client.post("/api/v1/auth/login",

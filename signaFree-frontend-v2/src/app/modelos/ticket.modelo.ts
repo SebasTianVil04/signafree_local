@@ -157,6 +157,16 @@ export interface TicketResumen {
     asignado_a_id: number | null;
     fecha_creacion: string;
     fecha_actualizacion: string;
+    impacto: string | null;
+    urgencia: string | null;
+    prioridad_p1p4: string | null;
+    categoria_incidente: string | null;
+    fecha_primera_respuesta: string | null;
+    fecha_escalamiento: string | null;
+    nivel_escalamiento: string | null;
+    fecha_resolucion: string | null;
+    sla_respuesta_min: number | null;
+    sla_resolucion_min: number | null;
 }
 
 export interface TicketDetalle extends TicketResumen {
@@ -170,6 +180,28 @@ export interface TicketAdminUpdate {
     estado?: string;
     prioridad?: string;
     asignado_a_id?: number;
+    impacto?: string;
+    urgencia?: string;
+    prioridad_p1p4?: string;
+    categoria_incidente?: string;
+    nivel_escalamiento?: string;
+}
+
+export interface TicketKPIItem {
+    clave: string;
+    cantidad: number;
+}
+
+export interface TicketKPIs {
+    desde: string;
+    hasta: string;
+    total: number;
+    mtta_min: number | null;
+    mttr_min: number | null;
+    cumplimiento_sla_pct: number | null;
+    por_prioridad: TicketKPIItem[];
+    por_estado: TicketKPIItem[];
+    por_categoria: TicketKPIItem[];
 }
 
 export interface FiltrosTicketsAdmin {

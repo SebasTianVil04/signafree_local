@@ -43,6 +43,37 @@
     letter-spacing: -0.01em;
 }
 
+.kpis {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+
+    @media (max-width: 640px) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    article {
+        display: grid;
+        gap: 0.2rem;
+        padding: 0.75rem;
+        border: 1px solid var(--c-line);
+        border-radius: 12px;
+        background: var(--c-surface);
+        text-align: center;
+
+        strong {
+            color: var(--c-navy);
+            font-size: 1.25rem;
+        }
+
+        span {
+            color: var(--c-muted);
+            font-size: 0.82rem;
+        }
+    }
+}
+
 .filtros {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
