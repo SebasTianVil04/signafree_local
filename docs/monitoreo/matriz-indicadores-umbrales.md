@@ -20,3 +20,16 @@ Los valores son **PROPUESTOS – confirmar con el equipo**. Herramienta seleccio
 Dashboard: los dashboards existentes se encuentran en `monitoreo/grafana/provisioning/dashboards/`. Las alertas técnicas están en `monitoreo/prometheus/rules/alerts.yml`.
 
 La alerta de contenedor solo evalúa series con etiqueta `name` y límite mayor que cero; utiliza `working_set` para no contar la caché de páginas como memoria activa. La alerta de host cubre la presión global de memoria, incluidos los contenedores sin límite configurado, usando la memoria física disponible respecto del total informado por Windows exporter.
+
+## Medición real de disponibilidad de la API (01/12/2026)
+
+Prueba realizada entre las 20:51 y las 20:54, hora local, deteniendo el contenedor del backend. La alerta `APIcaida` usa `for: 1m`; los tiempos observados fueron:
+
+| Tramo medido | Resultado |
+|---|---|
+| Detención del contenedor → `APIcaida` en firing | 96 s (60 s de `for: 1m`, 10 s de `group_wait` de Alertmanager y ciclo de evaluación) |
+| `APIcaida` en firing → notificación recibida en el webhook | 7 s |
+| Reinicio del contenedor → backend en estado `healthy` | 16 s |
+| Arranque del contenedor → alerta resuelta y aviso `resolved` recibido | 44 s |
+
+Evidencia: capturas del buzón de webhook.site con los avisos `firing` y `resolved` de `APIcaida`, y salida de PowerShell con los tiempos.

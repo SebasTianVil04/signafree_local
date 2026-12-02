@@ -23,6 +23,19 @@ Los objetivos son **PROPUESTOS – confirmar con el equipo**. Las mediciones son
 | Restauración de PostgreSQL desde respaldo local (30/11/2026) | 4.24 s en total, pg_restore 2.33 s |
 | Restauración de PostgreSQL desde la copia sincronizada en OneDrive (30/11/2026) | 3.75 s en total, pg_restore 1.98 s |
 
+## Medición real de detección y recuperación de la API (01/12/2026)
+
+Prueba realizada entre las 20:51 y las 20:54, hora local, al detener y reiniciar el contenedor del backend:
+
+| Tramo medido | Tiempo |
+|---|---|
+| Detención del contenedor → `APIcaida` en firing | 96 s (60 s de `for: 1m`, 10 s de `group_wait` de Alertmanager y ciclo de evaluación) |
+| `APIcaida` en firing → notificación recibida en el webhook | 7 s |
+| Reinicio del contenedor → backend en estado `healthy` | 16 s |
+| Arranque del contenedor → alerta resuelta y aviso `resolved` recibido | 44 s |
+
+Los 16 s miden la recuperación del estado `healthy` desde el reinicio; los 44 s corresponden al tiempo desde el arranque hasta la resolución y recepción del aviso, no a una medición adicional del tiempo de interrupción total. Evidencia: capturas del buzón de webhook.site con los mensajes `firing` y `resolved` de `APIcaida`, y salida de PowerShell con los tiempos.
+
 
 La base actual pesa 1.43 MB, por lo que la restauración de datos tarda segundos. El RTO de un desastre real es mayor, porque incluye diagnóstico, recrear el contenedor, cargar los roles con el archivo `.globals.sql`, restaurar el dump y verificar la aplicación. Las pruebas se hicieron sobre una base temporal del mismo servidor, donde los roles ya existen; la restauración completa en otra máquina queda pendiente de prueba.
 
