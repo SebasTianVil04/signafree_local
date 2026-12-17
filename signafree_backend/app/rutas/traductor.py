@@ -11,7 +11,7 @@ from ..utilidades.base_datos import obtener_bd
 from ..utilidades.seguridad import obtener_usuario_actual
 from ..dependencias.permisos import requiere_permiso
 from ..modelos.usuario import Usuario
-from ..esquemas.respuesta_schemas import RespuestaAPI
+from ..esquemas.respuestas import RespuestaAPI
 from ..servicios.gestor_reconocimiento import (
     obtener_reconocedor,
     obtener_reconocedor_por_modelo,

@@ -186,14 +186,11 @@ class ProgresoLeccion(AuditoriaMixin, Base):
     leccion_id = Column(Integer, ForeignKey("lecciones.id"), nullable=False, index=True)
 
     desbloqueada = Column(Boolean, default=False)
-    bloqueada = Column(Boolean, default=True)
     iniciada = Column(Boolean, default=False)
     completada = Column(Boolean, default=False)
 
     total_clases = Column(Integer, default=0)
     clases_completadas = Column(Integer, default=0)
-    clases_aprobadas = Column(Integer, default=0)
-    clases_vistas = Column(Integer, default=0)
 
     mejor_precision = Column(Float, default=0.0)
     precision_promedio = Column(Float, default=0.0)
@@ -202,31 +199,17 @@ class ProgresoLeccion(AuditoriaMixin, Base):
 
     total_puntos = Column(Integer, default=0)
     xp_total = Column(Integer, default=0)
-    puntos_bonificacion_completa = Column(Integer, default=0)
-    xp_bonificacion_completa = Column(Integer, default=0)
-    puntos_maximos_posibles = Column(Integer, default=0)
 
     estrellas = Column(Integer, default=0)
     estrella_dorada = Column(Boolean, default=False)
 
     tiempo_total_minutos = Column(Integer, default=0)
-    tiempo_promedio_clase_minutos = Column(Integer, default=0)
 
-    examenes_disponibles = Column(Integer, default=0)
     examenes_completados = Column(Integer, default=0)
     examenes_aprobados = Column(Integer, default=0)
-    mejor_calificacion_examen = Column(Float, default=0.0)
-
-    racha_dias_consecutivos = Column(Integer, default=0)
-    dias_activos = Column(Integer, default=0)
 
     porcentaje_completado = Column(Float, default=0.0)
     porcentaje_precision = Column(String(10), default="0%")
-    tasa_exito_general = Column(Float, default=0.0)
-    eficiencia_puntos = Column(Float, default=0.0)
-    nivel_dominio_leccion = Column(String(50), default="Principiante")
-    tiene_estrella_dorada = Column(Boolean, default=False)
-    dias_desde_ultima_actividad = Column(Integer, default=0)
 
     fecha_desbloqueo = Column(DateTime(timezone=True), nullable=True)
     fecha_inicio = Column(DateTime(timezone=True), nullable=True)
@@ -235,3 +218,13 @@ class ProgresoLeccion(AuditoriaMixin, Base):
 
     usuario = relationship("Usuario", back_populates="progresos_leccion", foreign_keys=[usuario_id])
     leccion = relationship("Leccion", back_populates="progresos_leccion")
+
+    @property
+    def bloqueada(self) -> bool:
+        # Fuente de verdad: desbloqueada. Se conserva en la API por compatibilidad.
+        return not bool(self.desbloqueada)
+
+    @property
+    def tiene_estrella_dorada(self) -> bool:
+        # Antes existían dos columnas iguales; ahora solo estrella_dorada.
+        return bool(self.estrella_dorada)

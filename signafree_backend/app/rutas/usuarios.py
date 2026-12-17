@@ -13,7 +13,7 @@ from ..esquemas.usuario_schemas import (
     UsuarioActualizacion,
     CambiarPasswordRequest
 )
-from ..esquemas.respuesta_schemas import (
+from ..esquemas.respuestas import (
     RespuestaAPI,
     RespuestaProgresoUsuario,
     RespuestaLista
