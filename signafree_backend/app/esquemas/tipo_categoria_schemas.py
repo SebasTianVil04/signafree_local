@@ -6,7 +6,6 @@ from datetime import datetime
 class TipoCategoriaBase(BaseModel):
     valor: str = Field(..., max_length=50, description="Identificador único del tipo")
     etiqueta: str = Field(..., max_length=100, description="Nombre para mostrar")
-    icono: str = Field(..., max_length=20, description="Emoji o símbolo")
     color: str = Field(..., max_length=20, description="Color en formato hex")
 
 class TipoCategoriaCrear(TipoCategoriaBase):
@@ -14,7 +13,6 @@ class TipoCategoriaCrear(TipoCategoriaBase):
 
 class TipoCategoriaActualizar(BaseModel):
     etiqueta: Optional[str] = Field(None, max_length=100)
-    icono: Optional[str] = Field(None, max_length=20)
     color: Optional[str] = Field(None, max_length=20)
     activo: Optional[bool] = None
 

@@ -32,7 +32,6 @@ class Categoria(AuditoriaMixin, Base):
         index=True,
     )
     descripcion = Column(Text, nullable=True)
-    icono = Column(String(255), nullable=True)
     color = Column(String(20), nullable=True)
     orden = Column(Integer, nullable=False)
     nivel_requerido = Column(Integer, default=1)

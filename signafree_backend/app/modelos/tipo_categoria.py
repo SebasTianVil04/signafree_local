@@ -10,7 +10,6 @@ class TipoCategoria(AuditoriaMixin, Base):
     id = Column(Integer, primary_key=True, index=True)
     valor = Column(String(50), nullable=False, unique=True, index=True)
     etiqueta = Column(String(100), nullable=False)
-    icono = Column(String(20), nullable=False)
     color = Column(String(20), nullable=False)
     activo = Column(Boolean, default=True)
 

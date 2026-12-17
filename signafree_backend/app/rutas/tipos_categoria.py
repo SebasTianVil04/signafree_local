@@ -40,7 +40,6 @@ async def listar_tipos_categoria(
                 "id": tipo.id,
                 "valor": tipo.valor,
                 "etiqueta": tipo.etiqueta,
-                "icono": tipo.icono,
                 "color": tipo.color,
                 "activo": tipo.activo,
                 "fecha_creacion": tipo.fecha_creacion
@@ -74,7 +73,6 @@ async def obtener_tipo_categoria(
             "id": tipo.id,
             "valor": tipo.valor,
             "etiqueta": tipo.etiqueta,
-            "icono": tipo.icono,
             "color": tipo.color,
             "activo": tipo.activo
         }
@@ -114,7 +112,6 @@ async def crear_tipo_categoria(
         nuevo_tipo = TipoCategoria(
             valor=datos.valor,
             etiqueta=datos.etiqueta,
-            icono=datos.icono,
             color=datos.color,
             activo=True
         )
@@ -127,7 +124,6 @@ async def crear_tipo_categoria(
             "id": nuevo_tipo.id,
             "valor": nuevo_tipo.valor,
             "etiqueta": nuevo_tipo.etiqueta,
-            "icono": nuevo_tipo.icono,
             "color": nuevo_tipo.color,
             "activo": nuevo_tipo.activo
         }
@@ -176,7 +172,6 @@ async def actualizar_tipo_categoria(
             "id": tipo.id,
             "valor": tipo.valor,
             "etiqueta": tipo.etiqueta,
-            "icono": tipo.icono,
             "color": tipo.color,
             "activo": tipo.activo
         }
