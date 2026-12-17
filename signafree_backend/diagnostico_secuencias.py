@@ -6,7 +6,7 @@ from collections import Counter
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from app.utilidades.base_datos import SessionLocal
-from app.modelos.dataset import VideoDataset
+from app.modelos.dataset import VideoDataset, EstadoVideo
 from app.servicios.extractor_secuencias import VERSION_SECUENCIAS
 
 SEC_DIR = Path("archivos_subidos") / "secuencias_dataset"
@@ -15,7 +15,7 @@ print(f"VERSION_SECUENCIAS actual: {VERSION_SECUENCIAS}")
 
 db = SessionLocal()
 try:
-    videos = db.query(VideoDataset).filter(VideoDataset.aprobado == True).all()
+    videos = db.query(VideoDataset).filter(VideoDataset.estado == EstadoVideo.APROBADO).all()
     print(f"Videos aprobados: {len(videos)}")
 
     versiones = Counter()

@@ -5,7 +5,7 @@ import os
 import numpy as np
 from sqlalchemy import text
 
-from app.modelos.dataset import VideoDataset
+from app.modelos.dataset import VideoDataset, EstadoVideo
 from app.servicios.dataset_service import dataset_service
 from app.servicios.extractor_secuencias import VERSION_SECUENCIAS, detectar_lateralidad
 from app.utilidades.base_datos import SessionLocal
@@ -47,8 +47,7 @@ def reprocesar_sin_commit(db, video_id):
     video.calidad_promedio = calidad
     video.fps = fps
     video.duracion_segundos = dur
-    video.procesado = True
-    video.aprobado = aprobado
+    video.registrar_procesamiento(aprobado, datetime.utcnow())
     video.fecha_procesado = datetime.utcnow()
     video.notas = (
         f"Reprocesado: {kp}/{dataset_service.num_frames} keypoints, "
@@ -64,7 +63,7 @@ def main():
     db = SessionLocal()
     try:
         db.execute(text("SET LOCAL ROLE rol_bd_admin"))
-        aprobados = db.query(VideoDataset).filter(VideoDataset.aprobado == True).all()
+        aprobados = db.query(VideoDataset).filter(VideoDataset.estado == EstadoVideo.APROBADO).all()
         pendientes = [(v.id, v.sena) for v in aprobados if es_pendiente(v.id)]
         db.rollback()
 

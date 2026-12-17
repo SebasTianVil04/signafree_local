@@ -3,14 +3,14 @@ from pathlib import Path
 from collections import defaultdict
 
 from app.utilidades.base_datos import SessionOwner
-from app.modelos.dataset import VideoDataset
+from app.modelos.dataset import VideoDataset, EstadoVideo
 from app.utilidades.normalizar_manos import normalizar_una_mano
 
 carpeta = Path("archivos_subidos") / "secuencias_dataset"
 
 db = SessionOwner()
 try:
-    filas = db.query(VideoDataset.id, VideoDataset.sena).filter(VideoDataset.aprobado == True).all()
+    filas = db.query(VideoDataset.id, VideoDataset.sena).filter(VideoDataset.estado == EstadoVideo.APROBADO).all()
 finally:
     db.close()
 

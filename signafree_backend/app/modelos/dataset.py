@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Float, DateTime, Boolean, Text, ForeignKey, Table
+from sqlalchemy import Column, Integer, String, Float, DateTime, Boolean, Text, ForeignKey, Table, CheckConstraint
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
 from ..utilidades.base_datos import Base
@@ -44,8 +44,22 @@ class CategoriaDataset(AuditoriaMixin, Base):
         return f"<CategoriaDataset(id={self.id}, nombre='{self.nombre}', categoria_id={self.categoria_id})>"
 
 
+class EstadoVideo:
+    """Estado de revisión de un video del dataset (reemplaza procesado/aprobado/rechazado)."""
+    PENDIENTE = "pendiente"    # subido, aún sin procesar
+    PROCESADO = "procesado"    # procesado, esperando revisión
+    APROBADO = "aprobado"
+    RECHAZADO = "rechazado"
+
+
 class VideoDataset(AuditoriaMixin, Base):
     __tablename__ = "videos_dataset"
+    __table_args__ = (
+        CheckConstraint(
+            "estado IN ('pendiente', 'procesado', 'aprobado', 'rechazado')",
+            name="ck_videos_dataset_estado",
+        ),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     categoria_id = Column(Integer, ForeignKey("categorias_dataset.id", ondelete='CASCADE'), nullable=False, index=True)
@@ -65,9 +79,8 @@ class VideoDataset(AuditoriaMixin, Base):
     mano_detectada = Column(String(20), nullable=True, index=True)
     notas = Column(Text, nullable=True)
 
-    procesado = Column(Boolean, default=False, index=True)
-    aprobado = Column(Boolean, default=False, index=True)
-    rechazado = Column(Boolean, default=False, index=True)
+    estado = Column(String(20), nullable=False, default=EstadoVideo.PENDIENTE,
+                    server_default=EstadoVideo.PENDIENTE, index=True)
     usado_entrenamiento = Column(Boolean, default=False, index=True)
 
     frames_extraidos = Column(Integer, default=0)
@@ -85,6 +98,41 @@ class VideoDataset(AuditoriaMixin, Base):
         secondary=modelo_video_association,
         back_populates="videos_entrenamiento"
     )
+
+    # Propiedades de solo lectura para respuestas de la API. Para cambiar el
+    # estado usar los métodos de abajo, nunca asignar estas propiedades.
+    @property
+    def procesado(self) -> bool:
+        return self.estado != EstadoVideo.PENDIENTE
+
+    @property
+    def aprobado(self) -> bool:
+        return self.estado == EstadoVideo.APROBADO
+
+    @property
+    def rechazado(self) -> bool:
+        return self.estado == EstadoVideo.RECHAZADO
+
+    def aprobar(self, ahora) -> None:
+        self.estado = EstadoVideo.APROBADO
+        self.fecha_aprobado = ahora
+        self.fecha_rechazado = None
+
+    def rechazar(self, ahora) -> None:
+        self.estado = EstadoVideo.RECHAZADO
+        self.fecha_rechazado = ahora
+
+    def quitar_aprobacion(self) -> None:
+        self.estado = EstadoVideo.PROCESADO if self.fecha_procesado else EstadoVideo.PENDIENTE
+
+    def registrar_procesamiento(self, aprobado: bool, ahora) -> None:
+        """Registra un nuevo procesamiento. Un video rechazado conserva su rechazo si no se aprueba."""
+        self.fecha_procesado = ahora
+        if aprobado:
+            self.estado = EstadoVideo.APROBADO
+            self.fecha_aprobado = ahora
+        elif self.estado != EstadoVideo.RECHAZADO:
+            self.estado = EstadoVideo.PROCESADO
 
     def __repr__(self):
         return f"<VideoDataset(id={self.id}, sena='{self.sena}', categoria_id={self.categoria_id})>"

@@ -1,6 +1,6 @@
 import json
 from sqlalchemy.orm import Session
-from app.modelos.dataset import VideoDataset, CategoriaDataset
+from app.modelos.dataset import VideoDataset, CategoriaDataset, EstadoVideo
 from app.modelos.categoria import Categoria
 from app.modelos.entrenamiento import ModeloIA
 
@@ -52,7 +52,7 @@ def _obtener_modelo_para_categoria(db: Session, categoria_dataset_id: int):
 def detectar_clases_faltantes(db: Session, categoria_dataset_id: int) -> dict:
     clases_dataset = [r[0] for r in db.query(VideoDataset.sena).filter(
         VideoDataset.categoria_id == categoria_dataset_id,
-        VideoDataset.aprobado == True
+        VideoDataset.estado == EstadoVideo.APROBADO
     ).distinct().all() if r[0]]
 
     modelo, cat_ds, origen_lookup = _obtener_modelo_para_categoria(db, categoria_dataset_id)

@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from ..dependencias.permisos import requiere_permiso
 from ..esquemas.respuestas import RespuestaAPI
-from ..modelos.dataset import CategoriaDataset, VideoDataset
+from ..modelos.dataset import CategoriaDataset, VideoDataset, EstadoVideo
 from ..modelos.usuario import Usuario
 from ..servicios.dataset_service import dataset_service
 from ..utilidades.base_datos import obtener_bd
@@ -144,13 +144,13 @@ def contar_videos_sena(
     fila = (
         db.query(
             func.count(VideoDataset.id).label("total"),
-            func.sum(case((VideoDataset.aprobado.is_(True), 1), else_=0)).label("aprobados"),
+            func.sum(case((VideoDataset.estado == EstadoVideo.APROBADO, 1), else_=0)).label("aprobados"),
         )
         .filter(
             VideoDataset.usuario_id == usuario_actual.id,
             VideoDataset.categoria_id == categoria_id,
             VideoDataset.sena == sena.strip().upper(),
-            VideoDataset.rechazado.is_(False),
+            VideoDataset.estado != EstadoVideo.RECHAZADO,
         )
         .first()
     )
@@ -176,7 +176,7 @@ def obtener_estadisticas_captura(
             db.query(
                 func.count(VideoDataset.id).label("total"),
                 func.sum(
-                    case((VideoDataset.aprobado.is_(True), 1), else_=0)
+                    case((VideoDataset.estado == EstadoVideo.APROBADO, 1), else_=0)
                 ).label("aprobados"),
                 func.avg(VideoDataset.frames_extraidos).label("avg_frames"),
                 func.count(func.distinct(VideoDataset.sena)).label("senas_unicas"),

@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse
 
 from app.rutas.diagnostico_confusiones import _directorio_catalogos, _ruta_meta_de
 
-from app.modelos.dataset import VideoDataset
+from app.modelos.dataset import VideoDataset, EstadoVideo
 from app.utilidades.base_datos import obtener_bd
 from app.dependencias.permisos import requiere_permiso
 from app.modelos.usuario import Usuario
@@ -148,7 +148,7 @@ def _datos_usuario(usuario: Usuario) -> Dict[str, Any]:
 
 
 def _categorias_con_videos(bd: Session) -> List[int]:
-    filas = bd.query(VideoDataset.categoria_id).filter(VideoDataset.aprobado == True).distinct().all()
+    filas = bd.query(VideoDataset.categoria_id).filter(VideoDataset.estado == EstadoVideo.APROBADO).distinct().all()
     return [fila[0] for fila in filas if fila[0] is not None]
 
 

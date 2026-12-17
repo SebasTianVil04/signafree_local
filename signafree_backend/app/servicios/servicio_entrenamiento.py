@@ -48,7 +48,7 @@ from app.servicios.trazabilidad_entrenamiento import (
 )
 from app.modelos.entrenamiento import ModeloIA
 from app.modelos.modelo_adaptativo import ModeloAdaptativoSenas
-from app.modelos.dataset import VideoDataset, CategoriaDataset
+from app.modelos.dataset import VideoDataset, CategoriaDataset, EstadoVideo
 from app.modelos.categoria import Categoria
 from app.utilidades.base_datos import SessionLocal
 from app.servicios.config_tipo_senas import (
@@ -314,7 +314,7 @@ class ServicioEntrenamientoUnificado:
             VideoDataset.id, VideoDataset.sena,
             VideoDataset.ruta_video, VideoDataset.drive_file_id,
         ).filter(
-            VideoDataset.aprobado == True,
+            VideoDataset.estado == EstadoVideo.APROBADO,
             VideoDataset.categoria_id.in_(categoria_ids)
         ).all()
 
@@ -441,7 +441,7 @@ class ServicioEntrenamientoUnificado:
         with _sesion_entrenamiento() as db:
             filas = db.query(VideoDataset.categoria_id, VideoDataset.sena).filter(
                 VideoDataset.id.in_(ids_list),
-                VideoDataset.aprobado == True
+                VideoDataset.estado == EstadoVideo.APROBADO
             ).all()
         por_cat: Dict[str, set] = {}
         for cat_id, sena in filas:

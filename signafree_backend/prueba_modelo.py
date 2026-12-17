@@ -37,7 +37,7 @@ import torch
 import cv2
 from app.utilidades.base_datos import SessionLocal
 from app.modelos.entrenamiento import ModeloIA
-from app.modelos.dataset import VideoDataset
+from app.modelos.dataset import VideoDataset, EstadoVideo
 from app.servicios.servicio_reconocimiento import ServicioReconocimiento
 
 print("=" * 60)
@@ -92,7 +92,7 @@ try:
     for sena_test in reconocedor.clases:
         videos = db.query(VideoDataset).filter(
             VideoDataset.sena == sena_test,
-            VideoDataset.aprobado == True,
+            VideoDataset.estado == EstadoVideo.APROBADO,
         ).limit(3).all()
 
         for v in videos:
