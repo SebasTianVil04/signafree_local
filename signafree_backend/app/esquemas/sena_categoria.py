@@ -14,16 +14,3 @@ class SenaCategoriaActualizar(BaseModel):
     activa: Optional[bool] = None
 
 
-class SenaCategoriaRespuesta(BaseModel):
-    id: int
-    categoria_id: int
-    nombre: str
-    orden: int
-    archivo_referencia: Optional[str] = None
-    tipo_referencia: Optional[str] = None
-    activa: bool
-    fecha_creacion: datetime
-    fecha_actualizacion: Optional[datetime] = None
-
-    class Config:
-        from_attributes = True

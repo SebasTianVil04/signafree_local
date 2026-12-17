@@ -158,26 +158,6 @@ class RespuestaRecuperacion(BaseModel):
     email: Optional[str] = None
 
 
-class VerificarEmailRequest(BaseModel):
-    email: EmailStr
-
-
-class VerificarEmailResponse(BaseModel):
-    existe: bool
-    activo: Optional[bool] = None
-    mensaje: str
-
-
-
-class DatosApiperu(BaseModel):
-    """Obsoleto: ya no se usa (se eliminó la integración con apiperu.dev).
-    Se mantiene solo para no romper imports de módulos que aún la referencian;
-    puede eliminarse por completo una vez limpiados esos módulos."""
-    nombres: Optional[str] = None
-    apellido_paterno: Optional[str] = None
-    apellido_materno: Optional[str] = None
-
-
 def validar_fortaleza_password(password: str) -> Tuple[bool, List[str]]:
     errores = []
 

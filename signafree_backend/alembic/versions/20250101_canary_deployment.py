@@ -8,6 +8,10 @@ depends_on = None
 
 
 def upgrade() -> None:
+    # Idempotente: 0001_initial ya crea la tabla desde los modelos en una BD nueva.
+    if sa.inspect(op.get_bind()).has_table("canary_deployment"):
+        return
+
     op.create_table(
         "canary_deployment",
         sa.Column("id", sa.Integer(), primary_key=True, autoincrement=True),

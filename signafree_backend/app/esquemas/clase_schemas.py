@@ -1,13 +1,8 @@
 from __future__ import annotations
 from pydantic import BaseModel, Field, validator
+from ..modelos.clase import TipoVideo
 from typing import Optional, Union
 from datetime import datetime
-from enum import Enum
-
-class TipoVideo(str, Enum):
-    YOUTUBE = "youtube"
-    GOOGLE_DRIVE = "google_drive"
-    VIMEO = "vimeo"
 
 class ClaseBase(BaseModel):
     titulo: str = Field(..., min_length=1, max_length=255)

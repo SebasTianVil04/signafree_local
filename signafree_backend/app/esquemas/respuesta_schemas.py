@@ -34,10 +34,3 @@ class RespuestaProgresoUsuario(BaseModel):
     ultima_leccion: Optional[str] = None
     proxima_leccion: Optional[str] = None
 
-class RespuestaEstadisticas(BaseModel):
-    """Respuesta para estadísticas del sistema"""
-    total_usuarios: int
-    usuarios_activos: int
-    total_lecciones: int
-    total_examenes: int
-    promedio_puntuacion: float
