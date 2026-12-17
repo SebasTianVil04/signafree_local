@@ -485,8 +485,7 @@ def obtener_resumen_progreso_usuario(
             progreso.mejor_precision = m["precision_promedio"]
             progreso.estrellas = _estrellas(progreso.mejor_precision)
 
-        progreso.tiene_estrella_dorada = (progreso.mejor_precision or 0) >= 0.95
-        progreso.estrella_dorada = progreso.tiene_estrella_dorada
+        progreso.estrella_dorada = (progreso.mejor_precision or 0) >= 0.95
         progreso.porcentaje_precision = f"{(progreso.mejor_precision or 0) * 100:.1f}%"
 
         procesadas.append((leccion, progreso, m, completada))
