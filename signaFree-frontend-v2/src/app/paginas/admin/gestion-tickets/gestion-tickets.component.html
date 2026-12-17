@@ -53,6 +53,15 @@
     </p>
     }
 
+    @if (kpis(); as k) {
+    <section class="kpis" aria-label="Indicadores de incidentes">
+        <article><strong>{{ k.total }}</strong><span>Total en periodo</span></article>
+        <article><strong>{{ k.mtta_min == null ? '—' : (k.mtta_min + ' min') }}</strong><span>MTTA</span></article>
+        <article><strong>{{ k.mttr_min == null ? '—' : (k.mttr_min + ' min') }}</strong><span>MTTR</span></article>
+        <article><strong>{{ k.cumplimiento_sla_pct == null ? '—' : (k.cumplimiento_sla_pct + '%') }}</strong><span>SLA cumplido</span></article>
+    </section>
+    }
+
     <div class="columnas">
         <div class="tabla-contenedor">
             <table>

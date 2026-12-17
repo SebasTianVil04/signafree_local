@@ -35,6 +35,17 @@ class TicketSoporte(Base):
     fecha_actualizacion = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
     fecha_cierre = Column(DateTime, nullable=True)
 
+    impacto = Column(String(20), nullable=True)
+    urgencia = Column(String(20), nullable=True)
+    prioridad_p1p4 = Column(String(3), nullable=True, index=True)
+    categoria_incidente = Column(String(40), nullable=True, index=True)
+    fecha_primera_respuesta = Column(DateTime, nullable=True)
+    fecha_escalamiento = Column(DateTime, nullable=True)
+    nivel_escalamiento = Column(String(20), nullable=True)
+    fecha_resolucion = Column(DateTime, nullable=True)
+    sla_respuesta_min = Column(Integer, nullable=True)
+    sla_resolucion_min = Column(Integer, nullable=True)
+
     comentarios = relationship(
         "TicketComentario",
         back_populates="ticket",

@@ -52,30 +52,28 @@ FEATURES_TOTALES = 126
 
 NUMEROS_TEXTO = {
     "CERO": "0",
+    "ZERO": "0",
     "UNO": "1",
     "UN": "1",
+    "ONE": "1",
     "DOS": "2",
+    "TWO": "2",
     "TRES": "3",
+    "THREE": "3",
     "CUATRO": "4",
+    "FOUR": "4",
     "CINCO": "5",
+    "FIVE": "5",
     "SEIS": "6",
+    "SIX": "6",
     "SIETE": "7",
+    "SEVEN": "7",
     "OCHO": "8",
+    "EIGHT": "8",
     "NUEVE": "9",
+    "NINE": "9",
     "DIEZ": "10",
-}
-
-NUMEROS_INVERSO = {
-    "0": ["CERO", "ZERO"],
-    "1": ["UNO", "UN", "ONE"],
-    "2": ["DOS", "TWO"],
-    "3": ["TRES", "THREE"],
-    "4": ["CUATRO", "FOUR"],
-    "5": ["CINCO", "FIVE"],
-    "6": ["SEIS", "SIX"],
-    "7": ["SIETE", "SEVEN"],
-    "8": ["OCHO", "EIGHT"],
-    "9": ["NUEVE", "NINE"],
+    "TEN": "10",
 }
 
 
@@ -435,34 +433,88 @@ def _predecir_probando_ambos_tipos(
     return elegido["sena"], elegido["confianza"], detalles, elegido["tipo"]
 
 
-def _buscar_modelo_por_sena(db: Session, sena_esperada: str) -> Optional[int]:
-    sena_upper = sena_esperada.strip().upper()
+def _clases_canonicas_modelo(modelo: Optional[ModeloIA]) -> Optional[set]:
+    if modelo is None or not modelo.clases_json:
+        return None
+    try:
+        clases = json.loads(modelo.clases_json)
+        canonicas = {_canonica(c) for c in clases}
+        canonicas.discard(None)
+        return canonicas or None
+    except Exception:
+        return None
 
-    candidatos = {sena_upper}
-    if sena_upper in NUMEROS_INVERSO:
-        candidatos.update(NUMEROS_INVERSO[sena_upper])
-    for num, textos in NUMEROS_INVERSO.items():
-        if sena_upper in textos:
-            candidatos.add(num)
-            candidatos.update(textos)
-            break
+
+def _modelo_sirve_para_sena(db: Session, modelo_id: Optional[int], sena_esperada: Optional[str]) -> Optional[bool]:
+    esperada = _canonica(sena_esperada)
+    if not esperada or modelo_id is None:
+        return None
+    modelo = db.query(ModeloIA).filter(ModeloIA.id == modelo_id).first()
+    clases = _clases_canonicas_modelo(modelo)
+    if clases is None:
+        return None
+    return esperada in clases
+
+
+def _resolver_categoria(
+    db: Session,
+    categoria_id: Optional[int],
+    sena_esperada: Optional[str],
+) -> Tuple[Optional[Categoria], Optional[int]]:
+    if not categoria_id:
+        return None, None
+
+    candidatas: List[Categoria] = []
+
+    directa = db.query(Categoria).filter(Categoria.id == categoria_id).first()
+    if directa:
+        candidatas.append(directa)
+
+    cat_dataset = db.query(CategoriaDataset).filter(CategoriaDataset.id == categoria_id).first()
+    if cat_dataset and cat_dataset.categoria_id:
+        via_dataset = db.query(Categoria).filter(Categoria.id == cat_dataset.categoria_id).first()
+        if via_dataset and all(via_dataset.id != c.id for c in candidatas):
+            candidatas.append(via_dataset)
+
+    con_modelo = [c for c in candidatas if c.modelo_ia_id]
+    if not con_modelo:
+        return (candidatas[0] if candidatas else None), None
+
+    if sena_esperada:
+        indeterminadas = []
+        for cat in con_modelo:
+            sirve = _modelo_sirve_para_sena(db, cat.modelo_ia_id, sena_esperada)
+            if sirve is True:
+                return cat, cat.modelo_ia_id
+            if sirve is None:
+                indeterminadas.append(cat)
+        if indeterminadas:
+            return indeterminadas[0], indeterminadas[0].modelo_ia_id
+        logger.warning(
+            f"[RECO] Ningún modelo de las categorías candidatas {[c.id for c in con_modelo]} "
+            f"contiene la seña '{sena_esperada}'"
+        )
+        return con_modelo[0], None
+
+    return con_modelo[0], con_modelo[0].modelo_ia_id
+
+
+def _buscar_modelo_por_sena(db: Session, sena_esperada: str) -> Optional[int]:
+    esperada = _canonica(sena_esperada)
+    if not esperada:
+        return None
 
     modelos_activos = db.query(ModeloIA).filter(
         ModeloIA.activo == True,
         ModeloIA.ruta_archivo.isnot(None)
     ).all()
+    modelos_activos.sort(key=lambda m: m.fecha_entrenamiento or datetime.min, reverse=True)
 
     for modelo in modelos_activos:
-        if not modelo.clases_json:
-            continue
-        try:
-            clases = json.loads(modelo.clases_json)
-            clases_upper = [c.upper() for c in clases]
-            if any(c in clases_upper for c in candidatos):
-                logger.info(f"[RECO] Modelo encontrado para '{sena_upper}' ({candidatos}): {modelo.nombre}")
-                return modelo.id
-        except Exception:
-            continue
+        clases = _clases_canonicas_modelo(modelo)
+        if clases and esperada in clases:
+            logger.info(f"[RECO] Modelo encontrado para '{esperada}': {modelo.nombre}")
+            return modelo.id
     return None
 
 
@@ -533,49 +585,77 @@ def reconocer_secuencia_video(
 
         modelo_id_a_usar = solicitud.modelo_id
         canary_id_aplicado: Optional[int] = None
+        categoria_resuelta: Optional[Categoria] = None
+        modelo_de_categoria: Optional[int] = None
+
+        if not modelo_id_a_usar and solicitud.categoria_id:
+            categoria_resuelta, modelo_de_categoria = _resolver_categoria(
+                db, solicitud.categoria_id, solicitud.sena_esperada
+            )
+
+        categoria_efectiva = categoria_resuelta.id if categoria_resuelta else solicitud.categoria_id
 
         if not modelo_id_a_usar and solicitud.categoria_id:
             try:
                 from ..servicios.canary import asignar_modelo_a_usuario
-                modelo_canary = asignar_modelo_a_usuario(db, usuario_actual.id, solicitud.categoria_id)
+                modelo_canary = asignar_modelo_a_usuario(db, usuario_actual.id, categoria_efectiva)
                 if modelo_canary:
-                    modelo_id_a_usar = modelo_canary
-                    canary_id_aplicado = modelo_canary
-                    logger.info(
-                        f"[CANARY] usuario={usuario_actual.id} cat={solicitud.categoria_id} "
-                        f"-> modelo {modelo_canary}"
-                    )
+                    sirve_canary = _modelo_sirve_para_sena(db, modelo_canary, solicitud.sena_esperada)
+                    if sirve_canary is False:
+                        logger.warning(
+                            f"[CANARY] modelo {modelo_canary} descartado: no contiene la seña "
+                            f"'{solicitud.sena_esperada}'"
+                        )
+                    else:
+                        modelo_id_a_usar = modelo_canary
+                        canary_id_aplicado = modelo_canary
+                        logger.info(
+                            f"[CANARY] usuario={usuario_actual.id} cat={categoria_efectiva} "
+                            f"-> modelo {modelo_canary}"
+                        )
             except Exception as e:
                 logger.warning(f"[CANARY] Fallo asignacion (se ignora): {e}")
 
-        if not modelo_id_a_usar and solicitud.categoria_id:
-            categoria_resuelta = None
-            cat_dataset = db.query(CategoriaDataset).filter(CategoriaDataset.id == solicitud.categoria_id).first()
-            if cat_dataset and cat_dataset.categoria_id:
-                categoria_resuelta = db.query(Categoria).filter(Categoria.id == cat_dataset.categoria_id).first()
-            else:
-                categoria_resuelta = db.query(Categoria).filter(Categoria.id == solicitud.categoria_id).first()
-            if categoria_resuelta and categoria_resuelta.modelo_ia_id:
-                modelo_id_a_usar = categoria_resuelta.modelo_ia_id
-                logger.info(
-                    f"[RECO] Categoría '{categoria_resuelta.nombre}' -> modelo ID={modelo_id_a_usar}"
-                )
+        if not modelo_id_a_usar and modelo_de_categoria:
+            modelo_id_a_usar = modelo_de_categoria
+            logger.info(
+                f"[RECO] Categoría '{getattr(categoria_resuelta, 'nombre', categoria_efectiva)}' "
+                f"-> modelo ID={modelo_id_a_usar}"
+            )
 
         if not modelo_id_a_usar and solicitud.sena_esperada:
             modelo_id_a_usar = _buscar_modelo_por_sena(db, solicitud.sena_esperada)
 
         try:
             if modelo_id_a_usar:
-                logger.info(f"[RECO] Usando modelo ID={modelo_id_a_usar} para sena='{solicitud.sena_esperada}' categoria={solicitud.categoria_id}")
+                logger.info(f"[RECO] Usando modelo ID={modelo_id_a_usar} para sena='{solicitud.sena_esperada}' categoria={categoria_efectiva}")
                 reconocedor, modelo_id = obtener_reconocedor_por_modelo(
                     db, modelo_id_a_usar,
                     permitir_inactivo=(canary_id_aplicado is not None),
                 )
             else:
-                logger.info(f"[RECO] No se encontró modelo específico. Usando fallback/ensemble para categoria={solicitud.categoria_id}")
-                reconocedor, modelo_id = obtener_reconocedor(db, solicitud.categoria_id)
+                logger.info(f"[RECO] No se encontró modelo específico. Usando fallback/ensemble para categoria={categoria_efectiva}")
+                reconocedor, modelo_id = obtener_reconocedor(db, categoria_efectiva)
         except ValueError as e:
             return _respuesta_fallida(str(e), solicitud.categoria_id)
+
+        if not solicitud.modelo_id and solicitud.sena_esperada:
+            try:
+                esperada_canonica = _canonica(solicitud.sena_esperada)
+                clases_cargadas = {_canonica(c) for c in (getattr(reconocedor, "clases", None) or [])}
+                clases_cargadas.discard(None)
+                if clases_cargadas and esperada_canonica and esperada_canonica not in clases_cargadas:
+                    modelo_correcto = _buscar_modelo_por_sena(db, solicitud.sena_esperada)
+                    if modelo_correcto and modelo_correcto != modelo_id:
+                        logger.warning(
+                            f"[RECO] El modelo {modelo_id} no contiene '{solicitud.sena_esperada}'. "
+                            f"Se corrige al modelo {modelo_correcto}."
+                        )
+                        reconocedor, modelo_id = obtener_reconocedor_por_modelo(db, modelo_correcto)
+                        modelo_id_a_usar = modelo_correcto
+                        canary_id_aplicado = None
+            except Exception as e:
+                logger.warning(f"[RECO] No se pudo validar el modelo contra la seña esperada: {e}")
 
         modelo_db_check = db.query(ModeloIA).filter(ModeloIA.id == modelo_id).first()
         if modelo_db_check:
@@ -684,7 +764,7 @@ def reconocer_secuencia_video(
 
         elif solicitud.sena_esperada:
             tipo_sena_inicial = determinar_tipo_sena(
-                db, solicitud.sena_esperada, solicitud.categoria_id, reconocedor,
+                db, solicitud.sena_esperada, categoria_efectiva, reconocedor,
                 keypoints_secuencia=keypoints_secuencia
             )
             sena_detectada, confianza, detalles = reconocedor.predecir(
@@ -768,7 +848,7 @@ def reconocer_secuencia_video(
             "alternativas": alternativas_filtradas,
             "modelo_usado": {
                 "modelo_id": modelo_id,
-                "categoria_id": solicitud.categoria_id,
+                "categoria_id": categoria_efectiva,
                 "modelo_nombre": reconocedor.arquitectura,
                 "modo_usado": tipo_sena,
                 "es_ensemble": es_ensemble,
@@ -823,7 +903,7 @@ def reconocer_secuencia_video(
             logger.warning(f"No se pudo registrar la métrica de reconocimiento: {e}", exc_info=True)
 
         logger.info(
-            f"Reconocimiento [Cat:{solicitud.categoria_id}] [Modelo:{modelo_id}"
+            f"Reconocimiento [Cat:{categoria_efectiva}] [Modelo:{modelo_id}"
             f"{' (manual)' if solicitud.modelo_id else ''}] "
             f"[keypoints={resultado['fuente_keypoints']}] [ensemble={es_ensemble}]: {sena_detectada} "
             f"({confianza_validada * 100:.1f}%) - Modo: {tipo_sena} "

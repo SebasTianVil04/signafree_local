@@ -13,6 +13,7 @@ import {
   TicketUsuario,
   TicketUsuarioIn,
   TokenFormulario,
+  TicketKPIs,
 } from '../modelos/ticket.modelo';
 
 const API = environment.apiUrl;
@@ -83,6 +84,13 @@ export class TicketServicio {
 
   detalleAdmin(id: number): Observable<TicketDetalle> {
     return this.http.get<TicketDetalle>(`${API}/admin/tickets/${id}`);
+  }
+
+  kpisAdmin(desde?: string, hasta?: string): Observable<TicketKPIs> {
+    let params = new HttpParams();
+    if (desde) params = params.set('desde', desde);
+    if (hasta) params = params.set('hasta', hasta);
+    return this.http.get<TicketKPIs>(`${API}/admin/tickets/kpis`, { params });
   }
 
   actualizarAdmin(id: number, cambios: TicketAdminUpdate): Observable<TicketDetalle> {

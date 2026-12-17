@@ -206,6 +206,64 @@ def _resolver_categoria(db: Session, categoria_id: int) -> Optional[Categoria]:
     return None
 
 
+def _normalizar_texto(valor) -> str:
+    return " ".join(str(valor or "").lower().split())
+
+
+def _clases_de_modelo(modelo: ModeloIA) -> set:
+    if not modelo.clases_json:
+        return set()
+    try:
+        return set(json.loads(modelo.clases_json))
+    except Exception:
+        return set()
+
+
+def _buscar_archivo_compatible(clases_bd: set) -> Optional[str]:
+    if not clases_bd or not MODELOS_DIR.exists():
+        return None
+
+    candidatos = sorted(
+        MODELOS_DIR.glob("*.pth"),
+        key=lambda p: p.stat().st_mtime,
+        reverse=True
+    )
+    for archivo in candidatos:
+        try:
+            checkpoint = torch.load(str(archivo), map_location='cpu', weights_only=True)
+            if set(checkpoint.get('clases', [])) == clases_bd:
+                return str(archivo)
+        except Exception as e:
+            logger.debug(f"[CACHE] No se pudo inspeccionar {archivo.name}: {e}")
+    return None
+
+
+def _modelo_afin_a_categoria(db: Session, categoria: Optional[Categoria]) -> Optional[ModeloIA]:
+    activos = (
+        db.query(ModeloIA)
+        .filter(ModeloIA.activo == True)
+        .order_by(ModeloIA.fecha_entrenamiento.desc().nullslast(), ModeloIA.id.desc())
+        .all()
+    )
+    if not activos:
+        return None
+
+    if categoria is not None:
+        nombre_categoria = _normalizar_texto(categoria.nombre)
+        if nombre_categoria:
+            for modelo in activos:
+                if (
+                    nombre_categoria in _normalizar_texto(modelo.nombre)
+                    or nombre_categoria in _normalizar_texto(modelo.descripcion)
+                ):
+                    return modelo
+
+    if len(activos) == 1:
+        return activos[0]
+
+    return None
+
+
 def obtener_modelo_por_categoria(db: Session, categoria_id: Optional[int] = None) -> ModeloIA:
     if categoria_id:
         categoria = _resolver_categoria(db, categoria_id)
@@ -234,8 +292,24 @@ def obtener_modelo_por_categoria(db: Session, categoria_id: Optional[int] = None
             else:
                 logger.warning(
                     f"[SELECCION] Categoría '{categoria.nombre}' (id={categoria.id}) no tiene modelo asignado "
-                    f"(modelo_ia_id=None); usando fallback al modelo activo más reciente"
+                    f"(modelo_ia_id=None)"
                 )
+
+        modelo_afin = _modelo_afin_a_categoria(db, categoria)
+        if modelo_afin is not None:
+            logger.info(
+                f"[SELECCION] Categoría sin modelo asignado -> modelo afín '{modelo_afin.nombre}' "
+                f"(id={modelo_afin.id})"
+            )
+            return modelo_afin
+
+        hay_activos = db.query(ModeloIA.id).filter(ModeloIA.activo == True).first() is not None
+        if hay_activos:
+            nombre = categoria.nombre if categoria is not None else f"id {categoria_id}"
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"La categoría '{nombre}' no tiene un modelo asignado. Asigna uno para evitar usar el modelo de otra categoría."
+            )
 
     modelo_global = (
         db.query(ModeloIA)
@@ -318,12 +392,7 @@ def _cargar_reconocedor(
         if modelo.id in _cache['reconocedores']:
             reconocedor_cacheado = _cache['reconocedores'][modelo.id]
             cache_clases = set(reconocedor_cacheado.clases)
-            bd_clases = set()
-            if modelo.clases_json:
-                try:
-                    bd_clases = set(json.loads(modelo.clases_json))
-                except Exception:
-                    pass
+            bd_clases = _clases_de_modelo(modelo)
 
             if cache_clases == bd_clases:
                 _cache['ultimo_acceso'][modelo.id] = datetime.now()
@@ -345,18 +414,14 @@ def _cargar_reconocedor(
 
         logger.warning(
             f"[CACHE] Modelo {modelo.nombre} sin archivo válido ({ruta}). "
-            "Buscando el .pth más reciente en disco..."
+            "Buscando en disco un .pth con las mismas clases..."
         )
-        if not MODELOS_DIR.exists():
-            raise FileNotFoundError("No hay carpeta modelos_entrenados")
-        candidatos = sorted(
-            MODELOS_DIR.glob("*.pth"),
-            key=lambda p: p.stat().st_mtime,
-            reverse=True
-        )
-        if not candidatos:
-            raise FileNotFoundError("No hay archivos .pth en disco")
-        ruta = str(candidatos[0])
+        ruta_compatible = _buscar_archivo_compatible(_clases_de_modelo(modelo))
+        if not ruta_compatible:
+            raise FileNotFoundError(
+                f"No se encontró en disco un archivo .pth con las clases del modelo '{modelo.nombre}'"
+            )
+        ruta = ruta_compatible
         modelo.ruta_archivo = ruta
         try:
             db.commit()
@@ -369,6 +434,13 @@ def _cargar_reconocedor(
         f"[CACHE] Modelo {modelo.nombre} cargado con éxito "
         f"({len(reconocedor.clases)} clases, num_frames={reconocedor.num_frames})"
     )
+
+    clases_bd = _clases_de_modelo(modelo)
+    if clases_bd and set(reconocedor.clases) != clases_bd:
+        logger.error(
+            f"[CACHE] El archivo {ruta} NO corresponde al modelo '{modelo.nombre}' "
+            f"(archivo={sorted(reconocedor.clases)}, bd={sorted(clases_bd)}). Revisa ruta_archivo."
+        )
 
     precalentar_modelo(reconocedor, modelo.id)
 

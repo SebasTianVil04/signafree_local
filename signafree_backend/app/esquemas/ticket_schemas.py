@@ -33,6 +33,36 @@ class PrioridadTicket(str, Enum):
     critica = "critica"
 
 
+class ImpactoTicket(str, Enum):
+    bajo = "bajo"
+    medio = "medio"
+    alto = "alto"
+    critico = "critico"
+
+
+class UrgenciaTicket(str, Enum):
+    baja = "baja"
+    media = "media"
+    alta = "alta"
+    critica = "critica"
+
+
+class PrioridadP1P4(str, Enum):
+    P1 = "P1"
+    P2 = "P2"
+    P3 = "P3"
+    P4 = "P4"
+
+
+class CategoriaIncidente(str, Enum):
+    api_caida = "api_caida"
+    base_datos = "base_datos"
+    reconocimiento_senas = "reconocimiento_senas"
+    autenticacion = "autenticacion"
+    drive_videos = "drive_videos"
+    despliegue = "despliegue"
+
+
 class EstadoTicket(str, Enum):
     cuarentena = "cuarentena"
     nueva = "nueva"
@@ -118,6 +148,12 @@ class TicketAdminUpdate(BaseModel):
     estado: Optional[EstadoTicket] = None
     prioridad: Optional[PrioridadTicket] = None
     asignado_a_id: Optional[int] = Field(default=None, ge=1)
+    impacto: Optional[ImpactoTicket] = None
+    urgencia: Optional[UrgenciaTicket] = None
+    prioridad_p1p4: Optional[PrioridadP1P4] = None
+    categoria_incidente: Optional[CategoriaIncidente] = None
+    fecha_escalamiento: Optional[datetime] = None
+    nivel_escalamiento: Optional[str] = Field(default=None, max_length=20)
 
 
 class ComentarioOut(BaseModel):
@@ -157,6 +193,16 @@ class TicketResumenOut(BaseModel):
     asignado_a_id: Optional[int]
     fecha_creacion: datetime
     fecha_actualizacion: datetime
+    impacto: Optional[str] = None
+    urgencia: Optional[str] = None
+    prioridad_p1p4: Optional[str] = None
+    categoria_incidente: Optional[str] = None
+    fecha_primera_respuesta: Optional[datetime] = None
+    fecha_escalamiento: Optional[datetime] = None
+    nivel_escalamiento: Optional[str] = None
+    fecha_resolucion: Optional[datetime] = None
+    sla_respuesta_min: Optional[int] = None
+    sla_resolucion_min: Optional[int] = None
 
 
 class TicketDetalleOut(TicketResumenOut):
@@ -198,6 +244,23 @@ class SeguimientoOut(BaseModel):
     fecha_creacion: datetime
     fecha_actualizacion: datetime
     comentarios: List[ComentarioPublicoOut] = []
+
+
+class TicketKPIItem(BaseModel):
+    clave: str
+    cantidad: int
+
+
+class TicketKPIsOut(BaseModel):
+    desde: datetime
+    hasta: datetime
+    total: int
+    mtta_min: Optional[float]
+    mttr_min: Optional[float]
+    cumplimiento_sla_pct: Optional[float]
+    por_prioridad: List[TicketKPIItem]
+    por_estado: List[TicketKPIItem]
+    por_categoria: List[TicketKPIItem]
 
 
 class TokenFormularioOut(BaseModel):

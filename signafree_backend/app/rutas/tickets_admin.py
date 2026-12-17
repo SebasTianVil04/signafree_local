@@ -1,4 +1,6 @@
-from http.client import HTTPException
+from fastapi import HTTPException
+from datetime import datetime, timedelta
+from collections import Counter
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, Query
@@ -18,6 +20,8 @@ from app.esquemas.ticket_schemas import (
     TicketDetalleOut,
     TicketResumenOut,
     TipoTicket,
+    TicketKPIsOut,
+    TicketKPIItem,
 )
 from app.servicios.servicio_tickets import (
     ESTADOS_OCULTOS_AL_SOLICITANTE,
@@ -25,9 +29,54 @@ from app.servicios.servicio_tickets import (
     agregar_comentario,
     eliminar_ticket,
     obtener_ticket_o_404,
+    ticket_cumple_sla,
 )
 
 router = APIRouter(prefix="/admin/tickets", tags=["Tickets Admin"])
+
+
+@router.get("/kpis", response_model=TicketKPIsOut)
+def kpis_tickets(
+    desde: Optional[datetime] = None,
+    hasta: Optional[datetime] = None,
+    usuario_actual: Usuario = Depends(requiere_permiso("admin.tickets.gestionar")),
+    db: Session = Depends(obtener_bd),
+):
+    hasta = hasta or datetime.utcnow()
+    desde = desde or (hasta - timedelta(days=30))
+    consulta = db.query(TicketSoporte).filter(
+        TicketSoporte.fecha_creacion >= desde,
+        TicketSoporte.fecha_creacion <= hasta,
+    )
+    tickets = consulta.all()
+
+    tiempos_respuesta = [
+        (t.fecha_primera_respuesta - t.fecha_creacion).total_seconds() / 60
+        for t in tickets
+        if t.fecha_primera_respuesta is not None
+    ]
+    tiempos_resolucion = [
+        (t.fecha_resolucion - t.fecha_creacion).total_seconds() / 60
+        for t in tickets
+        if t.fecha_resolucion is not None
+    ]
+    resultados_sla = [resultado for t in tickets if (resultado := ticket_cumple_sla(t)) is not None]
+
+    def contar(campo: str):
+        contador = Counter(str(getattr(t, campo) or "sin_registrar") for t in tickets)
+        return [TicketKPIItem(clave=clave, cantidad=cantidad) for clave, cantidad in sorted(contador.items())]
+
+    return TicketKPIsOut(
+        desde=desde,
+        hasta=hasta,
+        total=len(tickets),
+        mtta_min=round(sum(tiempos_respuesta) / len(tiempos_respuesta), 2) if tiempos_respuesta else None,
+        mttr_min=round(sum(tiempos_resolucion) / len(tiempos_resolucion), 2) if tiempos_resolucion else None,
+        cumplimiento_sla_pct=round(100 * sum(resultados_sla) / len(resultados_sla), 2) if resultados_sla else None,
+        por_prioridad=contar("prioridad_p1p4"),
+        por_estado=contar("estado"),
+        por_categoria=contar("categoria_incidente"),
+    )
 
 
 @router.get("", response_model=List[TicketResumenOut])
@@ -91,6 +140,12 @@ def actualizar_ticket(
         estado=datos.estado,
         prioridad=datos.prioridad.value if datos.prioridad else None,
         asignado_a_id=datos.asignado_a_id,
+        impacto=datos.impacto.value if datos.impacto else None,
+        urgencia=datos.urgencia.value if datos.urgencia else None,
+        prioridad_p1p4=datos.prioridad_p1p4.value if datos.prioridad_p1p4 else None,
+        categoria_incidente=datos.categoria_incidente.value if datos.categoria_incidente else None,
+        fecha_escalamiento=datos.fecha_escalamiento,
+        nivel_escalamiento=datos.nivel_escalamiento,
     )
 
 
