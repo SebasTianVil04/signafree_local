@@ -24,7 +24,6 @@ class Usuario(AuditoriaMixin, Base):
     progresos_clase = relationship("ProgresoClase", back_populates="usuario", cascade="all, delete-orphan", foreign_keys="ProgresoClase.usuario_id")
     progresos_leccion = relationship("ProgresoLeccion", back_populates="usuario", cascade="all, delete-orphan", foreign_keys="ProgresoLeccion.usuario_id")
     resultados_examenes = relationship("ResultadoExamen", back_populates="usuario", cascade="all, delete-orphan", foreign_keys="ResultadoExamen.usuario_id")
-    entrenamientos = relationship("Entrenamiento", back_populates="usuario", cascade="all, delete-orphan", foreign_keys="Entrenamiento.usuario_id")
     tokens_recuperacion = relationship("TokenRecuperacion", back_populates="usuario", cascade="all, delete-orphan", foreign_keys="TokenRecuperacion.usuario_email")
     practicas = relationship("Practica", back_populates="usuario", cascade="all, delete-orphan", foreign_keys="Practica.usuario_id")
     sesiones_estudio = relationship("SesionEstudio", back_populates="usuario", cascade="all, delete-orphan", foreign_keys="SesionEstudio.usuario_id")

@@ -146,7 +146,7 @@ def crear_tablas():
         from app.modelos.progreso import ProgresoClase, ProgresoLeccion
         from app.modelos.practica import Practica
         from app.modelos.examen import Examen, PreguntaExamen, ResultadoExamen
-        from app.modelos.entrenamiento import Entrenamiento, ModeloIA
+        from app.modelos.entrenamiento import ModeloIA
         from app.modelos.estudio import SesionEstudio
         from app.modelos.dataset import CategoriaDataset, VideoDataset, CalibracionUsuario
         from app.modelos.tipo_categoria import TipoCategoria

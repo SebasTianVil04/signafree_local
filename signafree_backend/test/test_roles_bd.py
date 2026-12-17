@@ -8,7 +8,7 @@ from app.utilidades.base_datos import engine
 
 TABLAS_RLS = [
     "usuarios", "practicas", "progreso_lecciones", "progreso_clases",
-    "resultados_examenes", "entrenamientos", "calibraciones_usuario",
+    "resultados_examenes", "calibraciones_usuario",
     "sesiones_estudio", "videos_dataset",
 ]
 
