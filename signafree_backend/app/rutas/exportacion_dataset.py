@@ -17,7 +17,7 @@ from starlette.background import BackgroundTask
 from app.utilidades import archivos_firmados as firmas
 from app.utilidades.base_datos import obtener_bd
 from app.dependencias.permisos import requiere_permiso
-from app.modelos.dataset import CategoriaDataset, VideoDataset
+from app.modelos.dataset import CategoriaDataset, VideoDataset, EstadoVideo
 from app.modelos.usuario import Usuario
 from app.servicios.drive_service import (
     descargar_videos_temporalmente,
@@ -74,7 +74,7 @@ def exportar_dataset_zip(
 ):
     consulta = db.query(VideoDataset)
     if solo_aprobados:
-        consulta = consulta.filter(VideoDataset.aprobado == True)
+        consulta = consulta.filter(VideoDataset.estado == EstadoVideo.APROBADO)
     if categoria_id is not None:
         consulta = consulta.filter(VideoDataset.categoria_id == categoria_id)
     if sena:

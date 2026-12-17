@@ -15,7 +15,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status, 
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
-from sqlalchemy import func, case, and_
+from sqlalchemy import func, case
 from sqlalchemy.orm import Session, joinedload
 from pydantic import BaseModel, Field
 
@@ -27,7 +27,7 @@ from app.servicios.trazabilidad_entrenamiento import ModoEntrenamiento, resolver
 from ..utilidades.base_datos import obtener_bd
 from ..dependencias.permisos import requiere_permiso
 from ..modelos.usuario import Usuario
-from ..modelos.dataset import CategoriaDataset, VideoDataset
+from ..modelos.dataset import CategoriaDataset, VideoDataset, EstadoVideo
 from ..modelos.categoria import Categoria
 from ..modelos.tipo_categoria import TipoCategoria
 from ..esquemas.respuestas import RespuestaAPI, RespuestaLista
@@ -157,11 +157,11 @@ def _aplicar_filtro_estado(query, estado: Optional[str]):
     if not estado:
         return query
     if estado == 'aprobado':
-        return query.filter(VideoDataset.aprobado == True)
+        return query.filter(VideoDataset.estado == EstadoVideo.APROBADO)
     if estado == 'pendiente':
-        return query.filter(VideoDataset.aprobado == False, VideoDataset.rechazado == False)
+        return query.filter(VideoDataset.estado.in_((EstadoVideo.PENDIENTE, EstadoVideo.PROCESADO)))
     if estado == 'rechazado':
-        return query.filter(VideoDataset.rechazado == True)
+        return query.filter(VideoDataset.estado == EstadoVideo.RECHAZADO)
     raise HTTPException(
         status_code=status.HTTP_400_BAD_REQUEST,
         detail="Estado inválido. Use: 'aprobado', 'pendiente' o 'rechazado'"
@@ -331,7 +331,7 @@ async def listar_categorias_dataset(
             db.query(
                 VideoDataset.categoria_id,
                 func.count(VideoDataset.id),
-                func.coalesce(func.sum(case((VideoDataset.aprobado == True, 1), else_=0)), 0),
+                func.coalesce(func.sum(case((VideoDataset.estado == EstadoVideo.APROBADO, 1), else_=0)), 0),
                 func.coalesce(func.sum(VideoDataset.frames_extraidos), 0),
             )
             .group_by(VideoDataset.categoria_id)
@@ -483,7 +483,7 @@ async def generar_copias_aumentadas(
                 detail="Hay un entrenamiento en curso. Espera a que termine para generar copias"
             )
 
-        query = db.query(VideoDataset).filter(VideoDataset.aprobado == True)
+        query = db.query(VideoDataset).filter(VideoDataset.estado == EstadoVideo.APROBADO)
         if datos.categoria_ids:
             query = query.filter(VideoDataset.categoria_id.in_(datos.categoria_ids))
 
@@ -567,7 +567,7 @@ async def listar_videos_pendientes(
         query = db.query(VideoDataset).options(
             joinedload(VideoDataset.categoria),
             joinedload(VideoDataset.usuario)
-        ).filter(VideoDataset.aprobado == False)
+        ).filter(VideoDataset.estado != EstadoVideo.APROBADO)
         if categoria_id:
             query = query.filter(VideoDataset.categoria_id == categoria_id)
 
@@ -612,11 +612,9 @@ async def aprobar_video_dataset(
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Video no encontrado")
 
         if datos.aprobar:
-            video.aprobado = True
-            video.rechazado = False
-            video.fecha_aprobado = datetime.now(timezone.utc)
+            video.aprobar(datetime.now(timezone.utc))
         else:
-            video.aprobado = False
+            video.quitar_aprobacion()
 
         if datos.notas:
             video.notas = datos.notas
@@ -658,9 +656,7 @@ async def rechazar_video_dataset(
         if not video:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Video no encontrado")
 
-        video.rechazado = True
-        video.aprobado = False
-        video.fecha_rechazado = datetime.now(timezone.utc)
+        video.rechazar(datetime.now(timezone.utc))
 
         if notas:
             video.notas = notas[:1000]
@@ -696,7 +692,7 @@ async def eliminar_todos_videos_pendientes(
     usuario_actual: Usuario = Depends(requiere_permiso("dataset.videos.gestionar"))
 ):
     try:
-        videos = db.query(VideoDataset).filter(VideoDataset.aprobado == False).all()
+        videos = db.query(VideoDataset).filter(VideoDataset.estado != EstadoVideo.APROBADO).all()
         if not videos:
             return RespuestaAPI(exito=True, mensaje="No hay videos pendientes", datos={"total_eliminados": 0})
 
@@ -766,7 +762,7 @@ async def listar_videos_categoria(
             joinedload(VideoDataset.usuario)
         ).filter(VideoDataset.categoria_id == categoria_id)
         if solo_aprobados:
-            query = query.filter(VideoDataset.aprobado == True)
+            query = query.filter(VideoDataset.estado == EstadoVideo.APROBADO)
 
         videos = query.order_by(VideoDataset.sena, VideoDataset.fecha_subida).all()
 
@@ -809,11 +805,11 @@ async def listar_senas_dataset(
         query = db.query(
             sena_mayuscula,
             func.count(VideoDataset.id),
-            func.coalesce(func.sum(case((VideoDataset.aprobado == True, 1), else_=0)), 0),
+            func.coalesce(func.sum(case((VideoDataset.estado == EstadoVideo.APROBADO, 1), else_=0)), 0),
             func.coalesce(func.sum(case(
-                (and_(VideoDataset.aprobado == False, VideoDataset.rechazado == False), 1), else_=0
+                (VideoDataset.estado.in_((EstadoVideo.PENDIENTE, EstadoVideo.PROCESADO)), 1), else_=0
             )), 0),
-            func.coalesce(func.sum(case((VideoDataset.rechazado == True, 1), else_=0)), 0),
+            func.coalesce(func.sum(case((VideoDataset.estado == EstadoVideo.RECHAZADO, 1), else_=0)), 0),
         )
         query = _aplicar_filtros_video(query, categoria_id, None, estado)
 
@@ -983,13 +979,9 @@ async def aprobar_videos_masivamente(
 
         for v in videos:
             if datos.aprobar:
-                v.aprobado = True
-                v.rechazado = False
-                v.fecha_aprobado = ahora
+                v.aprobar(ahora)
             else:
-                v.aprobado = False
-                v.rechazado = True
-                v.fecha_rechazado = ahora
+                v.rechazar(ahora)
             if datos.notas:
                 v.notas = datos.notas
         db.commit()

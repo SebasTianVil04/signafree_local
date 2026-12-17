@@ -3,7 +3,7 @@ from pathlib import Path
 import numpy as np
 from sqlalchemy import text
 
-from app.modelos.dataset import VideoDataset
+from app.modelos.dataset import VideoDataset, EstadoVideo
 from app.servicios.extractor_secuencias import VERSION_SECUENCIAS
 from app.utilidades.base_datos import SessionLocal
 
@@ -27,7 +27,7 @@ def main():
     db = SessionLocal()
     try:
         db.execute(text("SET LOCAL ROLE rol_bd_admin"))
-        aprobados = db.query(VideoDataset).filter(VideoDataset.aprobado == True).all()
+        aprobados = db.query(VideoDataset).filter(VideoDataset.estado == EstadoVideo.APROBADO).all()
     finally:
         db.close()
 

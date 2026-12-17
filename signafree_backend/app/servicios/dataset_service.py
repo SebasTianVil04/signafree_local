@@ -16,7 +16,7 @@ from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 
-from ..modelos.dataset import CategoriaDataset, VideoDataset
+from ..modelos.dataset import CategoriaDataset, VideoDataset, EstadoVideo
 from ..servicios.config_tipo_senas import detectar_tipo_sena
 from ..servicios.drive_service import (
     subir_archivo_a_drive,
@@ -797,8 +797,11 @@ class DatasetService:
                 mano_detectada=mano_detectada,
                 frames_extraidos=keypoints_extraidos,
                 calidad_promedio=calidad_promedio,
-                procesado=extraccion_ok,
-                aprobado=aprobado,
+                estado=(
+                    EstadoVideo.APROBADO if aprobado
+                    else EstadoVideo.PROCESADO if extraccion_ok
+                    else EstadoVideo.PENDIENTE
+                ),
                 fecha_procesado=datetime.utcnow(),
                 notas=notas
             )
@@ -847,7 +850,7 @@ class DatasetService:
         db: Session,
         categoria_ids: Optional[List[int]] = None
     ) -> Tuple[np.ndarray, List[str]]:
-        query = db.query(VideoDataset).filter(VideoDataset.aprobado == True)
+        query = db.query(VideoDataset).filter(VideoDataset.estado == EstadoVideo.APROBADO)
 
         if categoria_ids:
             query = query.filter(VideoDataset.categoria_id.in_(categoria_ids))
@@ -889,7 +892,7 @@ class DatasetService:
         db: Session,
         categoria_ids: Optional[List[int]] = None
     ) -> Dict[str, List[str]]:
-        query = db.query(VideoDataset).filter(VideoDataset.aprobado == True)
+        query = db.query(VideoDataset).filter(VideoDataset.estado == EstadoVideo.APROBADO)
 
         if categoria_ids:
             query = query.filter(VideoDataset.categoria_id.in_(categoria_ids))
@@ -910,7 +913,7 @@ class DatasetService:
     def obtener_estadisticas_dataset(self, db: Session) -> Dict[str, Any]:
         try:
             total_videos = db.query(VideoDataset).count()
-            videos_aprobados = db.query(VideoDataset).filter(VideoDataset.aprobado == True).count()
+            videos_aprobados = db.query(VideoDataset).filter(VideoDataset.estado == EstadoVideo.APROBADO).count()
             total_frames = db.query(func.sum(VideoDataset.frames_extraidos)).scalar() or 0
 
             por_sena = db.query(
@@ -956,12 +959,11 @@ class DatasetService:
             if not video:
                 raise Exception("Video no encontrado")
 
-            video.aprobado = aprobar
-            video.fecha_aprobado = datetime.utcnow() if aprobar else None
-
             if aprobar:
-                video.rechazado = False
-                video.fecha_rechazado = None
+                video.aprobar(datetime.utcnow())
+            else:
+                video.quitar_aprobacion()
+                video.fecha_aprobado = None
 
             if notas is not None and hasattr(video, 'notas'):
                 video.notas = notas
@@ -1014,9 +1016,7 @@ class DatasetService:
             video.calidad_promedio = calidad_promedio
             video.fps = fps_real
             video.duracion_segundos = duracion_real
-            video.procesado = True
-            video.aprobado = aprobado
-            video.fecha_procesado = datetime.utcnow()
+            video.registrar_procesamiento(aprobado, datetime.utcnow())
             video.notas = f"Reprocesado: {keypoints_extraidos}/{self.num_frames} keypoints, Calidad: {calidad_promedio:.2f}, Mano: {video.mano_detectada}"
 
             if video.aprobado:
@@ -1047,13 +1047,10 @@ class DatasetService:
         if categoria_ids:
             query = query.filter(VideoDataset.categoria_id.in_(categoria_ids))
 
-        estados_incluidos = []
-        if incluir_aprobados:
-            estados_incluidos.append(True)
-        if incluir_no_aprobados:
-            estados_incluidos.append(False)
-        if estados_incluidos:
-            query = query.filter(VideoDataset.aprobado.in_(estados_incluidos))
+        if incluir_aprobados and not incluir_no_aprobados:
+            query = query.filter(VideoDataset.estado == EstadoVideo.APROBADO)
+        elif incluir_no_aprobados and not incluir_aprobados:
+            query = query.filter(VideoDataset.estado != EstadoVideo.APROBADO)
 
         videos = query.all()
 
@@ -1144,9 +1141,7 @@ class DatasetService:
                     video.calidad_promedio = calidad_promedio
                     video.fps = fps_real
                     video.duracion_segundos = duracion_real
-                    video.procesado = True
-                    video.aprobado = aprobado_nuevo
-                    video.fecha_procesado = datetime.utcnow()
+                    video.registrar_procesamiento(aprobado_nuevo, datetime.utcnow())
                     video.notas = (
                         f"Reprocesado (lote): {keypoints_extraidos}/{self.num_frames} "
                         f"keypoints, Calidad: {calidad_promedio:.2f}, Mano: {video.mano_detectada}"

@@ -4,7 +4,7 @@ import importlib
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 
 from app.utilidades.base_datos import SessionOwner
-from app.modelos.dataset import VideoDataset
+from app.modelos.dataset import VideoDataset, EstadoVideo
 
 MODULO = "app.servicios.servicio_entrenamiento"
 EPOCHS = 250
@@ -16,7 +16,7 @@ db = SessionOwner()
 try:
     categorias = sorted({
         c for (c,) in db.query(VideoDataset.categoria_id)
-        .filter(VideoDataset.aprobado == True).distinct().all()
+        .filter(VideoDataset.estado == EstadoVideo.APROBADO).distinct().all()
         if c is not None
     })
 finally:

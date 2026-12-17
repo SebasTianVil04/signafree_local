@@ -5,7 +5,7 @@ from pathlib import Path
 
 from sqlalchemy import text
 
-from app.modelos.dataset import VideoDataset
+from app.modelos.dataset import VideoDataset, EstadoVideo
 from app.utilidades.base_datos import SessionLocal
 
 DIRECTORIO = Path("archivos_subidos") / "secuencias_dataset"
@@ -19,7 +19,7 @@ def obtener_videos(categoria_ids):
         db.execute(text("SET LOCAL ROLE rol_bd_admin"))
         consulta = db.query(
             VideoDataset.id, VideoDataset.sena, VideoDataset.ruta_video, VideoDataset.drive_file_id
-        ).filter(VideoDataset.aprobado == True)
+        ).filter(VideoDataset.estado == EstadoVideo.APROBADO)
         if categoria_ids:
             consulta = consulta.filter(VideoDataset.categoria_id.in_(categoria_ids))
         return consulta.all()

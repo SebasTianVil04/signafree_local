@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 from sqlalchemy import text
 
-from app.modelos.dataset import VideoDataset
+from app.modelos.dataset import VideoDataset, EstadoVideo
 from app.servicios.extractor_secuencias import VERSION_SECUENCIAS
 from app.utilidades.base_datos import SessionLocal
 from app.utilidades.normalizar_manos import (
@@ -42,7 +42,7 @@ def obtener_videos(categoria_ids):
     db = SessionLocal()
     try:
         db.execute(text("SET LOCAL ROLE rol_bd_admin"))
-        consulta = db.query(VideoDataset.id, VideoDataset.sena).filter(VideoDataset.aprobado == True)
+        consulta = db.query(VideoDataset.id, VideoDataset.sena).filter(VideoDataset.estado == EstadoVideo.APROBADO)
         if categoria_ids:
             consulta = consulta.filter(VideoDataset.categoria_id.in_(categoria_ids))
         return consulta.all()

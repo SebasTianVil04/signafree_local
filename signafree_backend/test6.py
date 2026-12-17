@@ -9,7 +9,7 @@ from torch.utils.data import DataLoader
 from sklearn.model_selection import StratifiedShuffleSplit
 
 from app.utilidades.base_datos import SessionOwner
-from app.modelos.dataset import VideoDataset
+from app.modelos.dataset import VideoDataset, EstadoVideo
 from app.modelos.modelo_adaptativo import ModeloAdaptativoSenas
 from app.utilidades.normalizar_manos import normalizar_una_mano
 from app.servicios.config_tipo_senas import detectar_tipo_sena
@@ -29,7 +29,7 @@ carpeta = Path("archivos_subidos") / "secuencias_dataset"
 
 db = SessionOwner()
 try:
-    filas = db.query(VideoDataset.id, VideoDataset.sena).filter(VideoDataset.aprobado == True).all()
+    filas = db.query(VideoDataset.id, VideoDataset.sena).filter(VideoDataset.estado == EstadoVideo.APROBADO).all()
 finally:
     db.close()
 
