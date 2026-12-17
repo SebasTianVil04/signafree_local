@@ -6,7 +6,7 @@ from .clase import Clase
 from .practica import Practica
 from .progreso import ProgresoClase, ProgresoLeccion 
 from .examen import Examen, PreguntaExamen, ResultadoExamen
-from .entrenamiento import Entrenamiento, ModeloIA
+from .entrenamiento import ModeloIA
 from .token_recuperacion import TokenRecuperacion
 from .estudio import SesionEstudio
 from .dataset import CategoriaDataset, VideoDataset, CalibracionUsuario
@@ -26,7 +26,6 @@ __all__ = [
     "Examen",
     "PreguntaExamen",
     "ResultadoExamen",
-    "Entrenamiento",
     "ModeloIA",
     "TokenRecuperacion",
     "SesionEstudio",

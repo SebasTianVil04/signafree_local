@@ -1,35 +1,8 @@
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, Text, ForeignKey, JSON, Float
-from sqlalchemy.sql import func
+from sqlalchemy import Column, Integer, String, Boolean, DateTime, Text, JSON, Float
 from sqlalchemy.orm import relationship
 from ..utilidades.base_datos import Base
 from .mixins import AuditoriaMixin
 from .dataset import modelo_video_association
-
-
-class Entrenamiento(AuditoriaMixin, Base):
-    __tablename__ = "entrenamientos"
-
-    id = Column(Integer, primary_key=True, index=True)
-    usuario_id = Column(Integer, ForeignKey("usuarios.id"), nullable=False)
-
-    nombre_sena = Column(String(255), nullable=False)
-    descripcion = Column(Text, nullable=True)
-    categoria = Column(String(100), nullable=True)
-
-    imagen_url = Column(String(500), nullable=False)
-    puntos_mano = Column(JSON, nullable=True)
-
-    procesado = Column(Boolean, default=False)
-    aprobado = Column(Boolean, default=False)
-    usado_entrenamiento = Column(Boolean, default=False)
-
-    nombre_archivo = Column(String(500), nullable=False)
-    tamaño_archivo = Column(Integer, nullable=True)
-
-    fecha_procesado = Column(DateTime(timezone=True), nullable=True)
-    fecha_aprobado = Column(DateTime(timezone=True), nullable=True)
-
-    usuario = relationship("Usuario", back_populates="entrenamientos", foreign_keys=[usuario_id])
 
 
 class ModeloIA(AuditoriaMixin, Base):

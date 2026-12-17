@@ -97,7 +97,7 @@ GRANT UPDATE (
 ) ON usuarios TO rol_bd_usuario;
 
 GRANT SELECT, INSERT, UPDATE ON
-  practicas, progreso_lecciones, progreso_clases, entrenamientos,
+  practicas, progreso_lecciones, progreso_clases,
   calibraciones_usuario, sesiones_estudio, videos_dataset
 TO rol_bd_usuario;
 
@@ -155,7 +155,7 @@ DECLARE
 BEGIN
   FOREACH t IN ARRAY ARRAY[
     'usuarios', 'practicas', 'progreso_lecciones', 'progreso_clases',
-    'resultados_examenes', 'entrenamientos', 'calibraciones_usuario',
+    'resultados_examenes', 'calibraciones_usuario',
     'sesiones_estudio', 'videos_dataset', 'tickets_soporte', 'tickets_comentarios'
   ]
   LOOP
@@ -167,7 +167,7 @@ BEGIN
   END LOOP;
 
   FOREACH t IN ARRAY ARRAY[
-    'practicas', 'resultados_examenes', 'entrenamientos',
+    'practicas', 'resultados_examenes',
     'calibraciones_usuario', 'sesiones_estudio', 'videos_dataset',
     'progreso_lecciones', 'progreso_clases'
   ]
@@ -250,7 +250,6 @@ AS $$
     ('admin.dashboard.ver', 'resultados_examenes', 'SELECT'),
     ('admin.dashboard.ver', 'sesiones_estudio', 'SELECT'),
     ('admin.dashboard.ver', 'videos_dataset', 'SELECT'),
-    ('admin.dashboard.ver', 'entrenamientos', 'SELECT'),
     ('admin.dashboard.ver', 'modelos_ia', 'SELECT'),
     ('admin.examenes.gestionar', 'examenes', 'SELECT,INSERT,UPDATE,DELETE'),
     ('admin.examenes.gestionar', 'preguntas_examen', 'SELECT,INSERT,UPDATE,DELETE'),
@@ -283,12 +282,10 @@ AS $$
     ('admin.usuarios.eliminar', 'progreso_clases', 'SELECT,DELETE'),
     ('admin.usuarios.eliminar', 'progreso_lecciones', 'SELECT,DELETE'),
     ('admin.usuarios.eliminar', 'resultados_examenes', 'SELECT,DELETE'),
-    ('admin.usuarios.eliminar', 'entrenamientos', 'SELECT,DELETE'),
     ('admin.usuarios.eliminar', 'practicas', 'SELECT,DELETE'),
     ('admin.usuarios.eliminar', 'sesiones_estudio', 'SELECT,DELETE'),
     ('admin.usuarios.eliminar', 'calibraciones_usuario', 'SELECT,DELETE'),
     ('admin.archivos.limpiar', 'videos_dataset', 'SELECT'),
-    ('admin.archivos.limpiar', 'entrenamientos', 'SELECT'),
     ('admin.archivos.limpiar', 'practicas', 'SELECT'),
     ('categorias.gestionar_senas', 'senas_categoria', 'SELECT,INSERT,UPDATE,DELETE'),
     ('clases.crear', 'clases', 'SELECT,INSERT'),
@@ -319,7 +316,7 @@ DECLARE
   v_rol_bd text;
   v_tablas_rls text[] := ARRAY[
     'usuarios', 'practicas', 'progreso_lecciones', 'progreso_clases',
-    'resultados_examenes', 'entrenamientos', 'calibraciones_usuario',
+    'resultados_examenes', 'calibraciones_usuario',
     'sesiones_estudio', 'videos_dataset', 'tickets_soporte', 'tickets_comentarios'
   ];
   v_cmd text;
