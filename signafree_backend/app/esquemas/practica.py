@@ -2,17 +2,6 @@ from pydantic import BaseModel, field_validator
 from typing import Optional, Dict, Any
 from datetime import datetime
 
-class PracticaBase(BaseModel):
-    leccion_id: int
-    sena_esperada: str
-    precision: float
-    puntos_ganados: int
-    tiempo_empleado: Optional[int] = None
-    sena_detectada: Optional[str] = None
-    confianza: Optional[float] = None
-    puntos_mano_detectados: Optional[Dict[str, Any]] = None
-    imagen_capturada: Optional[str] = None
-
 class PracticaCrear(BaseModel):
     leccion_id: int
     sena_detectada: str

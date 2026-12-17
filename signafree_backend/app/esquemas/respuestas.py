@@ -49,11 +49,3 @@ class RespuestaPractica(BaseModel):
     nueva_mejor_marca: bool
     progreso_actualizado: Optional[Dict[str, Any]] = None
 
-class RespuestaReconocimiento(BaseModel):
-    """Respuesta del sistema de reconocimiento"""
-    sena_detectada: str
-    confianza: float
-    es_correcta: bool
-    precision: float
-    mensaje: str
-    puntos_mano: Optional[Dict[str, Any]] = None

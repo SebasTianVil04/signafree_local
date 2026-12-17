@@ -51,25 +51,3 @@ class EstadisticasUsuario(BaseModel):
     class Config:
         from_attributes = True
 
-class EstadisticasCategoria(BaseModel):
-    """Estadísticas por categoría"""
-    categoria_id: int
-    categoria_nombre: str
-    total_lecciones: int
-    lecciones_completadas: int
-    porcentaje_completado: float
-    precision_promedio: float
-    puntos_ganados: int
-    tiempo_invertido: int
-    
-class EstadisticasGlobales(BaseModel):
-    """Estadísticas del sistema completo"""
-    total_usuarios: int
-    usuarios_activos: int
-    total_lecciones: int
-    total_categorias: int
-    total_examenes: int
-    total_practicas: int
-    precision_promedio_global: float
-    categoria_mas_popular: Optional[str] = None
-    leccion_mas_practicada: Optional[str] = None

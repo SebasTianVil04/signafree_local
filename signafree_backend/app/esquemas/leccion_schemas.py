@@ -64,10 +64,6 @@ class LeccionRespuesta(LeccionBase):
     class Config:
         from_attributes = True
 
-class LeccionConProgreso(LeccionRespuesta):
-    progreso_usuario: Optional['ProgresoLeccionRespuesta'] = None
-    clases_con_progreso: Optional[List['ClaseConProgreso']] = None
-
 class TipoExamen(str, Enum):
     NIVEL = "nivel"
     FINAL = "final"
@@ -107,16 +103,6 @@ class ExamenRespuesta(ExamenBase):
     disponible: bool = False
     completado: bool = False
     mejor_calificacion: Optional[float] = None
-    
-    class Config:
-        from_attributes = True
-
-class ProgresoExamen(BaseModel):
-    examen_id: int
-    completado: bool = False
-    mejor_calificacion: float = 0.0
-    intentos_realizados: int = 0
-    ultimo_intento: Optional[datetime] = None
     
     class Config:
         from_attributes = True
