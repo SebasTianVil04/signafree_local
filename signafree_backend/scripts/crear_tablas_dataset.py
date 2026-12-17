@@ -32,19 +32,16 @@ def inicializar_tipos_categoria(db):
         {
             "valor": "abecedario",
             "etiqueta": "Abecedario",
-            "icono": "🔤",
             "color": "#3B82F6"
         },
         {
             "valor": "numeros",
             "etiqueta": "Números",
-            "icono": "🔢",
             "color": "#10B981"
         },
         {
             "valor": "saludos",
             "etiqueta": "Saludos",
-            "icono": "👋",
             "color": "#F59E0B"
         }
     ]
@@ -80,7 +77,6 @@ def inicializar_categorias(db, tipos_creados):
             "nombre": "Abecedario",
             "tipo_valor": "abecedario",
             "descripcion": "Aprende las letras del abecedario en Lengua de Señas Peruana",
-            "icono": "🔤",
             "color": "#3B82F6",
             "orden": 1,
             "nivel_requerido": 1,
@@ -90,7 +86,6 @@ def inicializar_categorias(db, tipos_creados):
             "nombre": "Números",
             "tipo_valor": "numeros",
             "descripcion": "Aprende los números del 0 al 9 en Lengua de Señas Peruana",
-            "icono": "🔢",
             "color": "#10B981",
             "orden": 2,
             "nivel_requerido": 1,
@@ -100,7 +95,6 @@ def inicializar_categorias(db, tipos_creados):
             "nombre": "Saludos",
             "tipo_valor": "saludos",
             "descripcion": "Aprende saludos y despedidas básicas en Lengua de Señas Peruana",
-            "icono": "👋",
             "color": "#F59E0B",
             "orden": 3,
             "nivel_requerido": 1,
