@@ -26,17 +26,16 @@ class RespuestaError(BaseModel):
     detalles: Optional[Dict[str, Any]] = None
 
 class RespuestaProgresoUsuario(BaseModel):
-    """Respuesta del progreso del usuario"""
+    """Respuesta específica para el progreso del usuario"""
     nivel_actual: int
     lecciones_completadas: int
     total_lecciones: int
     puntos_totales: int
     porcentaje_progreso: float
-    estrellas_doradas: int
-    racha_actual: int
-    ultima_leccion: Optional[Dict[str, Any]] = None
-    proxima_leccion: Optional[Dict[str, Any]] = None
-    categorias_progreso: Optional[List[Dict[str, Any]]] = None
+    ultima_leccion: Optional[str] = None
+    proxima_leccion: Optional[str] = None
+
+
 
 class RespuestaPractica(BaseModel):
     """Respuesta después de una práctica"""

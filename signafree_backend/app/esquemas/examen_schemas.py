@@ -84,3 +84,30 @@ class ResultadoExamenRespuesta(BaseModel):
     
     class Config:
         from_attributes = True
+
+
+class ExamenAdminCrear(BaseModel):
+    titulo: str
+    descripcion: Optional[str] = None
+    tipo: str = 'nivel'
+    nivel: Optional[int] = None
+    leccion_id: int
+    orden: Optional[int] = 1
+    clases_requeridas: Optional[int] = 0
+    requiere_todas_clases: Optional[bool] = False
+    tiempo_limite: Optional[int] = None
+    puntuacion_minima: float = 70.0
+
+
+class ExamenAdminActualizar(BaseModel):
+    titulo: Optional[str] = None
+    descripcion: Optional[str] = None
+    tipo: Optional[str] = None
+    nivel: Optional[int] = None
+    leccion_id: Optional[int] = None
+    orden: Optional[int] = None
+    clases_requeridas: Optional[int] = None
+    requiere_todas_clases: Optional[bool] = None
+    tiempo_limite: Optional[int] = None
+    puntuacion_minima: Optional[float] = None
+    activo: Optional[bool] = None

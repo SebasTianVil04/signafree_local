@@ -33,7 +33,7 @@ from app.servicios.dataset_service import dataset_service
 from app.servicios.archivos import archivo_service
 from app.servicios.trazabilidad_entrenamiento import ModoEntrenamiento, resolver_modo, slug
 from app.esquemas.usuario_schemas import UsuarioRespuesta, EstadisticasUsuario
-from app.esquemas.respuesta_schemas import RespuestaAPI
+from app.esquemas.respuestas import RespuestaAPI
 
 
 logger = logging.getLogger(__name__)

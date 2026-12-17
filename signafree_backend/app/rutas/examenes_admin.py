@@ -11,39 +11,13 @@ from ..dependencias.permisos import requiere_permiso
 from ..modelos.examen import Examen, PreguntaExamen, ResultadoExamen
 from ..modelos.usuario import Usuario
 from ..modelos.leccion import Leccion
-from ..esquemas.respuesta_schemas import RespuestaAPI, RespuestaLista
+from ..esquemas.examen_schemas import ExamenAdminActualizar, ExamenAdminCrear
+from ..esquemas.respuestas import RespuestaAPI, RespuestaLista
 
 router = APIRouter(prefix="", tags=["Admin - Exámenes"])
 logger = logging.getLogger(__name__)
 
 PERMISO_ADMIN_EXAMENES = "admin.examenes.gestionar"
-
-
-class ExamenCrear(BaseModel):
-    titulo: str
-    descripcion: Optional[str] = None
-    tipo: str = 'nivel'
-    nivel: Optional[int] = None
-    leccion_id: int
-    orden: Optional[int] = 1
-    clases_requeridas: Optional[int] = 0
-    requiere_todas_clases: Optional[bool] = False
-    tiempo_limite: Optional[int] = None
-    puntuacion_minima: float = 70.0
-
-
-class ExamenActualizar(BaseModel):
-    titulo: Optional[str] = None
-    descripcion: Optional[str] = None
-    tipo: Optional[str] = None
-    nivel: Optional[int] = None
-    leccion_id: Optional[int] = None
-    orden: Optional[int] = None
-    clases_requeridas: Optional[int] = None
-    requiere_todas_clases: Optional[bool] = None
-    tiempo_limite: Optional[int] = None
-    puntuacion_minima: Optional[float] = None
-    activo: Optional[bool] = None
 
 
 class PreguntaCrear(BaseModel):
@@ -71,7 +45,7 @@ class PreguntaActualizar(BaseModel):
 
 @router.post("", response_model=RespuestaAPI)
 async def crear_examen(
-    examen: ExamenCrear,
+    examen: ExamenAdminCrear,
     db: Session = Depends(obtener_bd),
     admin: Usuario = Depends(requiere_permiso(PERMISO_ADMIN_EXAMENES))
 ):
@@ -244,7 +218,7 @@ async def obtener_examen_admin(
 @router.put("/{examen_id}", response_model=RespuestaAPI)
 async def actualizar_examen(
     examen_id: int,
-    datos: ExamenActualizar,
+    datos: ExamenAdminActualizar,
     db: Session = Depends(obtener_bd),
     admin: Usuario = Depends(requiere_permiso(PERMISO_ADMIN_EXAMENES))
 ):

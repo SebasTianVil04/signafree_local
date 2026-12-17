@@ -15,7 +15,7 @@ from ..esquemas.examen_schemas import (
     ResultadoExamenCrear,
     ResultadoExamenRespuesta
 )
-from ..esquemas.respuesta_schemas import RespuestaAPI, RespuestaLista
+from ..esquemas.respuestas import RespuestaAPI, RespuestaLista
 
 router = APIRouter(prefix="/examenes", tags=["Exámenes"])
 

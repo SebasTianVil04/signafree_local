@@ -5,7 +5,8 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from ..dependencias.permisos import requiere_permiso
-from ..esquemas.leccion_schemas import LeccionActualizar, LeccionCrear, RespuestaAPI, RespuestaLista
+from ..esquemas.leccion_schemas import LeccionActualizar, LeccionCrear
+from ..esquemas.respuestas import RespuestaAPI, RespuestaLista
 from ..modelos.categoria import Categoria
 from ..modelos.clase import Clase
 from ..modelos.examen import Examen, ResultadoExamen
