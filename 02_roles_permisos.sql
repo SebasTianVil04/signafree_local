@@ -83,7 +83,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON sesiones_usuario, tokens_recuperacion TO
 
 GRANT SELECT ON
   roles, permisos, rol_permisos, tipos_categoria, modelos_ia, categorias,
-  lecciones, clases, examenes, preguntas_examen, categorias_dataset,
+  lecciones, clases, examenes, preguntas_examen, opciones_pregunta, categorias_dataset,
   senas_categoria, menu_items
 TO rol_bd_usuario;
 
@@ -108,6 +108,7 @@ GRANT SELECT, INSERT ON tickets_comentarios TO rol_bd_usuario;
 GRANT SELECT, INSERT ON tickets_soporte TO rol_bd_auth;
 GRANT SELECT ON tickets_comentarios TO rol_bd_auth;
 GRANT SELECT, INSERT ON resultados_examenes TO rol_bd_usuario;
+GRANT SELECT, INSERT ON respuestas_examen TO rol_bd_usuario;
 
 CREATE OR REPLACE FUNCTION public.tickets_asignar_codigo()
 RETURNS trigger
@@ -155,7 +156,7 @@ DECLARE
 BEGIN
   FOREACH t IN ARRAY ARRAY[
     'usuarios', 'practicas', 'progreso_lecciones', 'progreso_clases',
-    'resultados_examenes', 'calibraciones_usuario',
+    'resultados_examenes', 'respuestas_examen', 'calibraciones_usuario',
     'sesiones_estudio', 'videos_dataset', 'tickets_soporte', 'tickets_comentarios'
   ]
   LOOP
@@ -186,6 +187,18 @@ BEGIN
   END LOOP;
 END
 $$;
+
+DROP POLICY IF EXISTS p_respuestas_propias ON public.respuestas_examen;
+CREATE POLICY p_respuestas_propias ON public.respuestas_examen
+  FOR ALL TO rol_bd_usuario
+  USING (EXISTS (
+    SELECT 1 FROM public.resultados_examenes r
+    WHERE r.id = respuestas_examen.resultado_id
+      AND r.usuario_id = public.app_usuario_id()))
+  WITH CHECK (EXISTS (
+    SELECT 1 FROM public.resultados_examenes r
+    WHERE r.id = respuestas_examen.resultado_id
+      AND r.usuario_id = public.app_usuario_id()));
 
 DROP POLICY IF EXISTS p_tickets_propios ON public.tickets_soporte;
 CREATE POLICY p_tickets_propios ON public.tickets_soporte
@@ -248,12 +261,15 @@ AS $$
     ('admin.dashboard.ver', 'progreso_lecciones', 'SELECT'),
     ('admin.dashboard.ver', 'progreso_clases', 'SELECT'),
     ('admin.dashboard.ver', 'resultados_examenes', 'SELECT'),
+    ('admin.dashboard.ver', 'respuestas_examen', 'SELECT'),
     ('admin.dashboard.ver', 'sesiones_estudio', 'SELECT'),
     ('admin.dashboard.ver', 'videos_dataset', 'SELECT'),
     ('admin.dashboard.ver', 'modelos_ia', 'SELECT'),
     ('admin.examenes.gestionar', 'examenes', 'SELECT,INSERT,UPDATE,DELETE'),
     ('admin.examenes.gestionar', 'preguntas_examen', 'SELECT,INSERT,UPDATE,DELETE'),
+    ('admin.examenes.gestionar', 'opciones_pregunta', 'SELECT,INSERT,UPDATE,DELETE'),
     ('admin.examenes.gestionar', 'resultados_examenes', 'SELECT'),
+    ('admin.examenes.gestionar', 'respuestas_examen', 'SELECT'),
     ('admin.lecciones.gestionar', 'lecciones', 'SELECT,INSERT,UPDATE,DELETE'),
     ('admin.menu.gestionar', 'menu_items', 'SELECT,INSERT,UPDATE,DELETE'),
     ('admin.reportes.ver', 'usuarios', 'SELECT'),
@@ -261,6 +277,7 @@ AS $$
     ('admin.reportes.ver', 'progreso_lecciones', 'SELECT'),
     ('admin.reportes.ver', 'progreso_clases', 'SELECT'),
     ('admin.reportes.ver', 'resultados_examenes', 'SELECT'),
+    ('admin.reportes.ver', 'respuestas_examen', 'SELECT'),
     ('admin.reportes.ver', 'sesiones_estudio', 'SELECT'),
     ('admin.roles.gestionar', 'roles', 'SELECT,INSERT,UPDATE,DELETE'),
     ('admin.roles.gestionar', 'permisos', 'SELECT,INSERT,UPDATE,DELETE'),
@@ -272,6 +289,7 @@ AS $$
     ('admin.usuarios.ver_estadisticas', 'progreso_lecciones', 'SELECT'),
     ('admin.usuarios.ver_estadisticas', 'progreso_clases', 'SELECT'),
     ('admin.usuarios.ver_estadisticas', 'resultados_examenes', 'SELECT'),
+    ('admin.usuarios.ver_estadisticas', 'respuestas_examen', 'SELECT'),
     ('admin.usuarios.ver_estadisticas', 'sesiones_estudio', 'SELECT'),
     ('admin.usuarios.editar', 'usuarios', 'SELECT,UPDATE'),
     ('admin.usuarios.cambiar_estado', 'usuarios', 'SELECT,UPDATE'),
@@ -282,6 +300,7 @@ AS $$
     ('admin.usuarios.eliminar', 'progreso_clases', 'SELECT,DELETE'),
     ('admin.usuarios.eliminar', 'progreso_lecciones', 'SELECT,DELETE'),
     ('admin.usuarios.eliminar', 'resultados_examenes', 'SELECT,DELETE'),
+    ('admin.usuarios.eliminar', 'respuestas_examen', 'SELECT,DELETE'),
     ('admin.usuarios.eliminar', 'practicas', 'SELECT,DELETE'),
     ('admin.usuarios.eliminar', 'sesiones_estudio', 'SELECT,DELETE'),
     ('admin.usuarios.eliminar', 'calibraciones_usuario', 'SELECT,DELETE'),
