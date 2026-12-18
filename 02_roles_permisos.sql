@@ -82,7 +82,7 @@ GRANT SELECT, INSERT, UPDATE ON usuarios TO rol_bd_auth;
 GRANT SELECT, INSERT, UPDATE, DELETE ON sesiones_usuario, tokens_recuperacion TO rol_bd_auth;
 
 GRANT SELECT ON
-  roles, permisos, rol_permisos, tipos_categoria, modelos_ia, categorias,
+  roles, permisos, rol_permisos, tipos_categoria, modelos_ia, modelo_clases_categoria, categorias,
   lecciones, clases, examenes, preguntas_examen, opciones_pregunta, categorias_dataset,
   senas_categoria, menu_items
 TO rol_bd_usuario;
@@ -265,6 +265,7 @@ AS $$
     ('admin.dashboard.ver', 'sesiones_estudio', 'SELECT'),
     ('admin.dashboard.ver', 'videos_dataset', 'SELECT'),
     ('admin.dashboard.ver', 'modelos_ia', 'SELECT'),
+    ('admin.dashboard.ver', 'modelo_clases_categoria', 'SELECT'),
     ('admin.examenes.gestionar', 'examenes', 'SELECT,INSERT,UPDATE,DELETE'),
     ('admin.examenes.gestionar', 'preguntas_examen', 'SELECT,INSERT,UPDATE,DELETE'),
     ('admin.examenes.gestionar', 'opciones_pregunta', 'SELECT,INSERT,UPDATE,DELETE'),
@@ -315,6 +316,7 @@ AS $$
     ('dataset.ver', 'categorias_dataset', 'SELECT'),
     ('dataset.videos.gestionar', 'videos_dataset', 'SELECT,INSERT,UPDATE,DELETE'),
     ('modelos.gestionar', 'modelos_ia', 'SELECT,INSERT,UPDATE,DELETE'),
+    ('modelos.gestionar', 'modelo_clases_categoria', 'SELECT,INSERT,UPDATE,DELETE'),
     ('modelos.gestionar', 'modelo_video_entrenamiento', 'SELECT,INSERT,UPDATE,DELETE'),
     ('modelos.gestionar', 'videos_dataset', 'SELECT'),
     ('tipos_categoria.gestionar', 'tipos_categoria', 'SELECT,INSERT,UPDATE,DELETE'),

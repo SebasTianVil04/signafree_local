@@ -40,7 +40,7 @@ def _obtener_modelo_para_categoria(db: Session, categoria_dataset_id: int):
             if modelo:
                 return modelo, cat_ds, "modelo_ia_id"
 
-    modelos = db.query(ModeloIA).filter(ModeloIA.clases_por_categoria.isnot(None)).all()
+    modelos = db.query(ModeloIA).filter(ModeloIA.clases_cat_rel.any()).all()
     for modelo in modelos:
         mapa = _parsear_mapa(modelo)
         if mapa and str(categoria_dataset_id) in mapa:

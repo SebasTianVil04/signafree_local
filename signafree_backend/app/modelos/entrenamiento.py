@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, Text, JSON, Float
+from sqlalchemy import Column, Integer, String, Boolean, DateTime, Text, Float, ForeignKey, UniqueConstraint
 from sqlalchemy.orm import relationship
 from ..utilidades.base_datos import Base
 from .mixins import AuditoriaMixin
@@ -26,7 +26,6 @@ class ModeloIA(AuditoriaMixin, Base):
 
     num_clases = Column(Integer, nullable=True)
     clases_json = Column(Text, nullable=True)
-    clases_por_categoria = Column(JSON, nullable=True)
     total_imagenes = Column(Integer, nullable=True)
     epocas_entrenamiento = Column(Integer, nullable=True)
 
@@ -57,6 +56,31 @@ class ModeloIA(AuditoriaMixin, Base):
         secondary=modelo_video_association,
         back_populates="modelos_entrenados"
     )
+
+    clases_cat_rel = relationship(
+        "ModeloClaseCategoria", back_populates="modelo",
+        cascade="all, delete-orphan", order_by="ModeloClaseCategoria.orden",
+    )
+
+    @property
+    def clases_por_categoria(self):
+        """Diccionario categoria -> [clases] (None si no hay datos)."""
+        if not self.clases_cat_rel:
+            return None
+        mapa = {}
+        for fila in self.clases_cat_rel:
+            mapa.setdefault(fila.categoria, []).append(fila.clase)
+        return mapa
+
+    @clases_por_categoria.setter
+    def clases_por_categoria(self, valor):
+        filas = []
+        orden = 0
+        for categoria, clases in (valor or {}).items():
+            for clase in (clases or []):
+                filas.append(ModeloClaseCategoria(categoria=str(categoria), clase=str(clase), orden=orden))
+                orden += 1
+        self.clases_cat_rel = filas
 
     @property
     def clases(self):
@@ -106,3 +130,19 @@ class ModeloIA(AuditoriaMixin, Base):
     @property
     def num_categorias_vinculadas(self):
         return len(self.categorias_asignadas) if hasattr(self, 'categorias_asignadas') else 0
+
+
+class ModeloClaseCategoria(Base):
+    __tablename__ = "modelo_clases_categoria"
+    __table_args__ = (
+        UniqueConstraint("modelo_id", "categoria", "clase", name="uq_modelo_clases_categoria"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    modelo_id = Column(Integer, ForeignKey("modelos_ia.id", ondelete="CASCADE"),
+                       nullable=False, index=True)
+    categoria = Column(String(100), nullable=False)
+    clase = Column(String(100), nullable=False)
+    orden = Column(Integer, nullable=False, default=0)
+
+    modelo = relationship("ModeloIA", back_populates="clases_cat_rel")
