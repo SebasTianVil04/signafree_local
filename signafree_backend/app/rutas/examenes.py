@@ -9,7 +9,7 @@ from app.modelos.progreso import ProgresoClase
 from ..utilidades.base_datos import obtener_bd
 from ..utilidades.seguridad import obtener_usuario_actual
 from ..modelos.usuario import Usuario
-from ..modelos.examen import Examen, PreguntaExamen, ResultadoExamen
+from ..modelos.examen import Examen, PreguntaExamen, ResultadoExamen, RespuestaExamen
 from ..esquemas.examen_schemas import (
     ExamenRespuesta,
     ResultadoExamenCrear,
@@ -390,7 +390,7 @@ async def presentar_examen(
 
         puntuacion_obtenida = 0
         puntuacion_maxima = sum(pregunta.puntos for pregunta in preguntas)
-        respuestas_detalladas = {}
+        detalles = []
 
         for pregunta in preguntas:
             pregunta_id_str = str(pregunta.id)
@@ -420,13 +420,14 @@ async def presentar_examen(
             puntos_pregunta = pregunta.puntos if es_correcta else 0
             puntuacion_obtenida += puntos_pregunta
 
-            respuestas_detalladas[pregunta_id_str] = {
-                "respuesta_usuario": respuesta_usuario,
-                "respuesta_correcta": pregunta.respuesta_correcta or pregunta.sena_esperada,
-                "es_correcta": es_correcta,
-                "puntos_obtenidos": puntos_pregunta,
-                "puntos_maximos": pregunta.puntos
-            }
+            detalles.append(RespuestaExamen(
+                pregunta_id=pregunta.id,
+                respuesta_usuario=None if respuesta_usuario is None else str(respuesta_usuario),
+                respuesta_correcta=pregunta.respuesta_correcta or pregunta.sena_esperada,
+                es_correcta=es_correcta,
+                puntos_obtenidos=puntos_pregunta,
+                puntos_maximos=pregunta.puntos or 0,
+            ))
 
         porcentaje = (puntuacion_obtenida / puntuacion_maxima * 100) if puntuacion_maxima > 0 else 0
         aprobado = porcentaje >= examen.puntuacion_minima
@@ -439,7 +440,7 @@ async def presentar_examen(
             porcentaje=porcentaje,
             aprobado=aprobado,
             tiempo_empleado=tiempo_empleado,
-            respuestas=respuestas_detalladas,
+            detalle_respuestas=detalles,
             fecha_inicio=datetime.utcnow(),
             fecha_finalizacion=datetime.utcnow()
         )
@@ -460,7 +461,7 @@ async def presentar_examen(
                 "puntuacion_minima": examen.puntuacion_minima,
                 "aprobado": aprobado,
                 "tiempo_empleado": tiempo_empleado,
-                "respuestas_correctas": sum(1 for r in respuestas_detalladas.values() if r["es_correcta"]),
+                "respuestas_correctas": sum(1 for d in detalles if d.es_correcta),
                 "total_preguntas": len(preguntas),
                 "fecha_finalizacion": resultado.fecha_finalizacion
             }
@@ -507,8 +508,8 @@ async def obtener_resultados_examen(
                 "aprobado": resultado.aprobado,
                 "tiempo_empleado": resultado.tiempo_empleado,
                 "fecha_finalizacion": resultado.fecha_finalizacion,
-                "respuestas_correctas": sum(1 for r in resultado.respuestas.values() if r.get("es_correcta", False)) if resultado.respuestas else 0,
-                "total_preguntas": len(resultado.respuestas) if resultado.respuestas else 0
+                "respuestas_correctas": sum(1 for d in resultado.detalle_respuestas if d.es_correcta),
+                "total_preguntas": len(resultado.detalle_respuestas)
             }
             resultados_data.append(resultado_info)
 
