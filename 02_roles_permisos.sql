@@ -109,6 +109,7 @@ GRANT SELECT, INSERT ON tickets_soporte TO rol_bd_auth;
 GRANT SELECT ON tickets_comentarios TO rol_bd_auth;
 GRANT SELECT, INSERT ON resultados_examenes TO rol_bd_usuario;
 GRANT SELECT, INSERT ON respuestas_examen TO rol_bd_usuario;
+GRANT SELECT ON canary_deployment TO rol_bd_usuario;
 
 CREATE OR REPLACE FUNCTION public.tickets_asignar_codigo()
 RETURNS trigger
