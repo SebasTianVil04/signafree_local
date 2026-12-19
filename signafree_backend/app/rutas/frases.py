@@ -145,6 +145,11 @@ def reconocer_deletreo(
                 db, modelo_id_forzado, permitir_inactivo=False
             )
         else:
+            if not solicitud.categoria_id:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Falta categoria_id: selecciona una categoría antes de reconocer."
+                )
             reconocedor, modelo_id = obtener_reconocedor(db, solicitud.categoria_id)
     except HTTPException:
         raise
