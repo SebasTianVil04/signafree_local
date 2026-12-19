@@ -3,7 +3,6 @@ export interface Categoria {
   nombre: string;
   tipo: string;
   descripcion?: string;
-  icono?: string;
   color?: string;
   orden: number;
   nivel_requerido: number;

@@ -77,7 +77,6 @@ import { ClasesService } from './servicios/clase.service';
 import { LeccionesService } from './servicios/lecciones.service';
 import { NotificacionesService } from './servicios/notificaciones.service';
 import { BrowserModule } from '@angular/platform-browser';
-import { IconPickerComponent } from './componentes/icon-picker/icon-picker.component';
 import { GestionMenuComponent } from './paginas/admin/gestion-menu/gestion-menu.component';
 
 @NgModule({
@@ -126,7 +125,6 @@ import { GestionMenuComponent } from './paginas/admin/gestion-menu/gestion-menu.
     GestionCategoriasComponent,
     CapturaUnificadaComponent,
     CamaraReconocimientoExamenComponent,
-    IconPickerComponent,
     GestionRolesComponent,
     GestionMenuComponent,
     TienePermisoDirective

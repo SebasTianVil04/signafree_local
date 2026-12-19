@@ -116,7 +116,6 @@
     <article *ngFor="let categoria of categoriasFiltradas" class="categoria-card" [class.inactiva]="!categoria.activa">
       <header class="categoria-card-cabecera" [style.background-color]="categoria.color">
         <div class="categoria-cabecera-info">
-          <i [class]="obtenerClaseIcono(categoria.icono) + ' categoria-icono'" aria-hidden="true"></i>
           <div class="categoria-badges">
             <span class="insignia insignia--sobre-color">Nivel {{ categoria.nivel_requerido }}</span>
             <span class="insignia insignia--sobre-color">Orden {{ categoria.orden }}</span>
@@ -208,9 +207,6 @@
               [class.seleccionado]="f['tipo_id'].value === tipo.id"
               (click)="seleccionarTipoCategoria(tipo.id)"
               [attr.aria-pressed]="f['tipo_id'].value === tipo.id">
-              <span class="tipo-opcion-icono" [style.background-color]="tipo.color">
-                <i [class]="obtenerClaseIcono(tipo.icono)" aria-hidden="true"></i>
-              </span>
               <span class="tipo-nombre">{{ tipo.etiqueta }}</span>
               <i class="bi bi-check-circle-fill check-icon" aria-hidden="true"></i>
             </button>
@@ -259,13 +255,6 @@
             </div>
 
             <div class="rejilla-doble">
-              <div class="campo-grupo">
-                <span class="etiqueta">Icono *</span>
-                <app-icon-picker [iconoSeleccionado]="ft['icono'].value"
-                  (iconoSeleccionadoChange)="tipoForm.patchValue({ icono: $event })">
-                </app-icon-picker>
-                <small class="error" *ngIf="ft['icono'].touched && ft['icono'].errors">Seleccione un icono</small>
-              </div>
 
               <div class="campo-grupo">
                 <label class="etiqueta" for="tipo-color">Color *</label>
@@ -313,12 +302,6 @@
         </div>
 
         <div class="rejilla-doble">
-          <div class="campo-grupo">
-            <span class="etiqueta">Icono</span>
-            <app-icon-picker [iconoSeleccionado]="f['icono'].value"
-              (iconoSeleccionadoChange)="categoriaForm.patchValue({ icono: $event })">
-            </app-icon-picker>
-          </div>
           <div class="campo-grupo">
             <label class="etiqueta" for="cat-color">Color</label>
             <div class="color-picker">
@@ -409,13 +392,6 @@
         </div>
 
         <div class="rejilla-doble">
-          <div class="campo-grupo">
-            <span class="etiqueta">Icono *</span>
-            <app-icon-picker [iconoSeleccionado]="ft['icono'].value"
-              (iconoSeleccionadoChange)="tipoForm.patchValue({ icono: $event })">
-            </app-icon-picker>
-            <small class="error" *ngIf="ft['icono'].touched && ft['icono'].errors">Seleccione un icono</small>
-          </div>
 
           <div class="campo-grupo">
             <label class="etiqueta" for="tipo-color-modal">Color *</label>
@@ -444,7 +420,6 @@
         <ul class="tipos-lista">
           <li *ngFor="let tipo of tiposCategoria" class="tipo-item" [style.border-left-color]="tipo.color">
             <div class="tipo-info">
-              <i [class]="obtenerClaseIcono(tipo.icono) + ' tipo-icono'" aria-hidden="true"></i>
               <div>
                 <strong>{{ tipo.etiqueta }}</strong>
                 <small>{{ tipo.valor }}</small>

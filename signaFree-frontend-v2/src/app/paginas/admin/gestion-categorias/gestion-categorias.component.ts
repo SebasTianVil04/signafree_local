@@ -63,7 +63,6 @@ export class GestionCategoriasComponent implements OnInit {
       nombre: ['', [Validators.required, Validators.maxLength(100)]],
       tipo_id: [null, Validators.required],
       descripcion: ['', Validators.maxLength(500)],
-      icono: ['', Validators.maxLength(30)],
       color: ['#3B82F6', Validators.required],
       orden: [1, [Validators.required, Validators.min(1)]],
       nivel_requerido: [1, [Validators.required, Validators.min(1), Validators.max(10)]],
@@ -73,7 +72,6 @@ export class GestionCategoriasComponent implements OnInit {
     this.tipoForm = this.fb.group({
       valor: ['', [Validators.required, Validators.pattern(/^[a-z_]+$/)]],
       etiqueta: ['', [Validators.required, Validators.maxLength(50)]],
-      icono: ['', [Validators.required, Validators.maxLength(30)]],
       color: ['#3B82F6', Validators.required]
     });
 
@@ -115,18 +113,6 @@ export class GestionCategoriasComponent implements OnInit {
   ngOnInit(): void {
   }
 
-  obtenerClaseIcono(icono?: string | null): string {
-    if (!icono) return 'fas fa-folder';
-    const valor = icono.trim();
-    if (valor.startsWith('fas ') || valor.startsWith('far ') ||
-        valor.startsWith('fab ') || valor.startsWith('fa ')) {
-      return valor;
-    }
-    if (valor.startsWith('fa-')) return `fas ${valor}`;
-    if (valor.startsWith('bi bi-')) return `fas ${valor.slice(3)}`;
-    if (valor.startsWith('bi-')) return `fas ${valor}`;
-    return `fas fa-${valor}`;
-  }
 
   cargarTiposCategoria(): void {
     this.queryClient.invalidateQueries({ queryKey: QK_TIPOS_CATEGORIA });
@@ -153,7 +139,6 @@ export class GestionCategoriasComponent implements OnInit {
     this.tipoForm.patchValue({
       valor: tipo.valor,
       etiqueta: tipo.etiqueta,
-      icono: tipo.icono,
       color: tipo.color
     });
     this.tipoForm.get('valor')?.disable();
@@ -172,7 +157,6 @@ export class GestionCategoriasComponent implements OnInit {
     if (this.modoEdicionTipo && this.tipoSeleccionado) {
       const datosActualizar: TipoCategoriaActualizar = {
         etiqueta: datosTipo.etiqueta,
-        icono: datosTipo.icono,
         color: datosTipo.color
       };
 
@@ -231,7 +215,7 @@ export class GestionCategoriasComponent implements OnInit {
 
   abrirFormTipoInline(): void {
     this.mostrarFormTipoInline = true;
-    this.tipoForm.reset({ color: '#3B82F6', icono: '', valor: '', etiqueta: '' });
+    this.tipoForm.reset({ color: '#3B82F6', valor: '', etiqueta: '' });
     this.tipoForm.get('valor')?.enable();
   }
 
@@ -261,7 +245,6 @@ export class GestionCategoriasComponent implements OnInit {
             if (nuevo) {
               this.categoriaForm.patchValue({
                 tipo_id: nuevo.id,
-                icono: nuevo.icono,
                 color: nuevo.color
               });
             }
@@ -354,7 +337,6 @@ export class GestionCategoriasComponent implements OnInit {
       nombre: '',
       tipo_id: null,
       descripcion: '',
-      icono: '',
       color: '#3B82F6',
       orden: maxOrden + 1,
       nivel_requerido: 1,
@@ -374,7 +356,6 @@ export class GestionCategoriasComponent implements OnInit {
       nombre: categoria.nombre,
       tipo_id: categoria.tipo_id,
       descripcion: categoria.descripcion,
-      icono: categoria.icono,
       color: categoria.color,
       orden: categoria.orden,
       nivel_requerido: categoria.nivel_requerido,
@@ -401,7 +382,6 @@ export class GestionCategoriasComponent implements OnInit {
     if (tipo) {
       this.categoriaForm.patchValue({
         tipo_id: tipoId,
-        icono: tipo.icono,
         color: tipo.color
       });
     }
@@ -433,7 +413,6 @@ export class GestionCategoriasComponent implements OnInit {
       nombre: this.categoriaForm.value.nombre,
       tipo_id: this.categoriaForm.value.tipo_id,
       descripcion: this.categoriaForm.value.descripcion || undefined,
-      icono: this.categoriaForm.value.icono || undefined,
       color: this.categoriaForm.value.color,
       orden: this.categoriaForm.value.orden,
       nivel_requerido: this.categoriaForm.value.nivel_requerido

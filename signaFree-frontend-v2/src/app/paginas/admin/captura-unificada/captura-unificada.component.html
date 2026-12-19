@@ -58,9 +58,6 @@
         <li *ngFor="let categoria of categorias" class="categoria-card"
           [class.seleccionada]="categoriaSeleccionada?.id === categoria.id">
           <div class="categoria-fila">
-            <span class="icono-categoria">
-              <i [class]="obtenerClaseIcono(categoria.icono)" aria-hidden="true"></i>
-            </span>
             <div class="categoria-textos">
               <h3 class="titulo-categoria">
                 <button type="button" class="categoria-boton" (click)="seleccionarCategoria(categoria)"
@@ -553,14 +550,6 @@
             <li>
               <i class="bi bi-type" aria-hidden="true"></i>
               <strong>Tipo:</strong> {{ categoriaSeleccionada.tipo_etiqueta }}
-            </li>
-            <li>
-              <span class="icono-categoria icono-inline">
-                <i [class]="obtenerClaseIcono(categoriaSeleccionada.icono)" aria-hidden="true"></i>
-              </span>
-              <strong>Icono:</strong>
-              <span *ngIf="categoriaSeleccionada.icono" class="badge badge-neutro">{{ categoriaSeleccionada.icono }}</span>
-              <span *ngIf="!categoriaSeleccionada.icono" class="texto-suave">Sin icono</span>
             </li>
             <li>
               <i class="bi bi-palette" aria-hidden="true"></i>
