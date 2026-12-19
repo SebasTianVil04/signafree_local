@@ -59,13 +59,13 @@ def inicializar_tipos_categoria(db):
             db.add(tipo)
             db.flush()  # Para obtener el ID
             tipos_creados[tipo_data["valor"]] = tipo
-            print(f"  ✓ Tipo creado: {tipo_data['etiqueta']} (ID: {tipo.id})")
+            print(f"  Tipo creado: {tipo_data['etiqueta']} (ID: {tipo.id})")
         else:
             tipos_creados[tipo_data["valor"]] = existe
-            print(f"  ✓ Tipo ya existe: {tipo_data['etiqueta']} (ID: {existe.id})")
+            print(f"  Tipo ya existe: {tipo_data['etiqueta']} (ID: {existe.id})")
     
     db.commit()
-    print("✅ Tipos de categoría inicializados\n")
+    print("Tipos de categoría inicializados\n")
     
     return tipos_creados
 
@@ -114,7 +114,7 @@ def inicializar_categorias(db, tipos_creados):
             tipo_valor = cat_data.pop("tipo_valor")
             
             if tipo_valor not in tipos_creados:
-                print(f"  ✗ Error: Tipo '{tipo_valor}' no encontrado")
+                print(f"  Error: Tipo '{tipo_valor}' no encontrado")
                 continue
             
             tipo_id = tipos_creados[tipo_valor].id
@@ -125,12 +125,12 @@ def inicializar_categorias(db, tipos_creados):
             )
             db.add(categoria)
             db.flush()
-            print(f"  ✓ Categoría creada: {cat_data['nombre']} → Tipo ID: {tipo_id}")
+            print(f"  Categoría creada: {cat_data['nombre']} → Tipo ID: {tipo_id}")
         else:
-            print(f"  ✓ Categoría ya existe: {cat_data['nombre']}")
+            print(f"  Categoría ya existe: {cat_data['nombre']}")
     
     db.commit()
-    print("✅ Categorías de lecciones inicializadas\n")
+    print("Categorías de lecciones inicializadas\n")
 
 
 def main():
@@ -163,7 +163,7 @@ def main():
             print(f"  • {cat.nombre} → Tipo: {cat.tipo_rel.etiqueta if cat.tipo_rel else 'SIN TIPO'}")
         
         print("\n" + "=" * 70)
-        print("✅ BASE DE DATOS CONFIGURADA EXITOSAMENTE")
+        print("BASE DE DATOS CONFIGURADA EXITOSAMENTE")
         print("=" * 70)
         print("\nDatos creados:")
         print("  • 3 Tipos de categoría")
@@ -176,7 +176,7 @@ def main():
         print("=" * 70 + "\n")
         
     except Exception as e:
-        print(f"\n❌ Error: {e}")
+        print(f"\nError: {e}")
         import traceback
         traceback.print_exc()
         db.rollback()

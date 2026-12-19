@@ -11,11 +11,11 @@ def aumentar_imagenes_simple(carpeta, cantidad_objetivo=250):
     actual = len(imagenes)
     
     if actual >= cantidad_objetivo:
-        print(f"✓ {carpeta.name}: Ya tiene {actual} imágenes")
+        print(f"{carpeta.name}: Ya tiene {actual} imágenes")
         return
     
     faltantes = cantidad_objetivo - actual
-    print(f"📸 {carpeta.name}: {actual} → generando {faltantes} más...")
+    print(f"{carpeta.name}: {actual} → generando {faltantes} más...")
     
     contador = actual
     while contador < cantidad_objetivo:
@@ -48,7 +48,7 @@ def aumentar_imagenes_simple(carpeta, cantidad_objetivo=250):
         cv2.imwrite(str(nuevo_path), img)
         contador += 1
     
-    print(f"   ✓ Completado: {contador} imágenes totales")
+    print(f"   Completado: {contador} imágenes totales")
 
 def balancear_dataset_completo():
     dataset_dir = Path("archivos_subidos/imagenes_entrenamiento")

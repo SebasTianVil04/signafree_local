@@ -43,10 +43,10 @@ class LSTMEnsemblePredictor:
         ).all()
 
         if not modelos_db:
-            logger.warning("⚠️ No hay modelos LSTM activos")
+            logger.warning("No hay modelos LSTM activos")
             return
 
-        logger.info(f"📦 Cargando {len(modelos_db)} modelos LSTM...")
+        logger.info(f"Cargando {len(modelos_db)} modelos LSTM...")
 
         for modelo_db in modelos_db:
             try:
