@@ -7,7 +7,6 @@ export interface TipoCategoria {
   id: number;
   valor: string;
   etiqueta: string;
-  icono: string;
   color: string;
   activo: boolean;
   fecha_creacion: string;
@@ -16,13 +15,11 @@ export interface TipoCategoria {
 export interface TipoCategoriaCrear {
   valor: string;
   etiqueta: string;
-  icono: string;
   color: string;
 }
 
 export interface TipoCategoriaActualizar {
   etiqueta?: string;
-  icono?: string;
   color?: string;
   activo?: boolean;
 }

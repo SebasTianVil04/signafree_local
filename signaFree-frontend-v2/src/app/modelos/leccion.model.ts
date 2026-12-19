@@ -11,7 +11,6 @@ export interface CategoriaDB {
   tipo_valor?: string;
   tipo_etiqueta?: string;
   descripcion?: string;
-  icono?: string;
   color?: string;
   orden: number;
   nivel_requerido: number;

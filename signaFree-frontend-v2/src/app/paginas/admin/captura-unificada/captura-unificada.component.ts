@@ -241,18 +241,6 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
     return sena.id;
   }
 
-  obtenerClaseIcono(icono?: string | null): string {
-    if (!icono) return 'fas fa-folder';
-    const valor = icono.trim();
-    if (valor.startsWith('fas ') || valor.startsWith('far ') ||
-      valor.startsWith('fab ') || valor.startsWith('fa ')) {
-      return valor;
-    }
-    if (valor.startsWith('fa-')) return `fas ${valor}`;
-    if (valor.startsWith('bi bi-')) return `fas ${valor.slice(3)}`;
-    if (valor.startsWith('bi-')) return `fas ${valor}`;
-    return `fas fa-${valor}`;
-  }
 
   cerrarAlerta(tipo: 'error' | 'mensaje'): void {
     if (tipo === 'error') {

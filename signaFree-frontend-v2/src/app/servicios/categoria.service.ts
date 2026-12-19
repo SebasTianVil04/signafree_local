@@ -11,7 +11,6 @@ export interface Categoria {
   tipo_valor?: string;
   tipo_etiqueta?: string;
   descripcion?: string;
-  icono?: string;
   color?: string;
   orden: number;
   nivel_requerido: number;
@@ -30,7 +29,6 @@ export interface CategoriaCrear {
   nombre: string;
   tipo_id: number;
   descripcion?: string;
-  icono?: string;
   color?: string;
   orden: number;
   nivel_requerido?: number;
@@ -40,7 +38,6 @@ export interface CategoriaActualizar {
   nombre?: string;
   tipo_id?: number;
   descripcion?: string;
-  icono?: string;
   color?: string;
   orden?: number;
   nivel_requerido?: number;
