@@ -293,13 +293,13 @@ class DiagnosticadorDatasetCorregido:
         porcentaje_validos = (videos_validos / total_videos * 100) if total_videos > 0 else 0
         
         if porcentaje_validos < 50:
-            recomendaciones.append(f"🚨 CRÍTICO: Solo {porcentaje_validos:.1f}% de videos son válidos")
+            recomendaciones.append(f"CRÍTICO: Solo {porcentaje_validos:.1f}% de videos son válidos")
             recomendaciones.append("Necesitas regrabar la mayoría de los videos")
         elif porcentaje_validos < 80:
-            recomendaciones.append(f"⚠️  ADVERTENCIA: Solo {porcentaje_validos:.1f}% de videos son válidos")
+            recomendaciones.append(f" ADVERTENCIA: Solo {porcentaje_validos:.1f}% de videos son válidos")
             recomendaciones.append("Considera regrabar los videos problemáticos")
         else:
-            recomendaciones.append(f"✅ BUENO: {porcentaje_validos:.1f}% de videos son válidos")
+            recomendaciones.append(f"BUENO: {porcentaje_validos:.1f}% de videos son válidos")
         
         if metricas['fps_promedio'] < 20:
             recomendaciones.append(f"FPS promedio bajo: {metricas['fps_promedio']}. Objetivo: 25-30 FPS")
@@ -329,34 +329,34 @@ def ejecutar_diagnostico_corregido():
     resumen = resultado['resumen']
     recomendaciones = resultado['recomendaciones']
     
-    print(f"📊 ESTADÍSTICAS GENERALES:")
+    print(f"ESTADÍSTICAS GENERALES:")
     print(f"   Videos totales: {resumen['videos_totales']}")
     print(f"   Videos válidos: {resumen['videos_validos']}")
     print(f"   Videos inválidos: {resumen['videos_invalidos']}")
     print(f"   Tasa de validez: {(resumen['videos_validos']/resumen['videos_totales']*100):.1f}%")
     
     if resumen['videos_validos'] > 0:
-        print(f"\n📈 MÉTRICAS DE VIDEOS VÁLIDOS:")
+        print(f"\nMÉTRICAS DE VIDEOS VÁLIDOS:")
         print(f"   FPS promedio: {resumen['fps_promedio']}")
         print(f"   Duración promedio: {resumen['duracion_promedio']}s")
         print(f"   Calidad visual promedio: {resumen['calidad_promedio']}")
     
-    print(f"\n🖼️  RESOLUCIONES:")
+    print(f"\n RESOLUCIONES:")
     for resol, count in resumen['resoluciones'].items():
         print(f"   {resol}: {count} videos")
     
-    print(f"\n❌ PROBLEMAS MÁS COMUNES:")
+    print(f"\nPROBLEMAS MÁS COMUNES:")
     for problema, count in resumen['problemas_comunes']:
         print(f"   {problema}: {count} ocurrencias")
     
-    print(f"\n💡 RECOMENDACIONES:")
+    print(f"\nRECOMENDACIONES:")
     for i, rec in enumerate(recomendaciones, 1):
         print(f"   {i}. {rec}")
     
     print("=" * 70)
     
     # Mostrar algunos ejemplos de videos inválidos
-    print("\n🔍 EJEMPLOS DE VIDEOS INVÁLIDOS:")
+    print("\nEJEMPLOS DE VIDEOS INVÁLIDOS:")
     ejemplos_invalidos = 0
     for ruta, analisis in resultado['resultados_detallados'].items():
         if not analisis.get('valido', False) and ejemplos_invalidos < 5:

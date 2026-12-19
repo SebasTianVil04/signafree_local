@@ -104,10 +104,10 @@ async def crear_sesion_estudio(
                         detail="fecha_fin debe ser posterior a fecha_inicio"
                     )
                 
-                # 🔥 CALCULAR DURACIÓN AUTOMÁTICAMENTE SI NO SE PROPORCIONA
+                # CALCULAR DURACIÓN AUTOMÁTICAMENTE SI NO SE PROPORCIONA
                 if not sesion_data.duracion_segundos:
                     duracion_segundos = int((fecha_fin - fecha_inicio).total_seconds())
-                    print(f"✅ Duración calculada automáticamente: {duracion_segundos}s")
+                    print(f"Duración calculada automáticamente: {duracion_segundos}s")
                 
             except ValueError as e:
                 raise HTTPException(
@@ -116,15 +116,15 @@ async def crear_sesion_estudio(
                 )
         else:
             # Si no hay fecha_fin, la sesión está en progreso
-            print("⚠️ Sesión creada sin fecha_fin (en progreso)")
+            print("Sesión creada sin fecha_fin (en progreso)")
 
-        # 🔥 VALIDAR DURACIÓN MÍNIMA (evitar sesiones de 0 segundos)
+        # VALIDAR DURACIÓN MÍNIMA (evitar sesiones de 0 segundos)
         if duracion_segundos == 0 and fecha_fin:
-            print("⚠️ Advertencia: Sesión con duración 0 segundos")
+            print("Advertencia: Sesión con duración 0 segundos")
             # Forzar una duración mínima de 1 segundo si las fechas son diferentes
             if fecha_fin > fecha_inicio:
                 duracion_segundos = 1
-                print("✅ Duración mínima aplicada: 1s")
+                print("Duración mínima aplicada: 1s")
 
         # Crear sesión
         sesion = SesionEstudio(
@@ -143,7 +143,7 @@ async def crear_sesion_estudio(
         db.commit()
         db.refresh(sesion)
         
-        print(f"✅ Sesión guardada - Usuario: {usuario_actual.id}, Duración: {duracion_segundos}s")
+        print(f"Sesión guardada - Usuario: {usuario_actual.id}, Duración: {duracion_segundos}s")
         
         return SesionEstudioResponse(
             exito=True,
@@ -156,7 +156,7 @@ async def crear_sesion_estudio(
         raise
     except Exception as e:
         db.rollback()
-        print(f"❌ Error guardando sesión: {str(e)}")
+        print(f"Error guardando sesión: {str(e)}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Error al guardar sesión: {str(e)}"
@@ -211,7 +211,7 @@ async def finalizar_sesion_estudio(
         
         db.commit()
         
-        print(f"✅ Sesión finalizada - ID: {sesion_id}, Duración: {duracion_segundos}s")
+        print(f"Sesión finalizada - ID: {sesion_id}, Duración: {duracion_segundos}s")
         
         return {
             "exito": True,
@@ -223,7 +223,7 @@ async def finalizar_sesion_estudio(
         raise
     except Exception as e:
         db.rollback()
-        print(f"❌ Error finalizando sesión: {str(e)}")
+        print(f"Error finalizando sesión: {str(e)}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Error al finalizar sesión: {str(e)}"
@@ -236,7 +236,7 @@ async def obtener_tiempo_total_usuario(
 ):
     """Obtener tiempo total de estudio del usuario"""
     try:
-        # 🔥 FILTRAR SOLO SESIONES CON DURACIÓN > 0
+        # FILTRAR SOLO SESIONES CON DURACIÓN > 0
         tiempo_total = db.query(func.sum(SesionEstudio.duracion_segundos)).filter(
             SesionEstudio.usuario_id == usuario_actual.id,
             SesionEstudio.duracion_segundos > 0  # Solo sesiones con duración
@@ -277,7 +277,7 @@ async def obtener_estadisticas_tiempo(
         
         fecha_inicio = datetime.now() - timedelta(days=rango_dias)
         
-        # 🔥 FILTRAR SOLO SESIONES CON DURACIÓN > 0
+        # FILTRAR SOLO SESIONES CON DURACIÓN > 0
         tiempo_total = db.query(func.sum(SesionEstudio.duracion_segundos)).filter(
             and_(
                 SesionEstudio.usuario_id == usuario_actual.id,
