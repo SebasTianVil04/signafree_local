@@ -614,6 +614,9 @@ def reconocer_secuencia_video(
                             f"-> modelo {modelo_canary}"
                         )
             except Exception as e:
+                # Un error SQL deja la transacción abortada; sin rollback, las
+                # consultas siguientes (p. ej. modelos_ia) también fallan.
+                db.rollback()
                 logger.warning(f"[CANARY] Fallo asignacion (se ignora): {e}")
 
         if not modelo_id_a_usar and modelo_de_categoria:
