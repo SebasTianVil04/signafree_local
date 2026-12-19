@@ -143,6 +143,11 @@ async def traducir_senas_a_texto(
             if modelo_id_solicitado:
                 reconocedor, modelo_id = obtener_reconocedor_por_modelo(bd, modelo_id_solicitado)
             else:
+                if not _a_entero_positivo(categoria_id):
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail="Falta categoria_id: selecciona una categoría antes de reconocer."
+                    )
                 reconocedor, modelo_id = obtener_reconocedor(bd, categoria_id)
         except ValueError as e:
             return RespuestaAPI(
