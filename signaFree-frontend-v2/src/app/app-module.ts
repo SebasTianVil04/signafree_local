@@ -66,6 +66,7 @@ import { TienePermisoDirective } from './directivas/tiene-permiso.directive';
 import { AuthInterceptor } from './interceptores/auth.interceptor';
 import { ErrorInterceptor } from './interceptores/error.interceptor';
 import { LoadingInterceptor } from './interceptores/loading.interceptor';
+import { RefrescoVistaInterceptor } from './interceptores/refresco-vista.interceptor';
 
 import { AuthGuard } from './guardias/auth.guard';
 import { NoAuthGuard } from './guardias/no-auth.guard';
@@ -145,6 +146,7 @@ import { GestionMenuComponent } from './paginas/admin/gestion-menu/gestion-menu.
     LeccionesService,
     NotificacionesService,
     RecursosSenasService,
+    { provide: HTTP_INTERCEPTORS, useClass: RefrescoVistaInterceptor, multi: true },
     { provide: HTTP_INTERCEPTORS, useClass: LoadingInterceptor, multi: true },
     { provide: HTTP_INTERCEPTORS, useClass: ErrorInterceptor, multi: true },
     { provide: HTTP_INTERCEPTORS, useClass: AuthInterceptor, multi: true },
