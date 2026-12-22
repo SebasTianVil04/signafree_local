@@ -220,8 +220,3 @@ def cargar_modelo_adaptativo(ruta_modelo, device):
         logger.error(f"Error cargando modelo: {e}")
         raise
 
-
-def contar_parametros(modelo):
-    total = sum(p.numel() for p in modelo.parameters())
-    train = sum(p.numel() for p in modelo.parameters() if p.requires_grad)
-    return {'total': total, 'entrenables': train, 'congelados': total - train, 'total_mb': total * 4 / (1024 ** 2)}

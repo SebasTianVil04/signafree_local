@@ -158,26 +158,6 @@ class RespuestaRecuperacion(BaseModel):
     email: Optional[str] = None
 
 
-def validar_fortaleza_password(password: str) -> Tuple[bool, List[str]]:
-    errores = []
-
-    if len(password) > MAX_PASSWORD_LENGTH:
-        errores.append(f'No puede exceder {MAX_PASSWORD_LENGTH} caracteres')
-
-    if len(password) < 8:
-        errores.append('Debe tener al menos 8 caracteres')
-    if not re.search(r'[A-Z]', password):
-        errores.append('Debe contener al menos una mayúscula')
-    if not re.search(r'[a-z]', password):
-        errores.append('Debe contener al menos una minúscula')
-    if not re.search(r'\d', password):
-        errores.append('Debe contener al menos un número')
-    if not re.search(r'[!@#$%^&*(),.?":{}|<>]', password):
-        errores.append('Debe contener al menos un carácter especial')
-
-    return len(errores) == 0, errores
-
-
 class EstadisticasUsuario(BaseModel):
     usuario_id: int
     nombre_usuario: str

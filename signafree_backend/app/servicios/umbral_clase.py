@@ -83,11 +83,6 @@ def cargar_umbrales(ruta_meta: Optional[Any]) -> Dict[str, float]:
     return umbrales
 
 
-def limpiar_cache_umbrales() -> None:
-    with _lock_cache:
-        _cache_umbrales.clear()
-
-
 def combinar_umbrales(lista: Iterable[Mapping[str, float]]) -> Dict[str, float]:
     combinado: Dict[str, float] = {}
     for umbrales in lista:

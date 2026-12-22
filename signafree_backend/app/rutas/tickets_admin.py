@@ -5,7 +5,7 @@ from typing import List, Optional
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import or_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, load_only
 
 from app.utilidades.base_datos import obtener_bd
 from app.dependencias.permisos import requiere_permiso
@@ -44,7 +44,24 @@ def kpis_tickets(
 ):
     hasta = hasta or datetime.utcnow()
     desde = desde or (hasta - timedelta(days=30))
-    consulta = db.query(TicketSoporte).filter(
+    if desde > hasta:
+        raise HTTPException(
+            status_code=400,
+            detail="El parámetro 'desde' no puede ser posterior a 'hasta'.",
+        )
+    # Solo las columnas que usan los cálculos: evita traer textos largos de cada ticket.
+    consulta = db.query(TicketSoporte).options(
+        load_only(
+            TicketSoporte.fecha_creacion,
+            TicketSoporte.fecha_primera_respuesta,
+            TicketSoporte.fecha_resolucion,
+            TicketSoporte.estado,
+            TicketSoporte.prioridad_p1p4,
+            TicketSoporte.categoria_incidente,
+            TicketSoporte.sla_respuesta_min,
+            TicketSoporte.sla_resolucion_min,
+        )
+    ).filter(
         TicketSoporte.fecha_creacion >= desde,
         TicketSoporte.fecha_creacion <= hasta,
     )

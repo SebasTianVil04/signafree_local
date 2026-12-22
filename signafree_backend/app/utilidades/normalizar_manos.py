@@ -55,10 +55,6 @@ def listar_senas_una_mano() -> List[str]:
     return sorted(_leer_registro()[0])
 
 
-def listar_senas_dos_manos() -> List[str]:
-    return sorted(_leer_registro()[1])
-
-
 def es_sena_una_mano(nombre: Optional[str]) -> bool:
     texto = _canonica(nombre)
     if not texto:

@@ -154,13 +154,6 @@ def normalizar_fila(fila: np.ndarray) -> np.ndarray:
     return resultado
 
 
-def normalizar_filas(filas: np.ndarray) -> np.ndarray:
-    normalizado = filas.copy()
-    for i in range(len(normalizado)):
-        normalizado[i] = normalizar_fila(normalizado[i])
-    return normalizado
-
-
 def _lateralidad_de_secuencia(secuencia: np.ndarray) -> str:
     hay_derecha = bool(np.any(secuencia[:, :FEATURES_POR_MANO] != 0))
     hay_izquierda = bool(np.any(secuencia[:, FEATURES_POR_MANO:] != 0))
@@ -317,40 +310,6 @@ def extraer_secuencia_landmarks(
 
     filas, presencias, fps, frames_totales = lectura
     return construir_secuencia(filas, presencias, num_frames, max_hueco, fps, frames_totales)
-
-
-def secuencia_desde_frames(
-    frames: Sequence[np.ndarray],
-    num_frames: int = 20,
-    max_hueco: int = 8,
-    fps: float = 30.0,
-) -> ResultadoSecuencia:
-    filas: List[np.ndarray] = []
-    presencias: List[np.ndarray] = []
-
-    with crear_detector_manos(
-        estatico=True,
-        confianza_deteccion=0.4,
-        confianza_seguimiento=0.4,
-    ) as hands:
-        for frame in frames:
-            if frame is None:
-                continue
-            fila, presencia = landmarks_de_frame(frame, hands)
-            filas.append(fila)
-            presencias.append(presencia)
-
-    if not filas:
-        return construir_secuencia(
-            np.zeros((0, FEATURES_TOTALES), dtype=np.float32),
-            np.zeros((0, 2), dtype=bool),
-            num_frames, max_hueco, fps, 0,
-        )
-
-    return construir_secuencia(
-        np.array(filas, dtype=np.float32), np.array(presencias, dtype=bool),
-        num_frames, max_hueco, fps, len(filas),
-    )
 
 
 def secuencia_desde_keypoints(
