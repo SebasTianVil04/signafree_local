@@ -315,6 +315,7 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
       takeUntil(this.destroy$)
     ).subscribe({
       next: (response) => {
+        console.log('[CAPTURA] categorias recibidas', response.exito, response.datos?.length);
         if (response.exito && response.datos) {
           this.categorias = response.datos.filter(c => c.activa);
 
