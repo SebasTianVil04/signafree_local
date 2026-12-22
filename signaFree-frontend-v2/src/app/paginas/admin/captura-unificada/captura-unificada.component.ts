@@ -534,16 +534,18 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
       takeUntil(this.destroy$)
     ).subscribe({
       next: (respuesta) => {
+          this.refrescarVista(true);
         if (respuesta.exito) {
           this.senaActual = respuesta.datos;
           const indice = this.senasDisponibles.findIndex(s => s.id === respuesta.datos.id);
           if (indice >= 0) this.senasDisponibles[indice] = respuesta.datos;
           this.archivosService.limpiarCache();
           this.actualizarUrlReferencia();
-          this.mensaje = 'Referencia eliminada';
+          this.alertas.exito('Referencia eliminada');
         }
       },
       error: (err) => {
+          this.refrescarVista(true);
         this.error = err.error?.detail || 'Error al eliminar la referencia';
       }
     });
@@ -564,16 +566,18 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
         takeUntil(this.destroy$)
       ).subscribe({
         next: (respuesta) => {
+            this.refrescarVista(true);
           if (respuesta.exito) {
             const indice = this.senasDisponibles.findIndex(s => s.id === this.editandoSenaId);
             if (indice >= 0) this.senasDisponibles[indice] = respuesta.datos;
             this.senaActual = respuesta.datos;
             this.actualizarUrlReferencia();
-            this.mensaje = `Seña actualizada: ${nombre}`;
+            this.alertas.exito(`Seña actualizada: ${nombre}`);
           }
           this.finalizarEdicionSena();
         },
         error: (err) => {
+            this.refrescarVista(true);
           this.error = err.error?.detail || 'Error al actualizar la seña';
         }
       });
@@ -588,17 +592,19 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
       takeUntil(this.destroy$)
     ).subscribe({
       next: (respuesta) => {
+          this.refrescarVista(true);
         if (respuesta.exito) {
           this.senasDisponibles.push(respuesta.datos);
           this.senaActual = respuesta.datos;
           this.indiceSenaActual = this.senasDisponibles.length - 1;
           this.videosCapturados = 0;
           this.actualizarUrlReferencia();
-          this.mensaje = `Seña agregada: ${nombre}`;
+          this.alertas.exito(`Seña agregada: ${nombre}`);
         }
         this.finalizarEdicionSena();
       },
       error: (err) => {
+          this.refrescarVista(true);
         this.error = err.error?.detail || 'Error al crear la seña';
       }
     });
@@ -631,6 +637,7 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
       takeUntil(this.destroy$)
     ).subscribe({
       next: () => {
+          this.refrescarVista(true);
         const indice = this.senasDisponibles.findIndex(s => s.id === sena.id);
         if (indice >= 0) this.senasDisponibles.splice(indice, 1);
 
@@ -648,9 +655,10 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
           this.actualizarUrlReferencia();
         }
 
-        this.mensaje = `Seña "${sena.nombre}" eliminada`;
+        this.alertas.exito(`Seña "${sena.nombre}" eliminada`);
       },
       error: (err) => {
+          this.refrescarVista(true);
         this.error = err.error?.detail || 'Error al eliminar la seña';
       }
     });

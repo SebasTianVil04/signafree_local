@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, effect, signal, inject } from '@angular/core';
+import { Component, OnInit, computed, effect, signal, inject, ChangeDetectorRef, NgZone } from '@angular/core';
 import { injectMutation, injectQuery, injectQueryClient } from '@tanstack/angular-query-experimental';
 import { firstValueFrom } from 'rxjs';
 import { AdminService } from '../../../servicios/admin.service';
@@ -32,6 +32,8 @@ const STALE_ESTADISTICAS_MODAL = 60 * 1000;
   standalone: false
 })
 export class GestionUsuariosComponent implements OnInit {
+  private readonly ngZone = inject(NgZone);
+  private readonly cdr = inject(ChangeDetectorRef);
   private readonly alertas = inject(AlertasService);
   usuarios: Usuario[] = [];
   usuariosFiltrados: Usuario[] = [];
@@ -196,6 +198,7 @@ export class GestionUsuariosComponent implements OnInit {
         const listaCompleta: Usuario[] = response.datos || response || [];
         this.usuarios = listaCompleta.filter(u => !u.es_admin);
         this.aplicarFiltros();
+        this.refrescarVista();
       }
     });
 
@@ -203,6 +206,7 @@ export class GestionUsuariosComponent implements OnInit {
       if (this.usuariosQuery.isError()) {
         console.error('Error:', this.usuariosQuery.error());
         this.error = 'Error al cargar usuarios';
+        this.refrescarVista();
       }
     });
 
@@ -210,6 +214,7 @@ export class GestionUsuariosComponent implements OnInit {
       const roles = this.rolesQuery.data();
       if (roles) {
         this.roles = roles.filter(r => r.activo);
+        this.refrescarVista();
       }
     });
 
@@ -218,6 +223,7 @@ export class GestionUsuariosComponent implements OnInit {
       if (response) {
         this.estadisticasGenerales = response.estadisticas_generales;
         this.leccionesPopulares = response.lecciones_populares || [];
+        this.refrescarVista();
       }
     });
 
@@ -226,6 +232,7 @@ export class GestionUsuariosComponent implements OnInit {
         console.error('Error al cargar estadísticas:', this.estadisticasModalQuery.error());
         this.estadisticasGenerales = null;
         this.leccionesPopulares = [];
+        this.refrescarVista();
       }
     });
   }
@@ -623,5 +630,9 @@ Esta acción NO se puede deshacer. ¿Continuar?`,
 
   formatearTiempoMinutos(minutos: number): string {
     return this.estadisticasService.formatearTiempoDesdeMinutos(minutos);
+  }
+
+  private refrescarVista(): void {
+    this.ngZone.run(() => this.cdr.markForCheck());
   }
 }

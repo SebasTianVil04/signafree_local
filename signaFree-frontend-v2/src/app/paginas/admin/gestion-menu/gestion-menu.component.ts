@@ -163,6 +163,7 @@ export class GestionMenuComponent implements OnInit {
 
     op.subscribe({
       next: () => {
+          this.revisarVista();
         this.notificaciones.mostrarExito(this.modoEdicion ? 'Ítem actualizado' : 'Ítem creado');
         this.guardando = false;
         this.mostrarModal = false;
@@ -170,6 +171,7 @@ export class GestionMenuComponent implements OnInit {
         this.cargar();
       },
       error: () => {
+          this.revisarVista();
         this.guardando = false;
       }
     });
@@ -185,11 +187,13 @@ export class GestionMenuComponent implements OnInit {
     this.eliminandoId = item.id;
     this.menuAdminService.eliminar(item.id).subscribe({
       next: () => {
+          this.revisarVista();
         this.notificaciones.mostrarExito('Ítem eliminado');
         this.eliminandoId = null;
         this.cargar();
       },
       error: () => {
+          this.revisarVista();
         this.eliminandoId = null;
       }
     });

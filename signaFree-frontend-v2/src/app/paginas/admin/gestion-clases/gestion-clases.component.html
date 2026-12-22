@@ -25,11 +25,6 @@
     </button>
   </header>
 
-  <div *ngIf="mensaje" class="aviso aviso--ok" role="status">
-    <i class="bi bi-check-circle-fill aviso-icono" aria-hidden="true"></i>
-    <div class="aviso-cuerpo">{{ mensaje }}</div>
-  </div>
-
   <div *ngIf="error" class="aviso aviso--error" role="alert">
     <i class="bi bi-exclamation-circle-fill aviso-icono" aria-hidden="true"></i>
     <div class="aviso-cuerpo">{{ error }}</div>
