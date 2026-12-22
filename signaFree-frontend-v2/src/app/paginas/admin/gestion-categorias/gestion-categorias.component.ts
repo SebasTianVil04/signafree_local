@@ -1,4 +1,4 @@
-import { Component, OnInit, effect } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, effect } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { injectQuery, injectQueryClient } from '@tanstack/angular-query-experimental';
 import { firstValueFrom } from 'rxjs';
@@ -57,7 +57,8 @@ export class GestionCategoriasComponent implements OnInit {
   constructor(
     private categoriaService: CategoriaService,
     private tipoCategoriaService: TipoCategoriaService,
-    private fb: FormBuilder
+    private fb: FormBuilder,
+    private cdr: ChangeDetectorRef
   ) {
     this.categoriaForm = this.fb.group({
       nombre: ['', [Validators.required, Validators.maxLength(100)]],
@@ -79,6 +80,7 @@ export class GestionCategoriasComponent implements OnInit {
       const tipos = this.tiposCategoriaQuery.data();
       if (tipos) {
         this.tiposCategoria = tipos;
+        this.cdr.markForCheck();
       }
     });
 
@@ -94,6 +96,7 @@ export class GestionCategoriasComponent implements OnInit {
       if (respuesta?.exito) {
         this.categorias = respuesta.datos;
         this.aplicarFiltros();
+        this.cdr.markForCheck();
       }
     });
 
