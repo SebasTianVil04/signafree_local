@@ -127,7 +127,7 @@ export class InicioComponent implements OnInit, OnDestroy {
   }
 
   cerrarSesion(): void {
-    this.autenticacionService.logout();
+    this.autenticacionService.cerrarSesion().subscribe();
   }
 
   irA(ruta: string): void {

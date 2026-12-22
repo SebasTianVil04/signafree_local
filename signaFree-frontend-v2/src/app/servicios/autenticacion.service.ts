@@ -44,6 +44,8 @@ export class AutenticacionService {
   private tokenRecuperacion: string | null = null;
 
   private sesionCerradaExplicitamente = false;
+  // Se incrementa al cerrar sesión: las respuestas de una sesión anterior se descartan.
+  private versionSesion = 0;
 
   private readonly PERMISOS_PANEL: readonly string[] = [
     'admin.dashboard.ver',
@@ -147,14 +149,17 @@ export class AutenticacionService {
     }
 
     if (!this.cargaUsuario$) {
+      const version = this.versionSesion;
       this.cargaUsuario$ = this.http.get<Usuario>(
         `${this.apiUrl}/usuarios/perfil`,
         { context: this.contextoLocal }
       ).pipe(
         map(usuario => this.normalizarUsuario(usuario)),
-        tap(usuario => this.usuarioActualSubject.next(usuario)),
+        tap(usuario => {
+          if (version === this.versionSesion) this.usuarioActualSubject.next(usuario);
+        }),
         catchError(() => {
-          this.usuarioActualSubject.next(null);
+          if (version === this.versionSesion) this.usuarioActualSubject.next(null);
           return of(null);
         }),
         finalize(() => (this.cargaUsuario$ = undefined)),
@@ -285,6 +290,7 @@ export class AutenticacionService {
   }
 
   limpiarSesion(): void {
+    this.versionSesion++;
     this.sesionCerradaExplicitamente = true;
     this.usuarioActualSubject.next(null);
     this.cargaUsuario$ = undefined;
