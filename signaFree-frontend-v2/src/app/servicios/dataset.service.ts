@@ -215,8 +215,8 @@ export class DatasetService {
   private readonly TIMEOUT_MS = 30000;
   private readonly TIMEOUT_UPLOAD_MS = 300000;
   private readonly TIMEOUT_DESCARGA_MS = 600000;
-  private readonly MONITOREO_INTERVALO_MS = 2000;
-  private readonly MAX_INTENTOS_MONITOREO = 7200;
+  private readonly MONITOREO_INTERVALO_MS = 1000;
+  private readonly MAX_INTENTOS_MONITOREO = 14400; // 4 h con intervalo de 1 s (igual que antes con 2 s)
   private readonly MAX_INTENTOS_COPIAS = 3600;
   private readonly MAX_RETRIES = 2;
   private readonly MAX_VIDEO_BYTES = 50 * 1024 * 1024;
@@ -615,6 +615,15 @@ export class DatasetService {
     return this.http.get<RespuestaAPI<any>>(`${this.apiUrl}/categorias/${categoriaId}/clases-faltantes`).pipe(
       timeout(this.TIMEOUT_MS),
       catchError(error => of({ exito: false, mensaje: this.mensajeError(error, 'Error al obtener clases faltantes'), datos: null }))
+    );
+  }
+
+  obtenerClasesFaltantesTodas(): Observable<RespuestaAPI<{ faltantes_por_categoria: Record<string, number> }>> {
+    return this.http.get<RespuestaAPI<{ faltantes_por_categoria: Record<string, number> }>>(
+      `${this.apiUrl}/categorias/clases-faltantes`
+    ).pipe(
+      timeout(this.TIMEOUT_MS),
+      catchError(error => of({ exito: false, mensaje: this.mensajeError(error, 'Error al obtener clases faltantes'), datos: null as any }))
     );
   }
 

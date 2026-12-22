@@ -1703,13 +1703,14 @@ class ServicioEntrenamientoUnificado:
                 except (TypeError, ValueError):
                     umbral_env = 0.05
 
-                ids_categoria: List[int] = []
-                previos: Set[int] = set()
+                # Reemplazo siempre por categoría: el modelo nuevo toma solo las categorías
+                # que cubre, y un modelo previo se desactiva únicamente si ninguna otra
+                # categoría lo sigue usando. Así cada categoría conserva un modelo activo.
+                ids_categoria, previos = self._modelos_previos_de_categorias(
+                    db, modelo_db.id, categoria_ids or []
+                )
 
                 if por_categoria:
-                    ids_categoria, previos = self._modelos_previos_de_categorias(
-                        db, modelo_db.id, categoria_ids or []
-                    )
                     regresiones = self._regresiones_contra_previos(
                         db, previos, accuracy_por_clase or {}, float(accuracy), umbral_env
                     ) if desactivar_otros else []
@@ -1749,17 +1750,14 @@ class ServicioEntrenamientoUnificado:
                     logger.warning(f"Modelo {nombre_modelo} NO activado por regresión: {regresiones}")
                     return False
 
-                if por_categoria:
-                    if desactivar_otros:
-                        self._aplicar_reemplazo_por_categoria(
-                            db, modelo_db.id, ids_categoria, previos, vincular_categorias
-                        )
-                    elif vincular_categorias and ids_categoria:
-                        db.query(Categoria).filter(Categoria.id.in_(ids_categoria)).update(
-                            {"modelo_ia_id": modelo_db.id}, synchronize_session=False
-                        )
-                elif desactivar_otros:
-                    db.query(ModeloIA).filter(ModeloIA.activo == True, ModeloIA.id != modelo_db.id).update({"activo": False}, synchronize_session=False)
+                if desactivar_otros:
+                    self._aplicar_reemplazo_por_categoria(
+                        db, modelo_db.id, ids_categoria, previos, vincular=True
+                    )
+                elif vincular_categorias and ids_categoria:
+                    db.query(Categoria).filter(Categoria.id.in_(ids_categoria)).update(
+                        {"modelo_ia_id": modelo_db.id}, synchronize_session=False
+                    )
 
                 modelo_db.activo = True
                 registrar_version(db, modelo_db, accuracy_por_clase or {})
