@@ -447,11 +447,13 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
         if (this.senaActual?.id !== sena.id) return;
         this.urlReferencia = url;
         this.cargandoReferencia = false;
+        this.refrescarVista(true);
       },
       error: () => {
         if (this.senaActual?.id !== sena.id) return;
         this.imagenError = true;
         this.cargandoReferencia = false;
+        this.refrescarVista(true);
       }
     });
   }

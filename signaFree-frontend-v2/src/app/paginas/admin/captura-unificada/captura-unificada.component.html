@@ -401,7 +401,7 @@
 
             <div *ngIf="tieneReferencia()" class="referencia-contenedor">
 
-              <div *ngIf="cargandoReferencia" class="estado-carga" role="status" aria-live="polite">
+              <div *ngIf="cargandoReferencia || (urlReferencia && !imagenCargada && !imagenError)" class="estado-carga" role="status" aria-live="polite">
                 <div class="spinner spinner-sm" aria-hidden="true"></div>
                 <p class="sr-only">Cargando referencia...</p>
               </div>
