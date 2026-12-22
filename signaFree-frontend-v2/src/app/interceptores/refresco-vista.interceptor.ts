@@ -36,8 +36,8 @@ export class RefrescoVistaInterceptor implements HttpInterceptor {
     setTimeout(() => {
       try {
         this.appRef.tick();
-      } catch {
-        // Si la revisión ya está en curso, Angular actualizará la vista en el siguiente ciclo.
+      } catch (error) {
+        console.error('[RefrescoVista] No se pudo revisar la vista:', error);
       }
     });
   }
