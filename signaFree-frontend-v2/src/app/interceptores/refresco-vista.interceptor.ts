@@ -30,7 +30,15 @@ export class RefrescoVistaInterceptor implements HttpInterceptor {
     });
   }
 
+  // Se programa fuera de la revisión actual: llamar a tick() de forma síncrona dentro de
+  // otra revisión lanza NG0101 y corta la entrega de la respuesta al componente.
   private refrescar(): void {
-    this.ngZone.run(() => this.appRef.tick());
+    setTimeout(() => {
+      try {
+        this.appRef.tick();
+      } catch {
+        // Si la revisión ya está en curso, Angular actualizará la vista en el siguiente ciclo.
+      }
+    });
   }
 }
