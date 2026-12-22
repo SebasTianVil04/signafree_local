@@ -59,7 +59,6 @@ PERMISOS_EXCLUSIVOS_USUARIO: Set[str] = {
     "deletreo.usar",
     "tickets.crear",
     "tickets.ver_propios",
-    "traductor.usar",
 }
 
 
