@@ -1,8 +1,9 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { HttpErrorResponse, HttpEventType } from '@angular/common/http';
 import { ActivatedRoute, Router } from '@angular/router';
 import { LeccionesService } from '../../../servicios/lecciones.service';
 import { Clase, ClaseActualizar, ClaseCrear, ClasesService } from '../../../servicios/clase.service';
+import { AlertasService } from '../../../servicios/alertas.service';
 
 const EXTENSIONES_VIDEO_PERMITIDAS = ['mp4', 'webm'];
 const TAMANO_MAXIMO_VIDEO = 300 * 1024 * 1024;
@@ -14,6 +15,7 @@ const TAMANO_MAXIMO_VIDEO = 300 * 1024 * 1024;
   standalone: false
 })
 export class GestionClasesComponent implements OnInit {
+  private readonly alertas = inject(AlertasService);
   leccionId!: number;
   leccion: any = null;
   clases: Clase[] = [];
@@ -383,14 +385,14 @@ export class GestionClasesComponent implements OnInit {
     }, 3000);
   }
 
-  eliminarVideoLocal(): void {
+  async eliminarVideoLocal(): Promise<void> {
     const clase = this.claseSeleccionada;
 
     if (!clase?.id || this.eliminandoVideo || this.subiendoVideo) {
       return;
     }
 
-    if (!confirm('¿Eliminar el video subido de esta clase? Se usará el video externo si existe.')) {
+    if (!await this.alertas.confirmar({ titulo: '¿Eliminar el video subido de esta clase? Se usará el video externo si existe.', peligro: true })) {
       return;
     }
 
@@ -418,10 +420,10 @@ export class GestionClasesComponent implements OnInit {
     });
   }
 
-  eliminarClase(clase: Clase): void {
+  async eliminarClase(clase: Clase): Promise<void> {
     if (!clase.id) return;
 
-    if (!confirm(`¿Estás seguro de eliminar la clase "${clase.titulo}"? Esta acción no se puede deshacer.`)) {
+    if (!await this.alertas.confirmar({ titulo: `¿Estás seguro de eliminar la clase "${clase.titulo}"? Esta acción no se puede deshacer.`, peligro: true })) {
       return;
     }
 

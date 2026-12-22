@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, ViewChild, ElementRef, NgZone, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, OnDestroy, ViewChild, ElementRef, NgZone, ChangeDetectorRef, inject } from '@angular/core';
 import { DomSanitizer, SafeUrl } from '@angular/platform-browser';
 import { Subject, Subscription } from 'rxjs';
 import { finalize, takeUntil } from 'rxjs/operators';
@@ -9,6 +9,7 @@ import { HandDetectionService } from '../../../servicios/hand-detection.service'
 import { PrivacyFilterService } from '../../../servicios/privacy-filter.service';
 import { ArchivosService } from '../../../servicios/archivos.service';
 import { Results } from '@mediapipe/hands';
+import { AlertasService } from '../../../servicios/alertas.service';
 
 interface ItemSubida {
   blob: Blob;
@@ -48,6 +49,7 @@ const CLAVE_CONFIG = 'configCapturaUnificada';
   standalone: false
 })
 export class CapturaUnificadaComponent implements OnInit, OnDestroy {
+  private readonly alertas = inject(AlertasService);
   @ViewChild('videoElement', { static: false }) videoElement!: ElementRef<HTMLVideoElement>;
   @ViewChild('canvasElement', { static: false }) canvasElement!: ElementRef<HTMLCanvasElement>;
   @ViewChild('inputImagenReferencia', { static: false }) inputImagenReferencia!: ElementRef<HTMLInputElement>;
@@ -523,10 +525,10 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
     });
   }
 
-  eliminarReferencia(): void {
+  async eliminarReferencia(): Promise<void> {
     if (!this.categoriaSeleccionada || !this.senaActual) return;
 
-    if (!confirm('¿Eliminar la referencia de esta seña?')) return;
+    if (!await this.alertas.confirmar({ titulo: '¿Eliminar la referencia de esta seña?', peligro: true })) return;
 
     this.senaCategoriaService.eliminarArchivoReferencia(this.categoriaSeleccionada.id, this.senaActual.id).pipe(
       takeUntil(this.destroy$)
@@ -620,10 +622,10 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
     this.error = null;
   }
 
-  eliminarSena(sena: SenaCategoria): void {
+  async eliminarSena(sena: SenaCategoria): Promise<void> {
     if (!this.categoriaSeleccionada) return;
 
-    if (!confirm(`¿Eliminar la seña "${sena.nombre}"? Esto no borra los videos ya grabados.`)) return;
+    if (!await this.alertas.confirmar({ titulo: `¿Eliminar la seña "${sena.nombre}"? Esto no borra los videos ya grabados.`, peligro: true })) return;
 
     this.senaCategoriaService.eliminarSena(this.categoriaSeleccionada.id, sena.id).pipe(
       takeUntil(this.destroy$)

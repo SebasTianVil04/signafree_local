@@ -1,9 +1,10 @@
-import { Component, OnInit, effect } from '@angular/core';
+import { Component, OnInit, effect, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { injectQuery, injectQueryClient } from '@tanstack/angular-query-experimental';
 import { firstValueFrom } from 'rxjs';
 import { LeccionesService } from '../../../servicios/lecciones.service';
 import { Leccion, CategoriaDB } from '../../../modelos/leccion.model';
+import { AlertasService } from '../../../servicios/alertas.service';
 
 const QK_CATEGORIAS = ['categoriasLecciones'] as const;
 const QK_LECCIONES = ['lecciones'] as const;
@@ -18,6 +19,7 @@ const STALE_LECCIONES = 30 * 1000;
   standalone: false
 })
 export class GestionLeccionesComponent implements OnInit {
+  private readonly alertas = inject(AlertasService);
   lecciones: Leccion[] = [];
   leccionesFiltradas: Leccion[] = [];
   categorias: CategoriaDB[] = [];
@@ -288,8 +290,8 @@ export class GestionLeccionesComponent implements OnInit {
     });
   }
 
-  confirmarEliminar(leccion: Leccion): void {
-    if (confirm(`¿Estás seguro de que deseas eliminar la lección "${leccion.titulo}"? Esta acción no se puede deshacer.`)) {
+  async confirmarEliminar(leccion: Leccion): Promise<void> {
+    if (await this.alertas.confirmar({ titulo: `¿Estás seguro de que deseas eliminar la lección "${leccion.titulo}"? Esta acción no se puede deshacer.`, peligro: true })) {
       this.eliminarLeccion(leccion.id);
     }
   }

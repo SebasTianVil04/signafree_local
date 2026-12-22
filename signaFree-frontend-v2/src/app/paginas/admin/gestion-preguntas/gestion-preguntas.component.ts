@@ -1,9 +1,9 @@
 // src/app/paginas/admin/gestion-preguntas/gestion-preguntas.component.ts
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ExamenesAdminService, PreguntaExamen } from '../../../servicios/examenes-admin.service';
-import Swal from 'sweetalert2';
+import { AlertasService } from '../../../servicios/alertas.service';
 
 @Component({
   selector: 'app-gestion-preguntas',
@@ -12,6 +12,7 @@ import Swal from 'sweetalert2';
   standalone: false
 })
 export class GestionPreguntasComponent implements OnInit {
+  private readonly alertas = inject(AlertasService);
   examenId!: number;
   examen: any = null;
   preguntas: PreguntaExamen[] = [];
@@ -90,7 +91,7 @@ export class GestionPreguntasComponent implements OnInit {
       },
       error: (error) => {
         console.error('Error al cargar examen:', error);
-        Swal.fire('Error', 'No se pudo cargar el examen', 'error');
+        this.alertas.modal('Error', 'No se pudo cargar el examen', 'error');
         this.router.navigate(['/admin/examenes']);
         this.cargando = false;
       }
@@ -142,7 +143,7 @@ export class GestionPreguntasComponent implements OnInit {
 
   guardarPregunta(): void {
     if (this.formularioPregunta.invalid) {
-      Swal.fire('Error', 'Complete todos los campos obligatorios', 'warning');
+      this.alertas.modal('Error', 'Complete todos los campos obligatorios', 'warning');
       return;
     }
 
@@ -164,7 +165,7 @@ export class GestionPreguntasComponent implements OnInit {
     operacion.subscribe({
       next: (response) => {
         if (response.exito) {
-          Swal.fire({
+          this.alertas.modal({
             icon: 'success',
             title: this.modoEdicion ? 'Pregunta Actualizada' : 'Pregunta Creada',
             timer: 1500,
@@ -178,7 +179,7 @@ export class GestionPreguntasComponent implements OnInit {
       },
       error: (error) => {
         console.error('Error al guardar pregunta:', error);
-        Swal.fire('Error', 'No se pudo guardar la pregunta', 'error');
+        this.alertas.modal('Error', 'No se pudo guardar la pregunta', 'error');
         this.guardando = false;
       }
     });
@@ -200,13 +201,13 @@ export class GestionPreguntasComponent implements OnInit {
       },
       error: (error) => {
         console.error('Error al mover pregunta:', error);
-        Swal.fire('Error', 'No se pudo mover la pregunta', 'error');
+        this.alertas.modal('Error', 'No se pudo mover la pregunta', 'error');
       }
     });
   }
 
   eliminarPregunta(pregunta: PreguntaExamen): void {
-    Swal.fire({
+    this.alertas.modal({
       title: '¿Eliminar Pregunta?',
       text: 'Esta acción no se puede deshacer',
       icon: 'warning',
@@ -219,13 +220,13 @@ export class GestionPreguntasComponent implements OnInit {
         this.examenesAdminService.eliminarPregunta(pregunta.id!).subscribe({
           next: (response) => {
             if (response.exito) {
-              Swal.fire('Eliminado', 'Pregunta eliminada exitosamente', 'success');
+              this.alertas.modal('Eliminado', 'Pregunta eliminada exitosamente', 'success');
               this.cargarExamen();
             }
           },
           error: (error) => {
             console.error('Error al eliminar:', error);
-            Swal.fire('Error', 'No se pudo eliminar la pregunta', 'error');
+            this.alertas.modal('Error', 'No se pudo eliminar la pregunta', 'error');
           }
         });
       }

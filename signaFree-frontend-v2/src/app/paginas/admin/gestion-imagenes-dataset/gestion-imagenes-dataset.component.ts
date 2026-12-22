@@ -1,10 +1,11 @@
-import { Component, OnInit, HostListener, effect } from '@angular/core';
+import { Component, OnInit, HostListener, effect, inject } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { injectQuery, injectQueryClient } from '@tanstack/angular-query-experimental';
 import { firstValueFrom } from 'rxjs';
 import { DatasetService, VideoDataset, CategoriaDataset, EstadoVideo } from '../../../servicios/dataset.service';
 import { ArchivosService } from '../../../servicios/archivos.service';
 import { CategoriaService } from '../../../servicios/categoria.service';
+import { AlertasService } from '../../../servicios/alertas.service';
 
 const QK_CATEGORIAS = ['categoriasDataset'] as const;
 const QK_VIDEOS = ['todosLosVideosDataset'] as const;
@@ -24,6 +25,7 @@ interface OpcionSena {
   standalone: false
 })
 export class GestionImagenesDatasetComponent implements OnInit {
+  private readonly alertas = inject(AlertasService);
   todosLosVideos: VideoDataset[] = [];
   videosFiltrados: VideoDataset[] = [];
 
@@ -341,8 +343,8 @@ export class GestionImagenesDatasetComponent implements OnInit {
     }
   }
 
-  aprobarVideo(video: VideoDataset): void {
-    if (!confirm(`¿Aprobar el video de la seña "${video.sena}"?`)) {
+  async aprobarVideo(video: VideoDataset): Promise<void> {
+    if (!await this.alertas.confirmar({ titulo: `¿Aprobar el video de la seña "${video.sena}"?`, peligro: false })) {
       return;
     }
 
@@ -365,8 +367,8 @@ export class GestionImagenesDatasetComponent implements OnInit {
     });
   }
 
-  rechazarVideo(video: VideoDataset): void {
-    if (!confirm(`¿Rechazar el video de la seña "${video.sena}"?`)) {
+  async rechazarVideo(video: VideoDataset): Promise<void> {
+    if (!await this.alertas.confirmar({ titulo: `¿Rechazar el video de la seña "${video.sena}"?`, peligro: false })) {
       return;
     }
 
@@ -389,14 +391,12 @@ export class GestionImagenesDatasetComponent implements OnInit {
     });
   }
 
-  eliminarVideo(video: VideoDataset): void {
-    if (!confirm(
-      `¿Eliminar PERMANENTEMENTE el video de "${video.sena}"?\n\n` +
+  async eliminarVideo(video: VideoDataset): Promise<void> {
+    if (!await this.alertas.confirmar({ titulo: `¿Eliminar PERMANENTEMENTE el video de "${video.sena}"?\n\n` +
       `Esta acción eliminará:\n` +
       `• El archivo físico del servidor\n` +
       `• El registro de la base de datos\n\n` +
-      `Esta acción NO se puede deshacer.`
-    )) {
+      `Esta acción NO se puede deshacer.`, peligro: true })) {
       return;
     }
 
@@ -419,13 +419,13 @@ export class GestionImagenesDatasetComponent implements OnInit {
     });
   }
 
-  aprobarTodos(): void {
+  async aprobarTodos(): Promise<void> {
     if (this.videosFiltrados.length === 0) {
       this.mensaje = 'No hay videos para aprobar';
       return;
     }
 
-    if (!confirm(`¿Aprobar los ${this.videosFiltrados.length} videos mostrados?`)) {
+    if (!await this.alertas.confirmar({ titulo: `¿Aprobar los ${this.videosFiltrados.length} videos mostrados?`, peligro: false })) {
       return;
     }
 
@@ -433,25 +433,32 @@ export class GestionImagenesDatasetComponent implements OnInit {
     this.aprobarEnLote(this.videosFiltrados);
   }
 
-  eliminarTodos(): void {
+  async eliminarTodos(): Promise<void> {
     if (this.videosFiltrados.length === 0) {
       this.mensaje = 'No hay videos para eliminar';
       return;
     }
 
-    if (!confirm(
-      `⚠️ ADVERTENCIA ⚠️\n\n` +
-      `¿Eliminar PERMANENTEMENTE los ${this.videosFiltrados.length} videos mostrados?\n\n` +
-      `Esta acción:\n` +
-      `• Eliminará los archivos físicos del servidor\n` +
-      `• Eliminará los registros de la base de datos\n` +
-      `• NO SE PUEDE DESHACER\n\n` +
-      `¿Estás seguro de continuar?`
-    )) {
+    if (!await this.alertas.confirmar({
+      titulo: '⚠️ ADVERTENCIA ⚠️',
+      texto: `¿Eliminar PERMANENTEMENTE los ${this.videosFiltrados.length} videos mostrados?
+
+Esta acción:
+• Eliminará los archivos físicos del servidor
+• Eliminará los registros de la base de datos
+• NO SE PUEDE DESHACER
+
+¿Estás seguro de continuar?`,
+      peligro: true
+    })) {
       return;
     }
 
-    const confirmacionFinal = prompt('Para confirmar, escribe "ELIMINAR" en mayúsculas:');
+    const confirmacionFinal = await this.alertas.pedirTexto({
+      titulo: 'Confirmación final',
+      texto: 'Para confirmar, escribe "ELIMINAR" en mayúsculas:',
+      validar: valor => valor === 'ELIMINAR' ? null : 'Debes escribir ELIMINAR en mayúsculas'
+    });
     if (confirmacionFinal !== 'ELIMINAR') {
       this.mensaje = 'Operación cancelada';
       return;

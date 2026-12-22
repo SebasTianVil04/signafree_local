@@ -1,60 +1,48 @@
 import { Injectable } from '@angular/core';
-import { Subject } from 'rxjs';
+import { AlertasService } from './alertas.service';
 
-export type TipoNotificacion = 'exito' | 'error' | 'advertencia' | 'info';
-
-export interface Notificacion {
-  tipo: TipoNotificacion;
-  mensaje: string;
-  duracion?: number;
-  id?: string;
-}
-
-const PATRONES_TECNICOS: readonly RegExp[] = [
-  /Http failure response/i,
-  /https?:\/\/(localhost|127\.0\.0\.1)/i,
-  /Network Error/i,
-  /ERR_CONNECTION_REFUSED/i
-];
-
+/**
+ * Fachada de compatibilidad: las llamadas existentes a mostrarExito/mostrarError/...
+ * se muestran ahora a través de AlertasService (SweetAlert2).
+ */
 @Injectable({
   providedIn: 'root'
 })
 export class NotificacionesService {
-  private readonly notificacionSubject = new Subject<Notificacion>();
-  readonly notificacion$ = this.notificacionSubject.asObservable();
+  private static readonly PATRONES_TECNICOS: readonly RegExp[] = [
+    /Http failure response/i,
+    /https?:\/\/(localhost|127\.0\.0\.1)/i,
+    /Network Error/i,
+    /ERR_CONNECTION_REFUSED/i
+  ];
 
-  private contador = 0;
+  constructor(private alertas: AlertasService) {}
 
   mostrarExito(mensaje: string, duracion: number = 3000): void {
-    this.emitir('exito', mensaje, duracion);
+    if (!this.esValido(mensaje)) return;
+    this.alertas.exito(mensaje, duracion);
   }
 
   mostrarError(mensaje: string, duracion: number = 5000): void {
-    this.emitir('error', mensaje, duracion);
+    if (!this.esValido(mensaje) || this.esMensajeTecnico(mensaje)) return;
+    this.alertas.error(mensaje, duracion);
   }
 
   mostrarAdvertencia(mensaje: string, duracion: number = 4000): void {
-    this.emitir('advertencia', mensaje, duracion);
+    if (!this.esValido(mensaje)) return;
+    this.alertas.advertencia(mensaje, duracion);
   }
 
   mostrarInfo(mensaje: string, duracion: number = 3000): void {
-    this.emitir('info', mensaje, duracion);
+    if (!this.esValido(mensaje)) return;
+    this.alertas.info(mensaje, duracion);
   }
 
-  private emitir(tipo: TipoNotificacion, mensaje: string, duracion: number): void {
-    if (typeof mensaje !== 'string' || !mensaje.trim()) return;
-    if (tipo === 'error' && this.esMensajeTecnico(mensaje)) return;
-
-    this.notificacionSubject.next({
-      tipo,
-      mensaje,
-      duracion,
-      id: `notif_${Date.now()}_${++this.contador}`
-    });
+  private esValido(mensaje: string): boolean {
+    return typeof mensaje === 'string' && mensaje.trim().length > 0;
   }
 
   private esMensajeTecnico(mensaje: string): boolean {
-    return PATRONES_TECNICOS.some(patron => patron.test(mensaje));
+    return NotificacionesService.PATRONES_TECNICOS.some(patron => patron.test(mensaje));
   }
 }

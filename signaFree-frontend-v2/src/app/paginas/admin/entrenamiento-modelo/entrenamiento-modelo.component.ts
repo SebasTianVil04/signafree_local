@@ -1,15 +1,15 @@
-import { ChangeDetectorRef, Component, OnInit, OnDestroy, NgZone, effect } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, OnDestroy, NgZone, effect, inject } from '@angular/core';
 import { injectQuery, injectQueryClient } from '@tanstack/angular-query-experimental';
 import { AdminService, ModeloIA, ConfiguracionEnsemble } from '../../../servicios/admin.service';
 import { of, firstValueFrom } from 'rxjs';
 import { catchError, timeout } from 'rxjs/operators';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
-import Swal from 'sweetalert2';
 import { Categoria, CategoriaService } from '../../../servicios/categoria.service';
 import { CategoriaDataset, DatasetService, EstadisticasDataset, EstadoCopias, ModoEntrenamiento, ResultadoValidacionModelo } from '../../../servicios/dataset.service';
 import { EntrenamientoEstadoService, ResultadoEntrenamiento } from '../../../servicios/entrenamiento-estado.service';
 import { CopiasEstadoService } from '../../../servicios/copias-estado.service';
+import { AlertasService } from '../../../servicios/alertas.service';
 
 export type SeccionEntrenamiento = 'resumen' | 'subir' | 'cargar-modelo' | 'entrenar' | 'asignaciones' | 'modelos';
 
@@ -57,6 +57,7 @@ const STALE_CATEGORIAS_CON_MODELOS = 30 * 1000;
   standalone: false
 })
 export class EntrenamientoModeloComponent implements OnInit, OnDestroy {
+  private readonly alertas = inject(AlertasService);
   accionEnCurso = false;
   error: string | null = null;
   mensaje: string | null = null;
@@ -418,7 +419,7 @@ export class EntrenamientoModeloComponent implements OnInit, OnDestroy {
 
       if (unico.exito) {
         setTimeout(() => {
-          Swal.fire({
+          this.alertas.modal({
             icon: 'success',
             title: '¡Entrenamiento Completado!',
             html: `
@@ -472,7 +473,7 @@ export class EntrenamientoModeloComponent implements OnInit, OnDestroy {
   private async mostrarModalRegresion(resultado: any): Promise<void> {
     const detalle = resultado.regresiones.map((r: any) => `<li style="margin-bottom: 5px;">${this.escaparHtml(r.clase)}: <strong style="color: #dc3545;">${((r.delta) * 100).toFixed(2)}%</strong></li>`).join('');
 
-    const { value: razon } = await Swal.fire({
+    const { value: razon } = await this.alertas.modal({
       icon: 'warning',
       title: 'Regresión Detectada',
       html: `
@@ -560,7 +561,7 @@ export class EntrenamientoModeloComponent implements OnInit, OnDestroy {
   }
 
   private mostrarExito(mensaje: string): void {
-    Swal.fire({
+    this.alertas.modal({
       icon: 'success',
       title: '¡Éxito!',
       text: mensaje,
@@ -571,7 +572,7 @@ export class EntrenamientoModeloComponent implements OnInit, OnDestroy {
   }
 
   private mostrarError(mensaje: string): void {
-    Swal.fire({
+    this.alertas.modal({
       icon: 'error',
       title: 'Error',
       text: mensaje,
@@ -580,7 +581,7 @@ export class EntrenamientoModeloComponent implements OnInit, OnDestroy {
   }
 
   private mostrarAdvertencia(mensaje: string): void {
-    Swal.fire({
+    this.alertas.modal({
       icon: 'warning',
       title: 'Advertencia',
       text: mensaje,
@@ -615,7 +616,7 @@ export class EntrenamientoModeloComponent implements OnInit, OnDestroy {
       ? `<ul style="text-align: left; max-height: 240px; overflow: auto; font-size: 0.85rem; padding-left: 20px; margin-top: 12px;">${lista}</ul>${extra}`
       : '';
 
-    Swal.fire({
+    this.alertas.modal({
       icon: icono,
       title: titulo,
       html: `<p>${this.escaparHtml(mensaje)}</p>${bloqueLista}`,
@@ -625,7 +626,7 @@ export class EntrenamientoModeloComponent implements OnInit, OnDestroy {
   }
 
   private async confirmarAccion(titulo: string, mensaje: string): Promise<boolean> {
-    const result = await Swal.fire({
+    const result = await this.alertas.modal({
       title: titulo,
       text: mensaje,
       icon: 'question',
@@ -943,7 +944,7 @@ export class EntrenamientoModeloComponent implements OnInit, OnDestroy {
       return;
     }
 
-    const { value: categoriaId } = await Swal.fire({
+    const { value: categoriaId } = await this.alertas.modal({
       title: 'Asignación Rápida',
       input: 'number',
       inputLabel: 'ID de la categoría:',
@@ -1807,7 +1808,7 @@ export class EntrenamientoModeloComponent implements OnInit, OnDestroy {
       }
       const texto = JSON.stringify(res.datos, null, 2);
 
-      await Swal.fire({
+      await this.alertas.modal({
         title: `Metadatos de ${this.escaparHtml(modelo.nombre)}`,
         html: `
           <div style="text-align:left">
@@ -1849,7 +1850,7 @@ export class EntrenamientoModeloComponent implements OnInit, OnDestroy {
         </button>`
       ).join('');
 
-      await Swal.fire({
+      await this.alertas.modal({
         title: 'Catálogos de confusiones',
         html: `<div style="text-align:left;max-height:60vh;overflow:auto">${html}</div>`,
         width: '640px',
@@ -1874,7 +1875,7 @@ export class EntrenamientoModeloComponent implements OnInit, OnDestroy {
       const res = await firstValueFrom(this.adminService.verCatalogoConfusiones(nombre));
       if (!res.exito) return;
       const texto = JSON.stringify(res.datos, null, 2);
-      await Swal.fire({
+      await this.alertas.modal({
         title: `Catálogo: ${nombre}`,
         html: `<pre style="max-height:60vh;overflow:auto;background:#0f172a;color:#e2e8f0;padding:12px;border-radius:6px;font-size:0.72rem;text-align:left">${this.escaparHtml(texto)}</pre>`,
         width: '900px',

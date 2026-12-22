@@ -1,12 +1,12 @@
-import { Component, OnInit, effect } from '@angular/core';
+import { Component, OnInit, effect, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { injectQuery, injectQueryClient } from '@tanstack/angular-query-experimental';
 import { firstValueFrom } from 'rxjs';
 import { ExamenService } from '../../../servicios/examen.service';
 import { ProgresoService } from '../../../servicios/progreso.service';
-import Swal from 'sweetalert2';
 import { LeccionesService } from '../../../servicios/lecciones.service';
 import { Examen } from '../../../modelos/examen.model';
+import { AlertasService } from '../../../servicios/alertas.service';
 
 const QK_EXAMENES = ['listaExamenes'] as const;
 const QK_RESUMEN_PROGRESO = ['resumenProgresoExamenes'] as const;
@@ -21,6 +21,7 @@ const STALE_RESUMEN_PROGRESO = 30 * 1000;
   standalone: false
 })
 export class ListaExamenesComponent implements OnInit {
+  private readonly alertas = inject(AlertasService);
   examenes: Examen[] = [];
   examenesFiltrados: Examen[] = [];
   clasesCompletadasCount: number = 0;
@@ -284,7 +285,7 @@ export class ListaExamenesComponent implements OnInit {
       return;
     }
 
-    Swal.fire({
+    this.alertas.modal({
       title: '¿Comenzar Examen?',
       html: `
         <div style="text-align: left; margin: 20px 0;">
@@ -364,7 +365,7 @@ export class ListaExamenesComponent implements OnInit {
 
     mensaje += `</div>`;
 
-    Swal.fire({
+    this.alertas.modal({
       title: 'Examen Bloqueado',
       html: mensaje,
       icon: 'warning',
@@ -378,7 +379,7 @@ export class ListaExamenesComponent implements OnInit {
   }
 
   reintentar(examen: Examen): void {
-    Swal.fire({
+    this.alertas.modal({
       title: '¿Reintentar Examen?',
       text: 'Tendrás una nueva oportunidad para aprobarlo',
       icon: 'question',

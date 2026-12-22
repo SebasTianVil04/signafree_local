@@ -1,9 +1,10 @@
-import { ChangeDetectorRef, Component, OnInit, effect } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, effect, inject } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { injectQuery, injectQueryClient } from '@tanstack/angular-query-experimental';
 import { firstValueFrom } from 'rxjs';
 import { Categoria, CategoriaActualizar, CategoriaCrear, CategoriaService } from '../../../servicios/categoria.service';
 import { TipoCategoria, TipoCategoriaActualizar, TipoCategoriaCrear, TipoCategoriaService } from '../../../servicios/tipo-categoria.service';
+import { AlertasService } from '../../../servicios/alertas.service';
 
 const QK_TIPOS_CATEGORIA = ['tiposCategoria'] as const;
 const QK_CATEGORIAS = ['categoriasAdmin'] as const;
@@ -18,6 +19,7 @@ const STALE_CATEGORIAS = 30 * 1000;
   standalone: false
 })
 export class GestionCategoriasComponent implements OnInit {
+  private readonly alertas = inject(AlertasService);
   categorias: Categoria[] = [];
   categoriasFiltradas: Categoria[] = [];
   categoriaSeleccionada: Categoria | null = null;
@@ -193,8 +195,8 @@ export class GestionCategoriasComponent implements OnInit {
     }
   }
 
-  eliminarTipo(tipo: TipoCategoria): void {
-    if (confirm(`¿Eliminar el tipo "${tipo.etiqueta}"?`)) {
+  async eliminarTipo(tipo: TipoCategoria): Promise<void> {
+    if (await this.alertas.confirmar({ titulo: `¿Eliminar el tipo "${tipo.etiqueta}"?`, peligro: true })) {
       this.tipoCategoriaService.eliminarTipo(tipo.id).subscribe({
         next: () => {
           this.mensaje = 'Tipo eliminado correctamente';
@@ -306,8 +308,8 @@ export class GestionCategoriasComponent implements OnInit {
     this.aplicarFiltros();
   }
 
-  sincronizarConDataset(): void {
-    if (confirm('¿Sincronizar todas las categorías con el dataset? Esto creará categorías dataset faltantes.')) {
+  async sincronizarConDataset(): Promise<void> {
+    if (await this.alertas.confirmar({ titulo: '¿Sincronizar todas las categorías con el dataset? Esto creará categorías dataset faltantes.', peligro: false })) {
       this.error = null;
 
       this.categoriaService.sincronizarDataset().subscribe({
@@ -458,10 +460,10 @@ export class GestionCategoriasComponent implements OnInit {
     });
   }
 
-  cambiarEstado(categoria: Categoria): void {
+  async cambiarEstado(categoria: Categoria): Promise<void> {
     const accion = categoria.activa ? 'desactivar' : 'activar';
 
-    if (confirm(`¿Está seguro de ${accion} la categoría "${categoria.nombre}"?`)) {
+    if (await this.alertas.confirmar({ titulo: `¿Está seguro de ${accion} la categoría "${categoria.nombre}"?`, peligro: false })) {
       this.categoriaService.cambiarEstadoCategoria(categoria.id).subscribe({
         next: (respuesta) => {
           if (respuesta.exito) {
@@ -478,7 +480,7 @@ export class GestionCategoriasComponent implements OnInit {
     }
   }
 
-  eliminarCategoria(categoria: Categoria): void {
+  async eliminarCategoria(categoria: Categoria): Promise<void> {
     const totalLecciones = categoria.total_lecciones || 0;
     let mensaje = `¿Está seguro de eliminar la categoría "${categoria.nombre}"?`;
 
@@ -486,7 +488,7 @@ export class GestionCategoriasComponent implements OnInit {
       mensaje += `\n\nEsta categoría tiene ${totalLecciones} lecciones asociadas y será desactivada en lugar de eliminarse.`;
     }
 
-    if (confirm(mensaje)) {
+    if (await this.alertas.confirmar({ titulo: mensaje, peligro: false })) {
       const forzar = totalLecciones > 0;
 
       this.categoriaService.eliminarCategoria(categoria.id, forzar).subscribe({

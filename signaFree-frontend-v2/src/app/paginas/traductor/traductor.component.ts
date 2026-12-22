@@ -1,13 +1,4 @@
-import {
-  Component,
-  ElementRef,
-  ViewChild,
-  OnInit,
-  OnDestroy,
-  AfterViewInit,
-  NgZone,
-  ChangeDetectorRef,
-} from '@angular/core';
+import { Component, ElementRef, ViewChild, OnInit, OnDestroy, AfterViewInit, NgZone, ChangeDetectorRef, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import {
   TraductorService,
@@ -19,6 +10,7 @@ import { HandDetectionService } from '../../servicios/hand-detection.service';
 import { RecursosSenasService, RecursoSena } from '../../servicios/recursos-senas.service';
 import { ReconocimientoService } from '../../servicios/reconocimiento.service';
 import { CategoriaService, Categoria } from '../../servicios/categoria.service';
+import { AlertasService } from '../../servicios/alertas.service';
 
 type Fase = 'posicionando' | 'cuenta' | 'grabando' | 'procesando';
 type TipoCaptura = 'auto' | 'dinamica' | 'estatica';
@@ -30,6 +22,7 @@ type TipoCaptura = 'auto' | 'dinamica' | 'estatica';
   standalone: false,
 })
 export class TraductorComponent implements OnInit, OnDestroy, AfterViewInit {
+  private readonly alertas = inject(AlertasService);
   @ViewChild('videoElement', { static: false }) videoElement!: ElementRef<HTMLVideoElement>;
   @ViewChild('canvasElement', { static: false }) canvasElement!: ElementRef<HTMLCanvasElement>;
 
@@ -826,10 +819,10 @@ export class TraductorComponent implements OnInit, OnDestroy, AfterViewInit {
   probarConexionServidor(): void {
     this.traductorSvc.obtenerEstadoReconocedor().subscribe({
       next: (estado) => {
-        alert(`Servidor conectado: ${estado.estado}\nModelo: ${estado.arquitectura}`);
+        this.alertas.exito(`Servidor conectado: ${estado.estado}\nModelo: ${estado.arquitectura}`);
       },
       error: (err) => {
-        alert('Error conectando al servidor: ' + err.message);
+        this.alertas.error('Error conectando al servidor: ' + err.message);
       },
     });
   }

@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectorRef, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { Subscription, firstValueFrom } from 'rxjs';
@@ -8,6 +8,7 @@ import { Leccion } from '../../../modelos/leccion.model';
 import { Clase, Examen, LeccionesService } from '../../../servicios/lecciones.service';
 import { ClasesService } from '../../../servicios/clase.service';
 import { SeguimientoTiempoService } from '../../../servicios/seguimiento-tiempo.service';
+import { AlertasService } from '../../../servicios/alertas.service';
 
 @Component({
   selector: 'app-clase-vista',
@@ -16,6 +17,7 @@ import { SeguimientoTiempoService } from '../../../servicios/seguimiento-tiempo.
   standalone: false
 })
 export class ClaseVistaComponent implements OnInit, OnDestroy {
+  private readonly alertas = inject(AlertasService);
   claseActual: Clase | null = null;
   leccionActual: Leccion | null = null;
   progresoClase: ProgresoClase | null = null;
@@ -437,7 +439,7 @@ export class ClaseVistaComponent implements OnInit, OnDestroy {
       }
     }
 
-    alert(mensaje);
+    this.alertas.info(mensaje);
   }
 
   iniciarPractica(): void {
@@ -755,7 +757,7 @@ export class ClaseVistaComponent implements OnInit, OnDestroy {
 
   navegarAClase(claseId: number): void {
     if (this.estaClaseBloqueada(claseId)) {
-      alert('Completa la clase anterior primero.');
+      this.alertas.advertencia('Completa la clase anterior primero.');
       return;
     }
 
@@ -776,7 +778,7 @@ export class ClaseVistaComponent implements OnInit, OnDestroy {
       const siguienteClase = this.clasesDeLeccion[indiceActual + 1];
       this.navegarAClase(siguienteClase.id!);
     } else {
-      alert('No hay más clases disponibles.');
+      this.alertas.advertencia('No hay más clases disponibles.');
       window.location.reload();
     }
   }
@@ -851,7 +853,13 @@ export class ClaseVistaComponent implements OnInit, OnDestroy {
   }
 
   private mostrarNotificacion(mensaje: string, tipo: string): void {
-    alert(mensaje);
+    if (tipo === 'warning') {
+      this.alertas.advertencia(mensaje);
+    } else if (tipo === 'success' || tipo === 'celebracion') {
+      this.alertas.exito(mensaje);
+    } else {
+      this.alertas.info(mensaje);
+    }
   }
 
   private mostrarFelicitacion(respuesta: ResultadoPracticaResponse): void {
@@ -870,7 +878,7 @@ export class ClaseVistaComponent implements OnInit, OnDestroy {
     }
 
     setTimeout(() => {
-      alert(mensaje);
+      this.alertas.exito(mensaje, 5000);
     }, 500);
   }
 

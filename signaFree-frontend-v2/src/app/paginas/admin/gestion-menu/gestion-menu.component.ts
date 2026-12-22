@@ -1,9 +1,10 @@
-import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { MenuAdminService } from '../../../servicios/menu-admin.service';
 import { RolesService } from '../../../servicios/roles.service';
 import { Permiso } from '../../../modelos/rol.model';
 import { MenuItemAdmin } from '../../../modelos/menu.model';
 import { NotificacionesService } from '../../../servicios/notificaciones.service';
+import { AlertasService } from '../../../servicios/alertas.service';
 
 type FiltroVisibilidad = 'todos' | 'publico' | 'permiso';
 type FiltroEstado = 'todos' | 'activo' | 'inactivo';
@@ -15,6 +16,7 @@ type FiltroEstado = 'todos' | 'activo' | 'inactivo';
   standalone: false
 })
 export class GestionMenuComponent implements OnInit {
+  private readonly alertas = inject(AlertasService);
   items: MenuItemAdmin[] = [];
   permisos: Permiso[] = [];
   cargando = false;
@@ -173,12 +175,12 @@ export class GestionMenuComponent implements OnInit {
     });
   }
 
-  eliminar(item: MenuItemAdmin): void {
+  async eliminar(item: MenuItemAdmin): Promise<void> {
     if (!item.id) return;
     const msg = item.hijos && item.hijos.length
       ? `¿Eliminar "${item.label}" y todos sus hijos?`
       : `¿Eliminar "${item.label}"?`;
-    if (!confirm(msg)) return;
+    if (!await this.alertas.confirmar({ titulo: msg, peligro: false })) return;
 
     this.eliminandoId = item.id;
     this.menuAdminService.eliminar(item.id).subscribe({
