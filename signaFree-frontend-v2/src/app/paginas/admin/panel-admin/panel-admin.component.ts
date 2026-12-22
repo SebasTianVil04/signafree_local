@@ -1,4 +1,4 @@
-import { Component, OnInit, effect } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, effect } from '@angular/core';
 import { Router } from '@angular/router';
 import { injectQuery, injectQueryClient } from '@tanstack/angular-query-experimental';
 import { firstValueFrom } from 'rxjs';
@@ -70,13 +70,16 @@ export class PanelAdminComponent implements OnInit {
 
   constructor(
     private adminService: AdminService,
-    private router: Router
+    private router: Router,
+    private cdr: ChangeDetectorRef
   ) {
     effect(() => {
       const data = this.dashboardQuery.data();
       if (data) {
         this.estadisticas = data;
         this.prepararDatosGraficos();
+        // Los datos llegan por TanStack Query: se marca la vista para que se pinte sin esperar un evento.
+        this.cdr.markForCheck();
       }
     });
 

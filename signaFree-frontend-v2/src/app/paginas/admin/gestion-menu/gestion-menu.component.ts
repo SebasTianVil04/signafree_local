@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { MenuAdminService } from '../../../servicios/menu-admin.service';
 import { RolesService } from '../../../servicios/roles.service';
 import { Permiso } from '../../../modelos/rol.model';
@@ -32,8 +32,14 @@ export class GestionMenuComponent implements OnInit {
   constructor(
     private menuAdminService: MenuAdminService,
     private rolesService: RolesService,
-    private notificaciones: NotificacionesService
+    private notificaciones: NotificacionesService,
+    private cdr: ChangeDetectorRef
   ) {}
+
+  // Al llegar la respuesta del servidor la vista debe redibujarse sin esperar un clic.
+  private revisarVista(): void {
+    this.cdr.detectChanges();
+  }
 
   ngOnInit(): void {
     this.cargar();
@@ -103,8 +109,12 @@ export class GestionMenuComponent implements OnInit {
       next: (items) => {
         this.items = items;
         this.cargando = false;
+        this.revisarVista();
       },
-      error: () => { this.cargando = false; }
+      error: () => {
+        this.cargando = false;
+        this.revisarVista();
+      }
     });
   }
 

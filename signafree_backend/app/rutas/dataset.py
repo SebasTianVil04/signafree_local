@@ -1140,8 +1140,10 @@ async def entrenar_modelo_endpoint(
         raise _error_interno("Error al iniciar entrenamiento", e)
 
 
+# Síncrono a propósito: el getter toma _lock_progresos y Redis; en un endpoint async
+# bloquearía el event loop mientras el entrenamiento (en hilo) mantiene el lock.
 @router.get("/entrenamiento/progreso/{nombre_modelo}", response_model=RespuestaAPI)
-async def obtener_progreso_entrenamiento_endpoint(
+def obtener_progreso_entrenamiento_endpoint(
     nombre_modelo: str,
     usuario_actual: Usuario = Depends(requiere_permiso("modelos.gestionar"))
 ):

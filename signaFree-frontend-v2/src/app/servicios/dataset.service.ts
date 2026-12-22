@@ -218,6 +218,8 @@ export class DatasetService {
   private readonly MONITOREO_INTERVALO_MS = 1000;
   private readonly MAX_INTENTOS_MONITOREO = 14400; // 4 h con intervalo de 1 s (igual que antes con 2 s)
   private readonly MAX_INTENTOS_COPIAS = 3600;
+  private readonly MENSAJE_ERROR_CONEXION = 'Error de conexión';
+  private readonly MAX_ERRORES_CONEXION = 8; // fallos seguidos (~8 s) antes de dar por perdido el modelo
   private readonly MAX_RETRIES = 2;
   private readonly MAX_VIDEO_BYTES = 50 * 1024 * 1024;
   private readonly cacheDuracion = 30000;
@@ -885,23 +887,39 @@ export class DatasetService {
       return of(this.progresoVacio('', 'error', 'Nombre de modelo no válido'));
     }
 
-    return timer(0, this.MONITOREO_INTERVALO_MS).pipe(
-      switchMap(intento => intento >= this.MAX_INTENTOS_MONITOREO
-        ? of(this.progresoVacio(nombreModelo, 'timeout', 'Tiempo de espera agotado'))
-        : this.obtenerProgresoEntrenamiento(nombreModelo)
-      ),
-      distinctUntilChanged((prev, curr) => {
-        if (prev.estado !== curr.estado || prev.epoch_actual !== curr.epoch_actual) return false;
-        if (curr.regresiones && curr.regresiones.length > 0) return false;
+    // exhaustMap (no switchMap): si una consulta tarda más que el intervalo, un nuevo tick
+    // no la cancela; así la respuesta siempre llega y la vista se actualiza.
+    // Un fallo puntual (por ejemplo, al pasar de un modelo al siguiente en multi-modelo)
+    // no debe cerrar el monitoreo: solo se da por perdida la conexión tras varios fallos seguidos.
+    return defer(() => {
+      let erroresSeguidos = 0;
 
-        return !(
-          Math.abs(prev.progreso - curr.progreso) >= 0.1 ||
-          Math.abs((prev.accuracy ?? 0) - (curr.accuracy ?? 0)) >= 0.001 ||
-          Math.abs((prev.loss ?? 0) - (curr.loss ?? 0)) >= 0.001
-        );
-      }),
-      takeWhile(resultado => !ESTADOS_FINALES.includes(resultado.estado), true)
-    );
+      return timer(0, this.MONITOREO_INTERVALO_MS).pipe(
+        exhaustMap(intento => intento >= this.MAX_INTENTOS_MONITOREO
+          ? of(this.progresoVacio(nombreModelo, 'timeout', 'Tiempo de espera agotado'))
+          : this.obtenerProgresoEntrenamiento(nombreModelo)
+        ),
+        filter(resultado => {
+          if (resultado.mensaje !== this.MENSAJE_ERROR_CONEXION) {
+            erroresSeguidos = 0;
+            return true;
+          }
+          erroresSeguidos++;
+          return erroresSeguidos >= this.MAX_ERRORES_CONEXION;
+        }),
+        distinctUntilChanged((prev, curr) => {
+          if (prev.estado !== curr.estado || prev.epoch_actual !== curr.epoch_actual) return false;
+          if (curr.regresiones && curr.regresiones.length > 0) return false;
+
+          return !(
+            Math.abs(prev.progreso - curr.progreso) >= 0.1 ||
+            Math.abs((prev.accuracy ?? 0) - (curr.accuracy ?? 0)) >= 0.001 ||
+            Math.abs((prev.loss ?? 0) - (curr.loss ?? 0)) >= 0.001
+          );
+        }),
+        takeWhile(resultado => !ESTADOS_FINALES.includes(resultado.estado), true)
+      );
+    });
   }
 
   verificarVideosSuficientes(

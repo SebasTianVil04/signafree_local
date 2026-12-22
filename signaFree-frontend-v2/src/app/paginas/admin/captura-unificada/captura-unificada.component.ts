@@ -315,6 +315,7 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
       takeUntil(this.destroy$)
     ).subscribe({
       next: (response) => {
+        console.log('[CAPTURA] categorias recibidas', response.exito, response.datos?.length);
         if (response.exito && response.datos) {
           this.categorias = response.datos.filter(c => c.activa);
 
@@ -327,11 +328,13 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
           this.error = response.mensaje || 'No se pudieron cargar las categorías';
         }
         this.cargandoCategorias = false;
+        this.refrescarVista(true);
       },
       error: (err) => {
         console.error('Error cargando categorías:', err);
         this.error = 'No se pudieron cargar las categorías';
         this.cargandoCategorias = false;
+        this.refrescarVista(true);
       }
     });
   }
@@ -370,11 +373,13 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
           }
         }
         this.cargandoSenas = false;
+        this.refrescarVista(true);
       },
       error: (err) => {
         console.error('Error cargando señas:', err);
         this.error = 'No se pudieron cargar las señas de esta categoría';
         this.cargandoSenas = false;
+        this.refrescarVista(true);
       }
     });
   }
@@ -442,11 +447,13 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
         if (this.senaActual?.id !== sena.id) return;
         this.urlReferencia = url;
         this.cargandoReferencia = false;
+        this.refrescarVista(true);
       },
       error: () => {
         if (this.senaActual?.id !== sena.id) return;
         this.imagenError = true;
         this.cargandoReferencia = false;
+        this.refrescarVista(true);
       }
     });
   }
