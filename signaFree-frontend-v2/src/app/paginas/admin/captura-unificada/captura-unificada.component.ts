@@ -373,11 +373,13 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
           }
         }
         this.cargandoSenas = false;
+        this.refrescarVista(true);
       },
       error: (err) => {
         console.error('Error cargando señas:', err);
         this.error = 'No se pudieron cargar las señas de esta categoría';
         this.cargandoSenas = false;
+        this.refrescarVista(true);
       }
     });
   }
