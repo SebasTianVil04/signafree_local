@@ -11,5 +11,8 @@
     "src/**/*.spec.ts",
     "src/**/*.d.ts",
     "src/test-helpers.ts"
-  ]
+  ],
+  "angularCompilerOptions": {
+    "strictTemplates": false
+  }
 }
