@@ -2,8 +2,10 @@ import copy
 import hashlib
 import logging
 import os
+import re
 import threading
 import time
+import unicodedata
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
@@ -482,6 +484,94 @@ def cargar_configs_desde_directorio(directorio: Optional[Path] = None) -> List[C
 def recargar_runtime(db) -> Dict[str, Any]:
     resultado = aplicar_catalogos(cargar_configs_activas(db))
     return {**resultado, **estado_runtime()}
+
+
+def _clave_catalogo(nombre_categoria: str) -> str:
+    # Misma normalización que el nombre de catálogo: "Profesiones y Oficios" -> "PROFESIONES_Y_OFICIOS".
+    texto = unicodedata.normalize("NFKD", str(nombre_categoria)).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", "_", texto).strip("_").upper()
+
+
+def _severidad_escala_catalogo(severidad_detectada: Any) -> float:
+    # El detector entrega severidad en [0, 1]; el catálogo la guarda en [1, 5].
+    try:
+        valor = float(severidad_detectada)
+    except (TypeError, ValueError):
+        valor = 0.0
+    return round(1.0 + 4.0 * min(1.0, max(0.0, valor)), 2)
+
+
+def aplicar_pares_auto_detectados(
+    db,
+    nombre_categoria: str,
+    pares: List[Dict[str, Any]],
+    modelo_origen: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Añade pares detectados en el entrenamiento al catálogo activo de la categoría.
+
+    Los pares se guardan con origen 'auto_detectada' dentro de la configuración de la BD
+    (fuente de verdad), se sube la versión y se recarga el runtime. No modifica pares
+    manuales, no repite pares existentes y omite clases que no pertenecen al catálogo.
+    """
+    clave = _clave_catalogo(nombre_categoria)
+    fila = next(
+        (f for f in db.query(CatalogoCategoria).filter(CatalogoCategoria.activo == True).all()
+         if (f.nombre or "").upper() == clave),
+        None,
+    )
+    if fila is None or not fila.config_json:
+        return {"categoria": nombre_categoria, "aplicados": [], "omitidos": [], "motivo": "sin catálogo activo"}
+
+    config = _config_desde_json(fila.config_json, universo_clases(db))
+    clases = set(config.clases)
+    existentes = {(origen, p.par) for origen, lista in config.confusiones.items() for p in lista}
+
+    nuevas: Dict[str, List[ConfusionPar]] = {k: list(v) for k, v in config.confusiones.items()}
+    aplicados: List[Dict[str, Any]] = []
+    omitidos: List[Dict[str, Any]] = []
+
+    for par in pares:
+        try:
+            origen = normalizar_clase(par.get("clase_origen", ""))
+            destino = normalizar_clase(par.get("clase_confundida", ""))
+        except ValueError:
+            omitidos.append({"par": par, "motivo": "clase inválida"})
+            continue
+        if origen == destino:
+            omitidos.append({"origen": origen, "confundida": destino, "motivo": "misma clase"})
+            continue
+        if origen not in clases or destino not in clases:
+            omitidos.append({"origen": origen, "confundida": destino, "motivo": "clase fuera del catálogo"})
+            continue
+        if (origen, destino) in existentes:
+            omitidos.append({"origen": origen, "confundida": destino, "motivo": "ya registrado"})
+            continue
+
+        frecuencia = min(1.0, max(0.0, float(par.get("frecuencia", 0.0) or 0.0)))
+        nuevas.setdefault(origen, []).append(ConfusionPar(
+            par=destino,
+            frecuencia=round(frecuencia, 4),
+            severidad=_severidad_escala_catalogo(par.get("severidad")),
+            origen="auto_detectada",
+        ))
+        existentes.add((origen, destino))
+        aplicados.append({"origen": origen, "confundida": destino})
+
+    if not aplicados:
+        return {"categoria": nombre_categoria, "aplicados": [], "omitidos": omitidos, "motivo": "sin pares nuevos"}
+
+    nueva_version = max(config.version, fila.version or 0) + 1
+    config_nueva = config.model_copy(update={"version": nueva_version, "confusiones": nuevas})
+    texto = config_a_yaml(config_nueva)
+    guardar_catalogo_en_bd(db, fila.categoria_id, config_nueva, yaml_texto=texto)
+    db.commit()
+    recargar_runtime(db)
+
+    logger.info(
+        f"[AUTO-APRENDIZAJE] '{nombre_categoria}': {len(aplicados)} pares nuevos, versión {nueva_version}"
+        + (f" (modelo {modelo_origen})" if modelo_origen else "")
+    )
+    return {"categoria": nombre_categoria, "version": nueva_version, "aplicados": aplicados, "omitidos": omitidos}
 
 def inicializar_catalogos(db=None, directorio: Optional[Path] = None) -> Dict[str, Any]:
     try:

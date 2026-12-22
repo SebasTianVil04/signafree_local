@@ -74,7 +74,7 @@ from app.utilidades.aumento_keypoints import (
     descripcion_aumento,
 )
 from app.utilidades.normalizar_manos import normalizar_para_sena
-from app.servicios.detector_confusiones import detectar_confusiones_desde_meta, aplicar_a_catalogo
+from app.servicios.detector_confusiones import UMBRAL_CONFUSION_DEFECTO, detectar_confusiones_desde_meta
 from app.servicios.umbral_clase import calcular_umbral_por_clase
 
 logger = logging.getLogger(__name__)
@@ -1346,9 +1346,9 @@ class ServicioEntrenamientoUnificado:
             ruta_meta = escribir_metadatos(ruta_modelo, metadatos)
 
             try:
-                pares_detectados = detectar_confusiones_desde_meta(metadatos, umbral=0.15)
+                pares_detectados = detectar_confusiones_desde_meta(metadatos, umbral=UMBRAL_CONFUSION_DEFECTO)
                 if pares_detectados:
-                    logger.info(f"[AUTO-APRENDIZAJE] Se detectaron {len(pares_detectados)} confusiones nuevas.")
+                    logger.info(f"[AUTO-APRENDIZAJE] Se detectaron {len(pares_detectados)} confusiones candidatas.")
                     pares_dict = [p.a_dict() for p in pares_detectados]
 
                     categorias_destino = []
@@ -1358,23 +1358,20 @@ class ServicioEntrenamientoUnificado:
                         nombres_cats = self._nombres_categorias(categoria_ids)
                         categorias_destino.extend(nombres_cats.values())
 
-                    for cat_name in categorias_destino:
-                        if not cat_name:
-                            continue
-                        cat_slug = slug(cat_name)
-                        ruta_yaml, aplicados = aplicar_a_catalogo(
-                            directorio="catalogos",
-                            categoria_slug=cat_slug,
-                            pares=pares_dict,
-                            modelo_origen=nombre_modelo
-                        )
-                        logger.info(f"[AUTO-APRENDIZAJE] {len(aplicados)} pares guardados en {ruta_yaml}")
-
-                    from app.servicios.catalogo_categorias import recargar_runtime
+                    from app.servicios.catalogo_categorias import aplicar_pares_auto_detectados
                     from app.utilidades.base_datos import SessionOwner
                     db_cat = SessionOwner()
                     try:
-                        recargar_runtime(db_cat)
+                        for cat_name in categorias_destino:
+                            if not cat_name:
+                                continue
+                            resultado_cat = aplicar_pares_auto_detectados(
+                                db_cat, cat_name, pares_dict, modelo_origen=nombre_modelo
+                            )
+                            logger.info(
+                                f"[AUTO-APRENDIZAJE] {cat_name}: aplicados={len(resultado_cat['aplicados'])} "
+                                f"omitidos={len(resultado_cat['omitidos'])} motivo={resultado_cat.get('motivo', '-')}"
+                            )
                     finally:
                         db_cat.close()
             except Exception as e:
