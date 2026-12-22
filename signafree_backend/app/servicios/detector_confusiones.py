@@ -1,23 +1,12 @@
 import json
-import os
-import threading
 from dataclasses import dataclass
-from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional, Tuple, Union
-
-import yaml
+from typing import Any, Dict, List, Mapping, Tuple, Union
 
 UMBRAL_CONFUSION_DEFECTO = 0.15
 
-_lock_catalogo = threading.Lock()
-
 
 class MetaConfusionError(ValueError):
-    pass
-
-
-class CatalogoConfusionesError(ValueError):
     pass
 
 
@@ -145,74 +134,3 @@ def detectar_confusiones(meta_json_path: Union[str, Path],
                          umbral: float = UMBRAL_CONFUSION_DEFECTO) -> List[ConfusionPar]:
     return detectar_confusiones_desde_meta(cargar_meta(meta_json_path), umbral)
 
-
-def _leer_catalogo(destino: Path) -> Dict[str, Any]:
-    if not destino.is_file():
-        return {}
-    try:
-        with open(destino, "r", encoding="utf-8") as f:
-            datos = yaml.safe_load(f)
-    except (OSError, yaml.YAMLError) as e:
-        raise CatalogoConfusionesError(f"No se pudo leer el catálogo existente {destino.name}: {e}")
-    return datos if isinstance(datos, dict) else {}
-
-
-def _clave_par(origen: str, confundida: str) -> Tuple[str, str]:
-    return origen.upper(), confundida.upper()
-
-
-def aplicar_a_catalogo(directorio: Union[str, Path], categoria_slug: str,
-                       pares: List[Mapping[str, Any]],
-                       modelo_origen: Optional[str] = None) -> Tuple[Path, List[Dict[str, Any]]]:
-    if not pares:
-        raise ValueError("No hay pares de confusión para aplicar")
-
-    ahora = datetime.now().isoformat(timespec="seconds")
-    nuevos: List[Dict[str, Any]] = []
-
-    for par in pares:
-        origen = _normalizar(par.get("clase_origen", ""))
-        confundida = _normalizar(par.get("clase_confundida", ""))
-        if not origen or not confundida:
-            raise ValueError("Cada par requiere clase_origen y clase_confundida")
-        if origen.upper() == confundida.upper():
-            raise ValueError(f"Un par no puede confundir una clase consigo misma: {origen}")
-
-        entrada: Dict[str, Any] = {"origen": origen, "confundida": confundida}
-        for campo in ("frecuencia", "severidad"):
-            valor = par.get(campo)
-            if valor is not None:
-                entrada[campo] = round(float(valor), 4)
-        if modelo_origen:
-            entrada["modelo_origen"] = modelo_origen
-        entrada["aplicado_en"] = ahora
-        nuevos.append(entrada)
-
-    carpeta = Path(directorio)
-    destino = carpeta / f"{categoria_slug}.yaml"
-
-    with _lock_catalogo:
-        existente = _leer_catalogo(destino)
-        actuales = existente.get("confusiones") or []
-        indice: Dict[Tuple[str, str], Dict[str, Any]] = {}
-        for entrada in actuales:
-            if isinstance(entrada, dict) and entrada.get("origen") and entrada.get("confundida"):
-                indice[_clave_par(str(entrada["origen"]), str(entrada["confundida"]))] = entrada
-        for entrada in nuevos:
-            indice[_clave_par(entrada["origen"], entrada["confundida"])] = entrada
-
-        contenido = {
-            "categoria": categoria_slug,
-            "actualizado_en": ahora,
-            "confusiones": list(indice.values()),
-        }
-
-        carpeta.mkdir(parents=True, exist_ok=True)
-        tmp = destino.with_name(destino.name + ".tmp")
-        with open(tmp, "w", encoding="utf-8") as f:
-            yaml.safe_dump(contenido, f, allow_unicode=True, sort_keys=False)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp, destino)
-
-    return destino, nuevos

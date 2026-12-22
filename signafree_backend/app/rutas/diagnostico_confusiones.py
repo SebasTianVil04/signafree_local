@@ -12,14 +12,17 @@ from ..utilidades.base_datos import obtener_bd
 from ..dependencias.permisos import requiere_permiso
 from ..modelos.usuario import Usuario
 from ..modelos.entrenamiento import ModeloIA
+from ..servicios.catalogo_categorias import (
+    CatalogoError,
+    ConflictoCatalogoError,
+    aplicar_pares_auto_detectados,
+)
 from ..servicios.detector_confusiones import (
     UMBRAL_CONFUSION_DEFECTO,
-    CatalogoConfusionesError,
     MetaConfusionError,
-    aplicar_a_catalogo,
     detectar_confusiones,
 )
-from ..servicios.trazabilidad_entrenamiento import ruta_metadatos, slug
+from ..servicios.trazabilidad_entrenamiento import ruta_metadatos
 from ..servicios.umbral_clase import clave_clase
 
 router = APIRouter(prefix="/admin/modelos", tags=["Diagnóstico de confusiones"])
@@ -124,25 +127,33 @@ def aplicar_confusiones(
     pares = [p.dict() if hasattr(p, "dict") else p.model_dump() for p in solicitud.pares]
 
     try:
-        destino, aplicados = aplicar_a_catalogo(
-            _directorio_catalogos(), slug(categoria), pares, modelo_origen=modelo.nombre
-        )
-    except CatalogoConfusionesError as e:
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
-    except ValueError as e:
+        resultado = aplicar_pares_auto_detectados(db, categoria, pares, modelo_origen=modelo.nombre)
+    except ConflictoCatalogoError as e:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e))
+    except (CatalogoError, ValueError) as e:
+        db.rollback()
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
-    logger.info(f"Confusiones aplicadas al catálogo '{destino.name}' desde el modelo '{modelo.nombre}': "
+    if resultado.get("motivo") == "sin catálogo activo":
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"La categoría '{categoria}' no tiene un catálogo activo.",
+        )
+
+    aplicados = resultado["aplicados"]
+    logger.info(f"Confusiones aplicadas al catálogo '{categoria}' desde el modelo '{modelo.nombre}': "
                 f"{len(aplicados)} pares")
 
     return {
         "exito": True,
-        "mensaje": f"{len(aplicados)} pares escritos en {destino.name}",
+        "mensaje": f"{len(aplicados)} pares añadidos al catálogo '{categoria}'",
         "datos": {
             "modelo": modelo.nombre,
-            "categoria": slug(categoria),
-            "archivo": str(destino),
+            "categoria": categoria,
+            "version": resultado.get("version"),
             "total_aplicados": len(aplicados),
             "aplicados": aplicados,
+            "omitidos": resultado["omitidos"],
         },
     }
