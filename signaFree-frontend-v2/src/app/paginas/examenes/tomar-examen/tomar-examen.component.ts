@@ -1,8 +1,8 @@
-import { Component, OnInit, OnDestroy, ViewChild, ChangeDetectorRef, NgZone } from '@angular/core';
+import { Component, OnInit, OnDestroy, ViewChild, ChangeDetectorRef, NgZone, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ExamenService } from '../../../servicios/examen.service';
-import Swal from 'sweetalert2';
 import { CamaraReconocimientoExamenComponent } from '../../reconocimiento/camara-reconocimiento-examen/camara-reconocimiento-examen.component';
+import { AlertasService } from '../../../servicios/alertas.service';
 
 interface RespuestaExamen {
   preguntaId: string;
@@ -19,6 +19,7 @@ interface RespuestaExamen {
   standalone: false 
 })
 export class TomarExamenComponent implements OnInit, OnDestroy {
+  private readonly alertas = inject(AlertasService);
   @ViewChild(CamaraReconocimientoExamenComponent) camaraComponent?: CamaraReconocimientoExamenComponent;
 
   examenId!: number;
@@ -89,14 +90,14 @@ export class TomarExamenComponent implements OnInit, OnDestroy {
           console.log('📋 Preguntas:', this.preguntas);
         } else {
           console.error('❌ Error: Examen no encontrado', response);
-          Swal.fire('Error', 'No se pudo cargar el examen', 'error');
+          this.alertas.modal('Error', 'No se pudo cargar el examen', 'error');
           this.router.navigate(['/examenes']);
         }
         this.cargando = false;
       },
       error: (error) => {
         console.error('❌ Error al cargar examen:', error);
-        Swal.fire('Error', 'No se pudo cargar el examen', 'error');
+        this.alertas.modal('Error', 'No se pudo cargar el examen', 'error');
         this.router.navigate(['/examenes']);
         this.cargando = false;
       }
@@ -104,7 +105,7 @@ export class TomarExamenComponent implements OnInit, OnDestroy {
   }
 
   iniciarExamen(): void {
-    Swal.fire({
+    this.alertas.modal({
       title: '¿Iniciar Examen?',
       text: 'Una vez iniciado, el tiempo comenzará a correr',
       icon: 'question',
@@ -154,7 +155,7 @@ export class TomarExamenComponent implements OnInit, OnDestroy {
 
   finalizarExamenPorTiempo(): void {
     this.detenerTimer();
-    Swal.fire({
+    this.alertas.modal({
       title: 'Tiempo Agotado',
       text: 'El tiempo del examen ha finalizado',
       icon: 'warning',
@@ -276,7 +277,7 @@ export class TomarExamenComponent implements OnInit, OnDestroy {
 
       this.respuestas.set(preguntaId, respuesta);
 
-      Swal.fire({
+      this.alertas.modal({
         title: 'Respuesta Registrada',
         html: `
           <div style="text-align: center;">
@@ -296,12 +297,12 @@ export class TomarExamenComponent implements OnInit, OnDestroy {
         showCancelButton: this.preguntaActualIndex < this.preguntas.length - 1,
         cancelButtonText: 'Siguiente Pregunta'
       }).then((result) => {
-        if (result.dismiss === Swal.DismissReason.cancel) {
+        if (result.dismiss === this.alertas.motivoCierre.cancel) {
           this.avanzarSiguientePregunta();
         }
       });
     } else {
-      Swal.fire({
+      this.alertas.modal({
         title: 'Tiempo Agotado',
         html: `
           <div style="text-align: center;">
@@ -389,7 +390,7 @@ export class TomarExamenComponent implements OnInit, OnDestroy {
 
   confirmarRespuesta(): void {
     if (!this.respuestaSeleccionada) {
-      Swal.fire('Atención', 'Selecciona una opción', 'warning');
+      this.alertas.modal('Atención', 'Selecciona una opción', 'warning');
       return;
     }
 
@@ -406,7 +407,7 @@ export class TomarExamenComponent implements OnInit, OnDestroy {
     this.respuestaSeleccionada = '';
 
     if (this.preguntaActualIndex < this.preguntas.length - 1) {
-      Swal.fire({
+      this.alertas.modal({
         title: 'Respuesta Guardada',
         text: '¿Deseas continuar con la siguiente pregunta?',
         icon: 'success',
@@ -415,12 +416,12 @@ export class TomarExamenComponent implements OnInit, OnDestroy {
         cancelButtonText: 'Quedarme aquí',
         timer: 3000
       }).then((result) => {
-        if (result.isConfirmed || result.dismiss === Swal.DismissReason.timer) {
+        if (result.isConfirmed || result.dismiss === this.alertas.motivoCierre.timer) {
           this.avanzarSiguientePregunta();
         }
       });
     } else {
-      Swal.fire({
+      this.alertas.modal({
         title: 'Última Pregunta Respondida',
         text: '¿Deseas finalizar el examen?',
         icon: 'question',
@@ -440,7 +441,7 @@ export class TomarExamenComponent implements OnInit, OnDestroy {
     const totalPreguntas = this.preguntas.length;
 
     if (preguntasRespondidas < totalPreguntas) {
-      Swal.fire({
+      this.alertas.modal({
         title: '¿Finalizar Examen?',
         html: `
           <div style="text-align: center;">
@@ -461,7 +462,7 @@ export class TomarExamenComponent implements OnInit, OnDestroy {
         }
       });
     } else {
-      Swal.fire({
+      this.alertas.modal({
         title: '¿Finalizar Examen?',
         text: 'Has respondido todas las preguntas. ¿Deseas enviar tus respuestas?',
         icon: 'question',
@@ -504,14 +505,14 @@ export class TomarExamenComponent implements OnInit, OnDestroy {
           this.examenIniciado = false;
 
           if (this.resultado.aprobado) {
-            Swal.fire({
+            this.alertas.modal({
               title: '¡Felicitaciones!',
               text: `Has aprobado con ${this.resultado.porcentaje}%`,
               icon: 'success',
               confirmButtonText: 'Ver Resultados'
             });
           } else {
-            Swal.fire({
+            this.alertas.modal({
               title: 'No Aprobado',
               text: `Obtuviste ${this.resultado.porcentaje}%. Necesitas ${this.resultado.puntuacion_minima}% para aprobar`,
               icon: 'error',
@@ -519,12 +520,12 @@ export class TomarExamenComponent implements OnInit, OnDestroy {
             });
           }
         } else {
-          Swal.fire('Error', response.mensaje || 'Error al procesar el examen', 'error');
+          this.alertas.modal('Error', response.mensaje || 'Error al procesar el examen', 'error');
         }
       },
       error: (error) => {
         console.error('❌ Error al presentar examen:', error);
-        Swal.fire('Error', 'No se pudo enviar el examen', 'error');
+        this.alertas.modal('Error', 'No se pudo enviar el examen', 'error');
       }
     });
   }
@@ -544,7 +545,7 @@ export class TomarExamenComponent implements OnInit, OnDestroy {
   }
 
   reiniciarExamen(): void {
-    Swal.fire({
+    this.alertas.modal({
       title: '¿Reiniciar Examen?',
       text: 'Podrás volver a intentarlo',
       icon: 'question',

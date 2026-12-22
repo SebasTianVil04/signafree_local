@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, ChangeDetectorRef } from '@angular/core';
+import { Component, DestroyRef, OnInit, ChangeDetectorRef, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { injectQuery, QueryClient } from '@tanstack/angular-query-experimental';
@@ -7,6 +7,7 @@ import { catchError } from 'rxjs/operators';
 import { Clase, LeccionesService } from '../../../servicios/lecciones.service';
 import { ProgresoService } from '../../../servicios/progreso.service';
 import { CategoriaDB, Leccion } from '../../../modelos/leccion.model';
+import { AlertasService } from '../../../servicios/alertas.service';
 
 type TabLeccion = 'info' | 'clases' | 'progreso';
 
@@ -37,6 +38,7 @@ const ETIQUETAS_NIVEL: Record<number, string> = {
   standalone: false
 })
 export class DetalleLeccionComponent implements OnInit {
+  private readonly alertas = inject(AlertasService);
   leccion: Leccion | null = null;
   clases: Clase[] = [];
 
@@ -227,7 +229,7 @@ export class DetalleLeccionComponent implements OnInit {
     if (!this.leccion?.id) return;
 
     if (!this.leccion.activa) {
-      alert('Esta lección no está activa actualmente');
+      this.alertas.advertencia('Esta lección no está activa actualmente');
       return;
     }
 
@@ -249,7 +251,7 @@ export class DetalleLeccionComponent implements OnInit {
       if (this.leccion?.bloqueada) {
         this.mostrarMensajeBloqueo();
       } else {
-        alert('Debes completar las clases anteriores primero');
+        this.alertas.advertencia('Debes completar las clases anteriores primero');
       }
       return;
     }
@@ -260,7 +262,7 @@ export class DetalleLeccionComponent implements OnInit {
   }
 
   mostrarMensajeBloqueo(): void {
-    alert(
+    this.alertas.advertencia(
       this.leccion?.leccion_previa_id
         ? 'Debes completar la lección anterior antes de acceder a esta lección.'
         : 'Esta lección está bloqueada. Completa los requisitos necesarios.'

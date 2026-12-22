@@ -3,6 +3,7 @@ import { injectMutation, injectQuery, injectQueryClient } from '@tanstack/angula
 import { lastValueFrom } from 'rxjs';
 import { RolesService } from '../../../servicios/roles.service';
 import { Rol, PermisosPorModulo } from '../../../modelos/rol.model';
+import { AlertasService } from '../../../servicios/alertas.service';
 
 const CODIGO_ROL_ADMIN = 'admin';
 
@@ -13,6 +14,7 @@ const CODIGO_ROL_ADMIN = 'admin';
   standalone: false,
 })
 export class GestionRolesComponent {
+  private readonly alertas = inject(AlertasService);
   private rolesService = inject(RolesService);
   private queryClient = injectQueryClient();
 
@@ -204,14 +206,14 @@ export class GestionRolesComponent {
     this.cambiarEstadoMutation.mutate({ id: rol.id, activo: !rol.activo });
   }
 
-  eliminarRol(rol: Rol): void {
+  async eliminarRol(rol: Rol): Promise<void> {
     if (rol.es_sistema) {
-      alert('No se puede eliminar un rol del sistema');
+      this.alertas.advertencia('No se puede eliminar un rol del sistema');
       return;
     }
     if (this.hayMutacionEnVuelo()) return;
 
-    if (!confirm(`¿Eliminar el rol "${rol.nombre}"?`)) return;
+    if (!await this.alertas.confirmar({ titulo: `¿Eliminar el rol "${rol.nombre}"?`, peligro: true })) return;
 
     this.eliminarRolMutation.mutate(rol.id);
   }

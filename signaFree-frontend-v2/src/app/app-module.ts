@@ -17,7 +17,6 @@ import { PiePaginaComponent } from './paginas/compartidos/pie-pagina/pie-pagina.
 import { NavegacionComponent } from './paginas/compartidos/navegacion/navegacion.component';
 import { ModalConfirmacionComponent } from './paginas/compartidos/modal-confirmacion/modal-confirmacion.component';
 import { TarjetaProgresoComponent } from './paginas/compartidos/tarjeta-progreso/tarjeta-progreso.component';
-import { NotificacionesComponent } from './paginas/compartidos/notificaciones/notificaciones.component';
 
 import { VisualizadorPuntosComponent } from './paginas/reconocimiento/visualizador-puntos/visualizador-puntos.component';
 import { ResultadoReconocimientoComponent } from './paginas/reconocimiento/resultado-reconocimiento/resultado-reconocimiento.component';
@@ -118,7 +117,6 @@ import { GestionMenuComponent } from './paginas/admin/gestion-menu/gestion-menu.
     GestionClasesComponent,
     ClaseVistaComponent,
     CamaraReconocimientoComponent,
-    NotificacionesComponent,
     SafePipe,
     GestionExamenesComponent,
     GestionPreguntasComponent,

@@ -1,8 +1,9 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectorRef, NgZone } from '@angular/core';
 import { HttpErrorResponse, HttpEventType } from '@angular/common/http';
 import { ActivatedRoute, Router } from '@angular/router';
 import { LeccionesService } from '../../../servicios/lecciones.service';
 import { Clase, ClaseActualizar, ClaseCrear, ClasesService } from '../../../servicios/clase.service';
+import { AlertasService } from '../../../servicios/alertas.service';
 
 const EXTENSIONES_VIDEO_PERMITIDAS = ['mp4', 'webm'];
 const TAMANO_MAXIMO_VIDEO = 300 * 1024 * 1024;
@@ -14,13 +15,15 @@ const TAMANO_MAXIMO_VIDEO = 300 * 1024 * 1024;
   standalone: false
 })
 export class GestionClasesComponent implements OnInit {
+  private readonly ngZone = inject(NgZone);
+  private readonly cdr = inject(ChangeDetectorRef);
+  private readonly alertas = inject(AlertasService);
   leccionId!: number;
   leccion: any = null;
   clases: Clase[] = [];
   clasesFiltradas: Clase[] = [];
   cargando = false;
   error: string = '';
-  mensaje: string = '';
 
   mostrarModal = false;
   modoEdicion = false;
@@ -85,11 +88,13 @@ export class GestionClasesComponent implements OnInit {
   cargarLeccion(): void {
     this.leccionesService.obtenerLeccion(this.leccionId).subscribe({
       next: (response) => {
+          this.refrescarVista();
         if (response.exito && response.datos) {
           this.leccion = response.datos;
         }
       },
       error: (err) => {
+          this.refrescarVista();
         console.error('Error al cargar lección:', err);
         this.error = 'No se pudo cargar la información de la lección';
       }
@@ -102,6 +107,7 @@ export class GestionClasesComponent implements OnInit {
 
     this.clasesService.obtenerClasesDeLeccion(this.leccionId).subscribe({
       next: (response) => {
+          this.refrescarVista();
         this.cargando = false;
         if (response.exito && response.datos) {
           this.clases = response.datos.sort((a, b) => a.orden - b.orden);
@@ -113,6 +119,7 @@ export class GestionClasesComponent implements OnInit {
         }
       },
       error: (err) => {
+          this.refrescarVista();
         this.cargando = false;
         this.error = err.error?.detail || err.error?.mensaje || 'Error al cargar clases';
         this.clases = [];
@@ -319,6 +326,7 @@ export class GestionClasesComponent implements OnInit {
 
     operacion.subscribe({
       next: (response) => {
+          this.refrescarVista();
         if (!response.exito) {
           this.guardando = false;
           this.error = response.mensaje || 'Error al guardar clase';
@@ -336,6 +344,7 @@ export class GestionClasesComponent implements OnInit {
         }
       },
       error: (err) => {
+          this.refrescarVista();
         this.guardando = false;
         console.error('Error al guardar clase:', err);
         this.error = err.error?.detail || err.error?.mensaje || 'Error al guardar clase';
@@ -353,6 +362,7 @@ export class GestionClasesComponent implements OnInit {
 
     this.clasesService.subirVideoClase(clase.id, this.archivoVideo).subscribe({
       next: (evento) => {
+          this.refrescarVista();
         if (evento.type === HttpEventType.UploadProgress && evento.total) {
           this.progresoSubida = Math.round((evento.loaded / evento.total) * 100);
         } else if (evento.type === HttpEventType.Response) {
@@ -362,6 +372,7 @@ export class GestionClasesComponent implements OnInit {
         }
       },
       error: (err: HttpErrorResponse) => {
+          this.refrescarVista();
         this.subiendoVideo = false;
         this.guardando = false;
         this.progresoSubida = 0;
@@ -374,23 +385,19 @@ export class GestionClasesComponent implements OnInit {
   }
 
   private finalizarGuardado(mensaje: string): void {
-    this.mensaje = mensaje;
+    this.alertas.exito(mensaje);
     this.cerrarModal();
     this.cargarClases();
-
-    setTimeout(() => {
-      this.mensaje = '';
-    }, 3000);
   }
 
-  eliminarVideoLocal(): void {
+  async eliminarVideoLocal(): Promise<void> {
     const clase = this.claseSeleccionada;
 
     if (!clase?.id || this.eliminandoVideo || this.subiendoVideo) {
       return;
     }
 
-    if (!confirm('¿Eliminar el video subido de esta clase? Se usará el video externo si existe.')) {
+    if (!await this.alertas.confirmar({ titulo: '¿Eliminar el video subido de esta clase? Se usará el video externo si existe.', peligro: true })) {
       return;
     }
 
@@ -398,47 +405,43 @@ export class GestionClasesComponent implements OnInit {
 
     this.clasesService.eliminarVideoClase(clase.id).subscribe({
       next: (response) => {
+          this.refrescarVista();
         this.eliminandoVideo = false;
         if (response.exito) {
           this.claseSeleccionada = { ...clase, video_archivo: null } as Clase;
-          this.mensaje = 'Video eliminado exitosamente';
+          this.alertas.exito('Video eliminado exitosamente');
           this.cargarClases();
-
-          setTimeout(() => {
-            this.mensaje = '';
-          }, 3000);
         } else {
           this.error = response.mensaje || 'Error al eliminar el video';
         }
       },
       error: (err) => {
+          this.refrescarVista();
         this.eliminandoVideo = false;
         this.error = err.error?.detail || err.error?.mensaje || 'Error al eliminar el video';
       }
     });
   }
 
-  eliminarClase(clase: Clase): void {
+  async eliminarClase(clase: Clase): Promise<void> {
     if (!clase.id) return;
 
-    if (!confirm(`¿Estás seguro de eliminar la clase "${clase.titulo}"? Esta acción no se puede deshacer.`)) {
+    if (!await this.alertas.confirmar({ titulo: `¿Estás seguro de eliminar la clase "${clase.titulo}"? Esta acción no se puede deshacer.`, peligro: true })) {
       return;
     }
 
     this.clasesService.eliminarClase(clase.id).subscribe({
       next: (response) => {
+          this.refrescarVista();
         if (response.exito) {
-          this.mensaje = 'Clase eliminada exitosamente';
+          this.alertas.exito('Clase eliminada exitosamente');
           this.cargarClases();
-
-          setTimeout(() => {
-            this.mensaje = '';
-          }, 3000);
         } else {
           this.error = response.mensaje || 'Error al eliminar clase';
         }
       },
       error: (err) => {
+          this.refrescarVista();
         this.error = err.error?.detail || err.error?.mensaje || 'Error al eliminar clase';
         console.error('Error:', err);
       }
@@ -452,18 +455,16 @@ export class GestionClasesComponent implements OnInit {
 
     this.clasesService.actualizarClase(clase.id, { activa: nuevoEstado }).subscribe({
       next: (response) => {
+          this.refrescarVista();
         if (response.exito) {
           clase.activa = nuevoEstado;
-          this.mensaje = `Clase ${nuevoEstado ? 'activada' : 'desactivada'} exitosamente`;
-
-          setTimeout(() => {
-            this.mensaje = '';
-          }, 3000);
+          this.alertas.exito(`Clase ${nuevoEstado ? 'activada' : 'desactivada'} exitosamente`);
         } else {
           this.error = response.mensaje || 'Error al cambiar estado';
         }
       },
       error: (err) => {
+          this.refrescarVista();
         this.error = err.error?.detail || err.error?.mensaje || 'Error al cambiar estado';
         console.error('Error:', err);
       }
@@ -482,12 +483,8 @@ export class GestionClasesComponent implements OnInit {
 
     if (videoId) {
       this.formulario.video_id = videoId;
-      this.mensaje = 'ID del video extraído exitosamente';
+      this.alertas.exito('ID del video extraído exitosamente');
       this.error = '';
-
-      setTimeout(() => {
-        this.mensaje = '';
-      }, 2000);
     } else {
       this.error = 'No se pudo extraer el ID del video. Verifica que la URL sea correcta.';
     }
@@ -511,5 +508,9 @@ export class GestionClasesComponent implements OnInit {
     };
 
     return categorias[this.leccion.categoria] || this.leccion.categoria;
+  }
+
+  private refrescarVista(): void {
+    this.ngZone.run(() => this.cdr.markForCheck());
   }
 }

@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, effect, signal } from '@angular/core';
+import { Component, OnInit, computed, effect, signal, inject, ChangeDetectorRef, NgZone } from '@angular/core';
 import { injectMutation, injectQuery, injectQueryClient } from '@tanstack/angular-query-experimental';
 import { firstValueFrom } from 'rxjs';
 import { AdminService } from '../../../servicios/admin.service';
@@ -9,6 +9,7 @@ import { Rol, Permiso, PermisosPorModulo } from '../../../modelos/rol.model';
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
+import { AlertasService } from '../../../servicios/alertas.service';
 
 declare module 'jspdf' {
   interface jsPDF {
@@ -31,6 +32,9 @@ const STALE_ESTADISTICAS_MODAL = 60 * 1000;
   standalone: false
 })
 export class GestionUsuariosComponent implements OnInit {
+  private readonly ngZone = inject(NgZone);
+  private readonly cdr = inject(ChangeDetectorRef);
+  private readonly alertas = inject(AlertasService);
   usuarios: Usuario[] = [];
   usuariosFiltrados: Usuario[] = [];
   roles: Rol[] = [];
@@ -108,13 +112,13 @@ export class GestionUsuariosComponent implements OnInit {
     mutationFn: (payload: { id: number; datos: any }) =>
       firstValueFrom(this.adminService.actualizarUsuario(payload.id, payload.datos)),
     onSuccess: () => {
-      alert('Usuario actualizado exitosamente');
+      this.alertas.exito('Usuario actualizado exitosamente');
       this.cerrarModalEdicion();
       this.queryClient.invalidateQueries({ queryKey: QK_USUARIOS });
     },
     onError: (err: any) => {
       console.error('Error al actualizar usuario:', err);
-      alert(err.error?.detail || 'Error al actualizar usuario');
+      this.alertas.error(err.error?.detail || 'Error al actualizar usuario');
     }
   }));
 
@@ -122,13 +126,13 @@ export class GestionUsuariosComponent implements OnInit {
     mutationFn: (payload: { usuarioId: number; rolId: number }) =>
       firstValueFrom(this.adminService.asignarRol(payload.usuarioId, payload.rolId)),
     onSuccess: () => {
-      alert('Rol actualizado exitosamente');
+      this.alertas.exito('Rol actualizado exitosamente');
       this.cerrarModalRol();
       this.queryClient.invalidateQueries({ queryKey: QK_USUARIOS });
     },
     onError: (err: any) => {
       console.error('Error al asignar rol:', err);
-      alert(err.error?.detail || 'Error al asignar rol');
+      this.alertas.error(err.error?.detail || 'Error al asignar rol');
     }
   }));
 
@@ -136,14 +140,14 @@ export class GestionUsuariosComponent implements OnInit {
     mutationFn: (payload: { rolId: number; permisos_ids: number[] }) =>
       firstValueFrom(this.rolesService.asignarPermisos(payload.rolId, { permisos_ids: payload.permisos_ids })),
     onSuccess: () => {
-      alert('Permisos del rol actualizados exitosamente');
+      this.alertas.exito('Permisos del rol actualizados exitosamente');
       this.cerrarModalPermisosRol();
       this.queryClient.invalidateQueries({ queryKey: QK_ROLES });
       this.queryClient.invalidateQueries({ queryKey: QK_USUARIOS });
     },
     onError: (err: any) => {
       console.error('Error al asignar permisos:', err);
-      alert(err.error?.detail || 'Error al actualizar permisos');
+      this.alertas.error(err.error?.detail || 'Error al actualizar permisos');
     }
   }));
 
@@ -152,12 +156,12 @@ export class GestionUsuariosComponent implements OnInit {
       firstValueFrom(this.adminService.cambiarEstadoUsuario(payload.id, payload.activo)),
     onSuccess: (response: any, payload) => {
       const accion = payload.activo ? 'activado' : 'desactivado';
-      alert(response?.mensaje || `Usuario ${accion} correctamente`);
+      this.alertas.exito(response?.mensaje || `Usuario ${accion} correctamente`);
       this.queryClient.invalidateQueries({ queryKey: QK_USUARIOS });
     },
     onError: (err: any) => {
       console.error('Error al cambiar estado:', err);
-      alert('Error al cambiar el estado del usuario');
+      this.alertas.error('Error al cambiar el estado del usuario');
     },
     onSettled: () => {
       this.usuarioIdEnAccion.set(null);
@@ -167,12 +171,12 @@ export class GestionUsuariosComponent implements OnInit {
   private eliminarUsuarioMutation = injectMutation(() => ({
     mutationFn: (id: number) => firstValueFrom(this.adminService.eliminarUsuario(id)),
     onSuccess: () => {
-      alert('Usuario eliminado exitosamente');
+      this.alertas.exito('Usuario eliminado exitosamente');
       this.queryClient.invalidateQueries({ queryKey: QK_USUARIOS });
     },
     onError: (err: any) => {
       console.error('Error al eliminar usuario:', err);
-      alert(err.error?.detail || 'Error al eliminar usuario');
+      this.alertas.error(err.error?.detail || 'Error al eliminar usuario');
     },
     onSettled: () => {
       this.usuarioIdEnAccion.set(null);
@@ -194,6 +198,7 @@ export class GestionUsuariosComponent implements OnInit {
         const listaCompleta: Usuario[] = response.datos || response || [];
         this.usuarios = listaCompleta.filter(u => !u.es_admin);
         this.aplicarFiltros();
+        this.refrescarVista();
       }
     });
 
@@ -201,6 +206,7 @@ export class GestionUsuariosComponent implements OnInit {
       if (this.usuariosQuery.isError()) {
         console.error('Error:', this.usuariosQuery.error());
         this.error = 'Error al cargar usuarios';
+        this.refrescarVista();
       }
     });
 
@@ -208,6 +214,7 @@ export class GestionUsuariosComponent implements OnInit {
       const roles = this.rolesQuery.data();
       if (roles) {
         this.roles = roles.filter(r => r.activo);
+        this.refrescarVista();
       }
     });
 
@@ -216,6 +223,7 @@ export class GestionUsuariosComponent implements OnInit {
       if (response) {
         this.estadisticasGenerales = response.estadisticas_generales;
         this.leccionesPopulares = response.lecciones_populares || [];
+        this.refrescarVista();
       }
     });
 
@@ -224,6 +232,7 @@ export class GestionUsuariosComponent implements OnInit {
         console.error('Error al cargar estadísticas:', this.estadisticasModalQuery.error());
         this.estadisticasGenerales = null;
         this.leccionesPopulares = [];
+        this.refrescarVista();
       }
     });
   }
@@ -366,7 +375,7 @@ export class GestionUsuariosComponent implements OnInit {
     return this.permisosSeleccionados.includes(permisoId);
   }
 
-  guardarPermisosRol(): void {
+  async guardarPermisosRol(): Promise<void> {
     if (!this.rolPermisosEditando || this.guardandoPermisos()) return;
 
     this.guardarPermisosRolMutation.mutate({
@@ -375,26 +384,30 @@ export class GestionUsuariosComponent implements OnInit {
     });
   }
 
-  eliminarUsuario(usuario: Usuario): void {
+  async eliminarUsuario(usuario: Usuario): Promise<void> {
     if (this.usuarioIdEnAccion() !== null) return;
 
-    const confirmacion = confirm(
-      `¿Estás seguro de eliminar al usuario "${usuario.nombre_usuario}"?\n\n` +
-      `Esta acción es IRREVERSIBLE y eliminará:\n` +
-      `- Todos sus progresos\n` +
-      `- Todas sus estadísticas\n` +
-      `- Todos sus datos personales\n\n` +
-      `¿Deseas continuar?`
-    );
+    const confirmacion = await this.alertas.confirmar({
+      titulo: `¿Estás seguro de eliminar al usuario "${usuario.nombre_usuario}"?`,
+      texto: `Esta acción es IRREVERSIBLE y eliminará:
+- Todos sus progresos
+- Todas sus estadísticas
+- Todos sus datos personales
+
+¿Deseas continuar?`,
+      peligro: true
+    });
 
     if (!confirmacion) return;
 
-    const confirmacionFinal = confirm(
-      `ÚLTIMA ADVERTENCIA:\n\n` +
-      `Estás a punto de eliminar permanentemente al usuario:\n` +
-      `${usuario.nombre_usuario} (${usuario.email})\n\n` +
-      `Esta acción NO se puede deshacer. ¿Continuar?`
-    );
+    const confirmacionFinal = await this.alertas.confirmar({
+      titulo: 'ÚLTIMA ADVERTENCIA',
+      texto: `Estás a punto de eliminar permanentemente al usuario:
+${usuario.nombre_usuario} (${usuario.email})
+
+Esta acción NO se puede deshacer. ¿Continuar?`,
+      peligro: true
+    });
 
     if (!confirmacionFinal) return;
 
@@ -402,13 +415,13 @@ export class GestionUsuariosComponent implements OnInit {
     this.eliminarUsuarioMutation.mutate(usuario.id);
   }
 
-  cambiarEstadoUsuario(usuario: Usuario): void {
+  async cambiarEstadoUsuario(usuario: Usuario): Promise<void> {
     if (this.usuarioIdEnAccion() !== null) return;
 
     const nuevoEstado = !usuario.activo;
     const accion = nuevoEstado ? 'activar' : 'desactivar';
 
-    if (confirm(`¿Estás seguro de ${accion} al usuario ${usuario.nombre_usuario}?`)) {
+    if (await this.alertas.confirmar({ titulo: `¿Estás seguro de ${accion} al usuario ${usuario.nombre_usuario}?`, peligro: false })) {
       this.usuarioIdEnAccion.set(usuario.id);
       this.cambiarEstadoMutation.mutate({ id: usuario.id, activo: nuevoEstado });
     }
@@ -463,7 +476,7 @@ export class GestionUsuariosComponent implements OnInit {
 
   exportarExcel(): void {
     if (this.usuariosFiltrados.length === 0) {
-      alert('No hay usuarios para exportar');
+      this.alertas.advertencia('No hay usuarios para exportar');
       return;
     }
 
@@ -499,16 +512,16 @@ export class GestionUsuariosComponent implements OnInit {
 
       XLSX.writeFile(wb, nombreArchivo);
 
-      alert('Archivo Excel generado exitosamente');
+      this.alertas.exito('Archivo Excel generado exitosamente');
     } catch (error) {
       console.error('Error al exportar Excel:', error);
-      alert('Error al generar el archivo Excel');
+      this.alertas.error('Error al generar el archivo Excel');
     }
   }
 
   exportarPDF(): void {
     if (this.usuariosFiltrados.length === 0) {
-      alert('No hay usuarios para exportar');
+      this.alertas.advertencia('No hay usuarios para exportar');
       return;
     }
 
@@ -572,10 +585,10 @@ export class GestionUsuariosComponent implements OnInit {
 
       doc.save(nombreArchivo);
 
-      alert('Archivo PDF generado exitosamente');
+      this.alertas.exito('Archivo PDF generado exitosamente');
     } catch (error) {
       console.error('Error al exportar PDF:', error);
-      alert('Error al generar el archivo PDF');
+      this.alertas.error('Error al generar el archivo PDF');
     }
   }
 
@@ -617,5 +630,9 @@ export class GestionUsuariosComponent implements OnInit {
 
   formatearTiempoMinutos(minutos: number): string {
     return this.estadisticasService.formatearTiempoDesdeMinutos(minutos);
+  }
+
+  private refrescarVista(): void {
+    this.ngZone.run(() => this.cdr.markForCheck());
   }
 }

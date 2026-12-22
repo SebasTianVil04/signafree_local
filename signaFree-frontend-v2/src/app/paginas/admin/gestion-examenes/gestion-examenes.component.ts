@@ -1,10 +1,10 @@
-import { Component, OnInit, OnDestroy, effect } from '@angular/core';
+import { Component, OnInit, OnDestroy, effect, inject } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Router, ActivatedRoute } from '@angular/router';
 import { injectQuery, injectQueryClient } from '@tanstack/angular-query-experimental';
 import { firstValueFrom, Subscription } from 'rxjs';
 import { ExamenesAdminService, ExamenAdmin, Leccion } from '../../../servicios/examenes-admin.service';
-import Swal from 'sweetalert2';
+import { AlertasService } from '../../../servicios/alertas.service';
 
 const QK_LECCIONES = ['leccionesExamenes'] as const;
 const QK_EXAMENES = ['examenes'] as const;
@@ -19,6 +19,7 @@ const STALE_EXAMENES = 30 * 1000;
   standalone: false
 })
 export class GestionExamenesComponent implements OnInit, OnDestroy {
+  private readonly alertas = inject(AlertasService);
   examenes: ExamenAdmin[] = [];
   examenesFiltrados: ExamenAdmin[] = [];
   lecciones: Leccion[] = [];
@@ -73,7 +74,7 @@ export class GestionExamenesComponent implements OnInit, OnDestroy {
         const error = this.leccionesQuery.error() as any;
         console.error('Error al cargar lecciones:', error);
         if (error?.status !== 404) {
-          Swal.fire('Error', 'No se pudieron cargar las lecciones', 'error');
+          this.alertas.modal('Error', 'No se pudieron cargar las lecciones', 'error');
         }
       }
     });
@@ -94,7 +95,7 @@ export class GestionExamenesComponent implements OnInit, OnDestroy {
         console.error('Error al cargar autoevaluaciones:', error);
         this.examenes = [];
         if (error?.status !== 404) {
-          Swal.fire('Error', 'No se pudieron cargar las autoevaluaciones', 'error');
+          this.alertas.modal('Error', 'No se pudieron cargar las autoevaluaciones', 'error');
         }
       }
     });
@@ -189,7 +190,7 @@ export class GestionExamenesComponent implements OnInit, OnDestroy {
         if (response.exito && response.datos) {
           this.editarExamen(response.datos);
         } else {
-          Swal.fire('Error', response.mensaje || 'No se pudo cargar el examen para editar', 'error');
+          this.alertas.modal('Error', response.mensaje || 'No se pudo cargar el examen para editar', 'error');
           this.router.navigate(['/admin/examenes']);
         }
         this.cargando = false;
@@ -201,7 +202,7 @@ export class GestionExamenesComponent implements OnInit, OnDestroy {
         if (error.status === 404) {
           mensaje = 'Examen no encontrado';
         }
-        Swal.fire('Error', mensaje, 'error');
+        this.alertas.modal('Error', mensaje, 'error');
         this.router.navigate(['/admin/examenes']);
       }
     });
@@ -322,13 +323,13 @@ export class GestionExamenesComponent implements OnInit, OnDestroy {
     this.marcarControlesComoTouched();
 
     if (!this.esFormularioValido()) {
-      Swal.fire('Error', 'Complete todos los campos obligatorios correctamente', 'warning');
+      this.alertas.modal('Error', 'Complete todos los campos obligatorios correctamente', 'warning');
       return;
     }
 
     const leccionId = this.formularioExamen.get('leccion_id')?.value;
     if (!leccionId) {
-      Swal.fire('Error', 'Debe seleccionar una lección', 'warning');
+      this.alertas.modal('Error', 'Debe seleccionar una lección', 'warning');
       return;
     }
 
@@ -345,7 +346,7 @@ export class GestionExamenesComponent implements OnInit, OnDestroy {
         this.guardando = false;
 
         if (response.exito) {
-          Swal.fire({
+          this.alertas.modal({
             icon: 'success',
             title: this.modoEdicion ? 'Autoevaluacion Actualizada' : 'Autoevaluacion Creada',
             text: response.mensaje,
@@ -356,7 +357,7 @@ export class GestionExamenesComponent implements OnInit, OnDestroy {
             this.queryClient.invalidateQueries({ queryKey: QK_EXAMENES });
           });
         } else {
-          Swal.fire('Error', response.mensaje || 'Error al guardar la autoevaluacion', 'error');
+          this.alertas.modal('Error', response.mensaje || 'Error al guardar la autoevaluacion', 'error');
         }
       },
       error: (error) => {
@@ -374,7 +375,7 @@ export class GestionExamenesComponent implements OnInit, OnDestroy {
           mensajeError = 'Error interno del servidor. Intente nuevamente.';
         }
 
-        Swal.fire('Error', mensajeError, 'error');
+        this.alertas.modal('Error', mensajeError, 'error');
       }
     });
   }
@@ -396,19 +397,19 @@ export class GestionExamenesComponent implements OnInit, OnDestroy {
         if (response.exito) {
           examen.activo = nuevoEstado;
           this.queryClient.invalidateQueries({ queryKey: QK_EXAMENES });
-          Swal.fire({
+          this.alertas.modal({
             icon: 'success',
             title: nuevoEstado ? 'Autoevaluacion Activada' : 'Autoevaluacion Desactivada',
             timer: 1500,
             showConfirmButton: false
           });
         } else {
-          Swal.fire('Error', response.mensaje || 'Error al cambiar estado', 'error');
+          this.alertas.modal('Error', response.mensaje || 'Error al cambiar estado', 'error');
         }
       },
       error: (error) => {
         console.error('Error al cambiar estado:', error);
-        Swal.fire('Error', 'No se pudo cambiar el estado', 'error');
+        this.alertas.modal('Error', 'No se pudo cambiar el estado', 'error');
       }
     });
   }
@@ -422,7 +423,7 @@ export class GestionExamenesComponent implements OnInit, OnDestroy {
   }
 
   eliminarExamen(examen: ExamenAdmin): void {
-    Swal.fire({
+    this.alertas.modal({
       title: '¿Eliminar Autoevaluacion?',
       text: `Se eliminará "${examen.titulo}" y todas sus preguntas`,
       icon: 'warning',
@@ -435,15 +436,15 @@ export class GestionExamenesComponent implements OnInit, OnDestroy {
         this.examenesAdminService.eliminarExamen(examen.id!).subscribe({
           next: (response) => {
             if (response.exito) {
-              Swal.fire('Eliminado', 'La autoevaluacion ha sido eliminada', 'success');
+              this.alertas.modal('Eliminado', 'La autoevaluacion ha sido eliminada', 'success');
               this.queryClient.invalidateQueries({ queryKey: QK_EXAMENES });
             } else {
-              Swal.fire('Error', response.mensaje || 'Error al eliminar', 'error');
+              this.alertas.modal('Error', response.mensaje || 'Error al eliminar', 'error');
             }
           },
           error: (error) => {
             console.error('Error al eliminar:', error);
-            Swal.fire('Error', 'No se pudo eliminar la autoevaluacion', 'error');
+            this.alertas.modal('Error', 'No se pudo eliminar la autoevaluacion', 'error');
           }
         });
       }

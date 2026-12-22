@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, ViewChild, ElementRef, NgZone, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, OnDestroy, ViewChild, ElementRef, NgZone, ChangeDetectorRef, inject } from '@angular/core';
 import { DomSanitizer, SafeUrl } from '@angular/platform-browser';
 import { Subject, Subscription } from 'rxjs';
 import { finalize, takeUntil } from 'rxjs/operators';
@@ -9,6 +9,7 @@ import { HandDetectionService } from '../../../servicios/hand-detection.service'
 import { PrivacyFilterService } from '../../../servicios/privacy-filter.service';
 import { ArchivosService } from '../../../servicios/archivos.service';
 import { Results } from '@mediapipe/hands';
+import { AlertasService } from '../../../servicios/alertas.service';
 
 interface ItemSubida {
   blob: Blob;
@@ -48,6 +49,7 @@ const CLAVE_CONFIG = 'configCapturaUnificada';
   standalone: false
 })
 export class CapturaUnificadaComponent implements OnInit, OnDestroy {
+  private readonly alertas = inject(AlertasService);
   @ViewChild('videoElement', { static: false }) videoElement!: ElementRef<HTMLVideoElement>;
   @ViewChild('canvasElement', { static: false }) canvasElement!: ElementRef<HTMLCanvasElement>;
   @ViewChild('inputImagenReferencia', { static: false }) inputImagenReferencia!: ElementRef<HTMLInputElement>;
@@ -523,25 +525,27 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
     });
   }
 
-  eliminarReferencia(): void {
+  async eliminarReferencia(): Promise<void> {
     if (!this.categoriaSeleccionada || !this.senaActual) return;
 
-    if (!confirm('¿Eliminar la referencia de esta seña?')) return;
+    if (!await this.alertas.confirmar({ titulo: '¿Eliminar la referencia de esta seña?', peligro: true })) return;
 
     this.senaCategoriaService.eliminarArchivoReferencia(this.categoriaSeleccionada.id, this.senaActual.id).pipe(
       takeUntil(this.destroy$)
     ).subscribe({
       next: (respuesta) => {
+          this.refrescarVista(true);
         if (respuesta.exito) {
           this.senaActual = respuesta.datos;
           const indice = this.senasDisponibles.findIndex(s => s.id === respuesta.datos.id);
           if (indice >= 0) this.senasDisponibles[indice] = respuesta.datos;
           this.archivosService.limpiarCache();
           this.actualizarUrlReferencia();
-          this.mensaje = 'Referencia eliminada';
+          this.alertas.exito('Referencia eliminada');
         }
       },
       error: (err) => {
+          this.refrescarVista(true);
         this.error = err.error?.detail || 'Error al eliminar la referencia';
       }
     });
@@ -562,16 +566,18 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
         takeUntil(this.destroy$)
       ).subscribe({
         next: (respuesta) => {
+            this.refrescarVista(true);
           if (respuesta.exito) {
             const indice = this.senasDisponibles.findIndex(s => s.id === this.editandoSenaId);
             if (indice >= 0) this.senasDisponibles[indice] = respuesta.datos;
             this.senaActual = respuesta.datos;
             this.actualizarUrlReferencia();
-            this.mensaje = `Seña actualizada: ${nombre}`;
+            this.alertas.exito(`Seña actualizada: ${nombre}`);
           }
           this.finalizarEdicionSena();
         },
         error: (err) => {
+            this.refrescarVista(true);
           this.error = err.error?.detail || 'Error al actualizar la seña';
         }
       });
@@ -586,17 +592,19 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
       takeUntil(this.destroy$)
     ).subscribe({
       next: (respuesta) => {
+          this.refrescarVista(true);
         if (respuesta.exito) {
           this.senasDisponibles.push(respuesta.datos);
           this.senaActual = respuesta.datos;
           this.indiceSenaActual = this.senasDisponibles.length - 1;
           this.videosCapturados = 0;
           this.actualizarUrlReferencia();
-          this.mensaje = `Seña agregada: ${nombre}`;
+          this.alertas.exito(`Seña agregada: ${nombre}`);
         }
         this.finalizarEdicionSena();
       },
       error: (err) => {
+          this.refrescarVista(true);
         this.error = err.error?.detail || 'Error al crear la seña';
       }
     });
@@ -620,15 +628,16 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
     this.error = null;
   }
 
-  eliminarSena(sena: SenaCategoria): void {
+  async eliminarSena(sena: SenaCategoria): Promise<void> {
     if (!this.categoriaSeleccionada) return;
 
-    if (!confirm(`¿Eliminar la seña "${sena.nombre}"? Esto no borra los videos ya grabados.`)) return;
+    if (!await this.alertas.confirmar({ titulo: `¿Eliminar la seña "${sena.nombre}"? Esto no borra los videos ya grabados.`, peligro: true })) return;
 
     this.senaCategoriaService.eliminarSena(this.categoriaSeleccionada.id, sena.id).pipe(
       takeUntil(this.destroy$)
     ).subscribe({
       next: () => {
+          this.refrescarVista(true);
         const indice = this.senasDisponibles.findIndex(s => s.id === sena.id);
         if (indice >= 0) this.senasDisponibles.splice(indice, 1);
 
@@ -646,9 +655,10 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
           this.actualizarUrlReferencia();
         }
 
-        this.mensaje = `Seña "${sena.nombre}" eliminada`;
+        this.alertas.exito(`Seña "${sena.nombre}" eliminada`);
       },
       error: (err) => {
+          this.refrescarVista(true);
         this.error = err.error?.detail || 'Error al eliminar la seña';
       }
     });

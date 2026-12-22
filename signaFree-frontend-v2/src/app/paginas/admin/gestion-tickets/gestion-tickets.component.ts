@@ -18,6 +18,7 @@ import {
 } from '../../../modelos/ticket.modelo';
 import { AutenticacionService } from '../../../servicios/autenticacion.service';
 import { mensajeDeError, TicketServicio } from '../../../servicios/ticket.service';
+import { AlertasService } from '../../../servicios/alertas.service';
 
 
 @Component({
@@ -28,6 +29,7 @@ import { mensajeDeError, TicketServicio } from '../../../servicios/ticket.servic
   styleUrl: './gestion-tickets.component.scss',
 })
 export class GestionTickets implements OnInit {
+  private readonly alertas = inject(AlertasService);
   private fb = inject(FormBuilder);
   private api = inject(TicketServicio);
   private auth = inject(AutenticacionService);
@@ -211,12 +213,12 @@ export class GestionTickets implements OnInit {
     return !!d && (d.estado === 'cerrada' || d.estado === 'descartada') && this.auth.esAdmin();
   });
 
-  eliminar(): void {
+  async eliminar(): Promise<void> {
     const actual = this.detalle();
     if (!actual) {
       return;
     }
-    if (!confirm(`¿Eliminar definitivamente el ticket ${actual.codigo}? Esta acción no se puede deshacer.`)) {
+    if (!await this.alertas.confirmar({ titulo: `¿Eliminar definitivamente el ticket ${actual.codigo}? Esta acción no se puede deshacer.`, peligro: true })) {
       return;
     }
     this.api.eliminarAdmin(actual.id).subscribe({

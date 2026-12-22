@@ -1,8 +1,9 @@
-import { Component, OnInit, effect, signal } from '@angular/core';
+import { Component, OnInit, effect, signal, inject } from '@angular/core';
 import { injectQuery, injectQueryClient } from '@tanstack/angular-query-experimental';
 import { firstValueFrom } from 'rxjs';
 import * as XLSX from 'xlsx';
 import { EstadisticasResponse, EstadisticasService, LeccionPopular } from '../../../servicios/estadisticas.service';
+import { AlertasService } from '../../../servicios/alertas.service';
 
 export interface ReporteUso {
   total_sesiones: number;
@@ -35,6 +36,7 @@ const STALE_ESTADISTICAS = 60 * 1000;
   standalone: false
 })
 export class EstadisticasAdminComponent implements OnInit {
+  private readonly alertas = inject(AlertasService);
   reporte: ReporteUso | null = null;
   error: string | null = null;
 
@@ -164,7 +166,7 @@ export class EstadisticasAdminComponent implements OnInit {
   aplicarFiltros(): void {
     if (this.fechaInicio && this.fechaFin) {
       if (new Date(this.fechaInicio) > new Date(this.fechaFin)) {
-        alert('La fecha de inicio no puede ser mayor que la fecha de fin');
+        this.alertas.advertencia('La fecha de inicio no puede ser mayor que la fecha de fin');
         return;
       }
     }
@@ -178,7 +180,7 @@ export class EstadisticasAdminComponent implements OnInit {
 
   exportarExcel(): void {
     if (!this.reporte || !this.tieneDatos) {
-      alert('No hay datos para exportar');
+      this.alertas.advertencia('No hay datos para exportar');
       return;
     }
 
@@ -249,16 +251,16 @@ export class EstadisticasAdminComponent implements OnInit {
 
       XLSX.writeFile(wb, nombreArchivo);
 
-      alert('Archivo Excel generado exitosamente');
+      this.alertas.exito('Archivo Excel generado exitosamente');
     } catch (error) {
       console.error('Error al exportar Excel:', error);
-      alert('Error al generar el archivo Excel');
+      this.alertas.error('Error al generar el archivo Excel');
     }
   }
 
   async exportarPDF(): Promise<void> {
     if (!this.reporte || !this.tieneDatos) {
-      alert('No hay datos para exportar');
+      this.alertas.advertencia('No hay datos para exportar');
       return;
     }
 
@@ -354,10 +356,10 @@ export class EstadisticasAdminComponent implements OnInit {
 
       doc.save(nombreArchivo);
 
-      alert('Archivo PDF generado exitosamente');
+      this.alertas.exito('Archivo PDF generado exitosamente');
     } catch (error) {
       console.error('Error al exportar PDF:', error);
-      alert('Error al generar el archivo PDF');
+      this.alertas.error('Error al generar el archivo PDF');
     }
   }
 

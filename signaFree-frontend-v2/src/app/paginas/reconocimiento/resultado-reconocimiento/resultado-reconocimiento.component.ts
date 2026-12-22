@@ -1,5 +1,6 @@
-import { Component, Input, Output, EventEmitter } from '@angular/core';
+import { Component, Input, Output, EventEmitter, inject } from '@angular/core';
 import { ResultadoReconocimiento } from '../../../modelos';
+import { AlertasService } from '../../../servicios/alertas.service';
 
 @Component({
   selector: 'app-resultado-reconocimiento',
@@ -8,6 +9,7 @@ import { ResultadoReconocimiento } from '../../../modelos';
   standalone: false
 })
 export class ResultadoReconocimientoComponent {
+  private readonly alertas = inject(AlertasService);
   @Input() resultado: ResultadoReconocimiento | null = null;
   @Input() mostrarPuntos: boolean = false;
   @Output() cerrar = new EventEmitter<void>();
@@ -58,7 +60,7 @@ export class ResultadoReconocimientoComponent {
         }).catch(err => console.log('Error al compartir:', err));
       } else {
         navigator.clipboard.writeText(texto).then(() => {
-          alert('Resultado copiado al portapapeles');
+          this.alertas.exito('Resultado copiado al portapapeles');
         });
       }
     }

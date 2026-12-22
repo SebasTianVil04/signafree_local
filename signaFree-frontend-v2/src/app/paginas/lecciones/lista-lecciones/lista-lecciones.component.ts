@@ -1,10 +1,11 @@
-import { Component, OnInit, effect } from '@angular/core';
+import { Component, OnInit, effect, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { injectQuery } from '@tanstack/angular-query-experimental';
 import { firstValueFrom } from 'rxjs';
 
 import { Leccion, CategoriaDB, NivelDificultad, NIVELES_DIFICULTAD } from '../../../modelos/leccion.model';
 import { LeccionesService, RespuestaAPI } from '../../../servicios/lecciones.service';
+import { AlertasService } from '../../../servicios/alertas.service';
 
 @Component({
   selector: 'app-lista-lecciones',
@@ -13,6 +14,7 @@ import { LeccionesService, RespuestaAPI } from '../../../servicios/lecciones.ser
   standalone: false
 })
 export class ListaLeccionesComponent implements OnInit {
+  private readonly alertas = inject(AlertasService);
   leccionesFiltradas: Leccion[] = [];
   skeletons = [1, 2, 3, 4, 5, 6];
 
@@ -107,12 +109,12 @@ export class ListaLeccionesComponent implements OnInit {
     }
 
     if (!leccion.activa) {
-      alert('Esta lección no está activa actualmente');
+      this.alertas.advertencia('Esta lección no está activa actualmente');
       return;
     }
 
     if (leccion.bloqueada) {
-      alert('Debes completar la lección anterior primero');
+      this.alertas.advertencia('Debes completar la lección anterior primero');
       return;
     }
 
