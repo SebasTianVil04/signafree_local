@@ -1,4 +1,4 @@
-import { Component, DestroyRef, HostListener, OnDestroy, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, HostListener, NgZone, OnDestroy, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, NavigationEnd } from '@angular/router';
 import { EMPTY } from 'rxjs';
@@ -32,7 +32,9 @@ export class EncabezadoComponent implements OnInit, OnDestroy {
     private autenticacionService: AutenticacionService,
     private menuService: MenuService,
     private router: Router,
-    private destroyRef: DestroyRef
+    private destroyRef: DestroyRef,
+    private cdr: ChangeDetectorRef,
+    private ngZone: NgZone
   ) {}
 
   ngOnInit(): void {
@@ -53,6 +55,7 @@ export class EncabezadoComponent implements OnInit, OnDestroy {
             this.tuvoUsuario = false;
           }
         }
+        this.refrescarVista();
       });
 
     this.autenticacionService.usuarioActual
@@ -94,6 +97,7 @@ export class EncabezadoComponent implements OnInit, OnDestroy {
         } else if (!this.usuario) {
           this.menuItems = [];
         }
+        this.refrescarVista();
       });
 
     this.router.events
@@ -233,6 +237,11 @@ export class EncabezadoComponent implements OnInit, OnDestroy {
 
   private generarClave(usuario: Usuario): string {
     return `${usuario.nombre_usuario}|${usuario.es_admin}|${usuario.permisos?.length || 0}`;
+  }
+
+  // Fuerza la revisión de la vista cuando el estado de sesión cambia fuera de un evento del DOM.
+  private refrescarVista(): void {
+    this.ngZone.run(() => this.cdr.markForCheck());
   }
 
   private restaurarCache(): void {
