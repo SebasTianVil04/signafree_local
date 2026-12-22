@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, NgZone, effect } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, OnDestroy, NgZone, effect } from '@angular/core';
 import { injectQuery, injectQueryClient } from '@tanstack/angular-query-experimental';
 import { AdminService, ModeloIA, ConfiguracionEnsemble } from '../../../servicios/admin.service';
 import { of, firstValueFrom } from 'rxjs';
@@ -206,13 +206,17 @@ export class EntrenamientoModeloComponent implements OnInit, OnDestroy {
     private categoriaService: CategoriaService,
     private entrenamientoEstado: EntrenamientoEstadoService,
     private copiasEstado: CopiasEstadoService,
-    private ngZone: NgZone
+    private ngZone: NgZone,
+    private cdr: ChangeDetectorRef
   ) {
+    // Los datos de TanStack llegan a campos planos: sin avisar a Angular la vista no se
+    // redibuja hasta el siguiente evento del usuario. Por eso cada copia termina en refrescarVista().
     effect(() => {
       const res = this.categoriasQuery.data();
       if (res?.exito && res.datos) {
         this.categorias = [...res.datos];
         this.cargarClasesFaltantes();
+        this.refrescarVista();
       }
     });
 
@@ -221,6 +225,7 @@ export class EntrenamientoModeloComponent implements OnInit, OnDestroy {
       if (res?.exito && res.datos) {
         this.estadisticas = { ...res.datos };
         this.prepararDatosGraficos();
+        this.refrescarVista();
       }
     });
 
@@ -229,6 +234,7 @@ export class EntrenamientoModeloComponent implements OnInit, OnDestroy {
       if (res?.exito && res.datos) {
         this.modelos = this.mapearModelos(res.datos);
         this.modelosDisponibles = [...this.modelos];
+        this.refrescarVista();
       }
     });
 
@@ -236,6 +242,7 @@ export class EntrenamientoModeloComponent implements OnInit, OnDestroy {
       const res = this.ensembleQuery.data();
       if (res?.exito && res.datos) {
         this.configuracionEnsemble = { ...res.datos };
+        this.refrescarVista();
       }
     });
 
@@ -243,6 +250,7 @@ export class EntrenamientoModeloComponent implements OnInit, OnDestroy {
       const res = this.categoriasConModelosQuery.data();
       if (res?.exito && res.datos) {
         this.categoriasConModelos = this.mapearCategoriasConModelos(res.datos);
+        this.refrescarVista();
       }
     });
 
@@ -270,7 +278,13 @@ export class EntrenamientoModeloComponent implements OnInit, OnDestroy {
             this.finalizarCopias(resumen.estado, resumen.mostrar);
           }
         }
+        this.refrescarVista();
       });
+  }
+
+  // Redibuja la vista dentro de la zona de Angular (mismo patrón que el navbar).
+  private refrescarVista(): void {
+    this.ngZone.run(() => this.cdr.markForCheck());
   }
 
   get cargando(): boolean {
@@ -309,9 +323,11 @@ export class EntrenamientoModeloComponent implements OnInit, OnDestroy {
 
   private mostrarMensajeTemporal(mensaje: string, duracionMs = 4000): void {
     this.mensaje = mensaje;
+    this.refrescarVista();
     setTimeout(() => {
       if (this.mensaje === mensaje) {
         this.mensaje = null;
+        this.refrescarVista();
       }
     }, duracionMs);
   }
@@ -326,8 +342,12 @@ export class EntrenamientoModeloComponent implements OnInit, OnDestroy {
           if (cantidad > 0) nuevo.set(Number(id), cantidad);
         }
         this.clasesFaltantes = nuevo;
+        this.refrescarVista();
       },
-      error: () => { this.clasesFaltantes = new Map<number, number>(); }
+      error: () => {
+        this.clasesFaltantes = new Map<number, number>();
+        this.refrescarVista();
+      }
     });
   }
 
@@ -356,6 +376,7 @@ export class EntrenamientoModeloComponent implements OnInit, OnDestroy {
           this.manejarFinDeEntrenamiento();
         }
         this.entrenandoAnterior = estado.entrenando;
+        this.refrescarVista();
       });
 
     if (!this.entrenamientoEstado.enCurso && this.entrenamientoEstado.resultadoPendiente) {
