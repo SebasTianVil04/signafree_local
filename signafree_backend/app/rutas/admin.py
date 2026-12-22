@@ -376,8 +376,9 @@ def obtener_dashboard(
 
         total_examenes = bd.query(Examen).count()
 
+        # Exámenes distintos con al menos un resultado: nunca supera total_examenes.
         examenes_completados = bd.query(
-            ResultadoExamen.examen_id, ResultadoExamen.usuario_id
+            ResultadoExamen.examen_id
         ).distinct().count()
 
         progreso_promedio_query = bd.query(func.avg(Progreso.mejor_precision)).filter(
