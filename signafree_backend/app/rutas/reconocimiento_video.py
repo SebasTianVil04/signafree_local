@@ -588,6 +588,12 @@ def reconocer_secuencia_video(
         categoria_resuelta: Optional[Categoria] = None
         modelo_de_categoria: Optional[int] = None
 
+        if not modelo_id_a_usar and not solicitud.categoria_id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Falta categoria_id: selecciona una categoría antes de reconocer."
+            )
+
         if not modelo_id_a_usar and solicitud.categoria_id:
             categoria_resuelta, modelo_de_categoria = _resolver_categoria(
                 db, solicitud.categoria_id, solicitud.sena_esperada
