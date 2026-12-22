@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, effect } from '@angular/core';
+import { Component, OnInit, OnDestroy, NgZone, effect } from '@angular/core';
 import { injectQuery, injectQueryClient } from '@tanstack/angular-query-experimental';
 import { AdminService, ModeloIA, ConfiguracionEnsemble } from '../../../servicios/admin.service';
 import { of, firstValueFrom } from 'rxjs';
@@ -205,7 +205,8 @@ export class EntrenamientoModeloComponent implements OnInit, OnDestroy {
     private datasetService: DatasetService,
     private categoriaService: CategoriaService,
     private entrenamientoEstado: EntrenamientoEstadoService,
-    private copiasEstado: CopiasEstadoService
+    private copiasEstado: CopiasEstadoService,
+    private ngZone: NgZone
   ) {
     effect(() => {
       const res = this.categoriasQuery.data();
@@ -1623,7 +1624,10 @@ export class EntrenamientoModeloComponent implements OnInit, OnDestroy {
 
     const configuracionEnviada = { ...this.configuracion, categoria_ids: [...this.configuracion.categoria_ids] };
 
-    this.datasetService.entrenarModeloAdaptativo(configuracionEnviada).subscribe({
+    // La confirmación (SweetAlert2) puede resolver fuera de la zona de Angular: si la
+    // petición se lanza desde ahí, su respuesta no dispara la detección de cambios y el
+    // panel de progreso solo aparece al siguiente clic. Se lanza dentro de la zona.
+    this.ngZone.run(() => this.datasetService.entrenarModeloAdaptativo(configuracionEnviada).subscribe({
       next: (response) => {
         if (response.exito && response.datos) {
           const nombres = (response.datos.modelos ?? []).map(m => m.nombre).filter(n => !!n);
@@ -1643,7 +1647,7 @@ export class EntrenamientoModeloComponent implements OnInit, OnDestroy {
       error: (err) => {
         this.mostrarError(err.error?.detail || err.error?.mensaje || 'Error al iniciar entrenamiento');
       }
-    });
+    }));
   }
 
   private validarEntrenamiento(): boolean {
