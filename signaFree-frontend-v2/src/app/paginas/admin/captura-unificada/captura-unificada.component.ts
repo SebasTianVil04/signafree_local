@@ -328,11 +328,13 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
           this.error = response.mensaje || 'No se pudieron cargar las categorías';
         }
         this.cargandoCategorias = false;
+        this.refrescarVista(true);
       },
       error: (err) => {
         console.error('Error cargando categorías:', err);
         this.error = 'No se pudieron cargar las categorías';
         this.cargandoCategorias = false;
+        this.refrescarVista(true);
       }
     });
   }
