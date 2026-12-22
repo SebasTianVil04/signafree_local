@@ -1083,12 +1083,12 @@
           </div>
         </div>
 
-        <div *ngIf="cargando" class="vacio" role="status">
+        <div *ngIf="cargandoTabla" class="vacio" role="status">
           <span class="spinner" aria-hidden="true"></span>
           <p>Cargando datos...</p>
         </div>
 
-        <div *ngIf="!cargando">
+        <div *ngIf="!cargandoTabla">
           <div class="tabla-contenedor">
             <table class="tabla tabla--asignacion">
               <caption class="sr-only">Asignación de modelos por categoría</caption>

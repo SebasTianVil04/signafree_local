@@ -1285,9 +1285,8 @@ async def activar_modelo(
             )
 
         if exclusivo:
-            db.query(ModeloIA).filter(ModeloIA.id != modelo_id).update(
-                {"activo": False}, synchronize_session=False
-            )
+            from app.servicios.gestor_versiones import activar_con_reemplazo_por_categoria
+            activar_con_reemplazo_por_categoria(db, modelo)
         modelo.activo = True
         db.commit()
         db.refresh(modelo)
@@ -1625,6 +1624,30 @@ async def validar_modelo_preentrenado(
                 os.remove(temp_path)
             except Exception as cleanup_error:
                 logger.error(f"Error al limpiar archivo temporal: {cleanup_error}")
+
+
+@router.get("/categorias/clases-faltantes")
+async def obtener_clases_faltantes_todas(
+    db: Session = Depends(obtener_bd),
+    usuario_actual: Usuario = Depends(requiere_permiso("dataset.ver"))
+):
+    """Cantidad de clases faltantes por categoría en una sola petición (antes: una por categoría)."""
+    try:
+        faltantes_por_categoria = {}
+        for (cid,) in db.query(CategoriaDataset.id).all():
+            try:
+                resultado = detectar_clases_faltantes(db, cid)
+            except Exception as e:
+                db.rollback()
+                logger.warning(f"Clases faltantes omitidas para categoría {cid}: {e}")
+                continue
+            cantidad = len(resultado.get("faltantes") or [])
+            if cantidad:
+                faltantes_por_categoria[str(cid)] = cantidad
+        return RespuestaAPI(exito=True, mensaje="Análisis completado",
+                            datos={"faltantes_por_categoria": faltantes_por_categoria})
+    except Exception as e:
+        raise _error_interno("Error al detectar clases faltantes", e)
 
 
 @router.get("/categorias/{categoria_id}/clases-faltantes")

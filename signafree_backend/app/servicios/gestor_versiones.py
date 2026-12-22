@@ -173,6 +173,61 @@ def registrar_version(
     return version
 
 
+def _categorias_del_modelo(db: Session, modelo: ModeloIA) -> List[int]:
+    """IDs de Categoria que el modelo sirve: las vinculadas o, si no tiene, las de sus clases."""
+    vinculadas = [f[0] for f in db.query(Categoria.id).filter(Categoria.modelo_ia_id == modelo.id).all()]
+    if vinculadas:
+        return sorted(vinculadas)
+
+    cpc = modelo.clases_por_categoria or {}
+    if isinstance(cpc, str):
+        try:
+            cpc = json.loads(cpc)
+        except Exception:
+            cpc = {}
+    ids_dataset = [int(k) for k in cpc.keys() if str(k).isdigit()] if isinstance(cpc, dict) else []
+    if not ids_dataset:
+        return []
+    filas = db.query(CategoriaDataset.categoria_id).filter(
+        CategoriaDataset.id.in_(ids_dataset),
+        CategoriaDataset.categoria_id.isnot(None),
+    ).all()
+    return sorted({int(f[0]) for f in filas})
+
+
+def activar_con_reemplazo_por_categoria(db: Session, modelo: ModeloIA) -> List[int]:
+    """Activa el modelo para sus categorías y desactiva solo los modelos previos que ninguna
+    otra categoría sigue usando. Nunca desactiva modelos de categorías no relacionadas."""
+    ids_cat = _categorias_del_modelo(db, modelo)
+    if not ids_cat:
+        return []
+
+    db.query(Categoria).filter(Categoria.id.in_(ids_cat)).update(
+        {"modelo_ia_id": modelo.id}, synchronize_session=False
+    )
+
+    previos = {
+        int(f[0]) for f in db.query(Categoria.modelo_ia_id).filter(
+            Categoria.id.in_(ids_cat),
+            Categoria.modelo_ia_id.isnot(None),
+            Categoria.modelo_ia_id != modelo.id,
+        ).all()
+    }
+
+    desactivados: List[int] = []
+    for previo_id in sorted(previos):
+        usado_fuera = db.query(Categoria.id).filter(
+            Categoria.modelo_ia_id == previo_id,
+            ~Categoria.id.in_(ids_cat),
+        ).first()
+        if usado_fuera is None:
+            db.query(ModeloIA).filter(ModeloIA.id == previo_id).update(
+                {"activo": False}, synchronize_session=False
+            )
+            desactivados.append(previo_id)
+    return desactivados
+
+
 def activar_modelo(
     db: Session,
     nombre_modelo: str,
@@ -200,10 +255,7 @@ def activar_modelo(
             raise ValueError("La razón de activación forzada debe tener al menos 10 caracteres")
         logger.warning(f"[ROLLBACK] Activación FORZADA de '{nombre_modelo}': {razon}")
 
-    db.query(ModeloIA).filter(
-        ModeloIA.activo == True,
-        ModeloIA.id != modelo.id,
-    ).update({"activo": False}, synchronize_session=False)
+    activar_con_reemplazo_por_categoria(db, modelo)
 
     modelo.activo = True
     modelo.fecha_activacion = __import__("datetime").datetime.now()

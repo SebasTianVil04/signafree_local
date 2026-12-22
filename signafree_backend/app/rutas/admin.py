@@ -29,6 +29,7 @@ from app.modelos.progreso import ProgresoLeccion as Progreso
 from app.modelos.entrenamiento import ModeloIA
 from app.modelos.estudio import SesionEstudio
 from app.servicios.servicio_entrenamiento import servicio_entrenamiento, progresos_entrenamiento
+from app.servicios.gestor_versiones import activar_con_reemplazo_por_categoria
 from app.servicios.dataset_service import dataset_service
 from app.servicios.archivos import archivo_service
 from app.servicios.trazabilidad_entrenamiento import ModoEntrenamiento, resolver_modo, slug
@@ -989,9 +990,7 @@ def toggle_modelo(
             mensaje = f"Modelo '{modelo.nombre}' desactivado"
         else:
             if request.exclusivo:
-                bd.query(ModeloIA).filter(ModeloIA.id != modelo.id).update(
-                    {"activo": False}, synchronize_session=False
-                )
+                activar_con_reemplazo_por_categoria(bd, modelo)
                 bd.flush()
                 bd.expire_all()
             modelo.activo = True
@@ -1069,9 +1068,7 @@ def activar_modelo(
             )
 
         if request.exclusivo:
-            bd.query(ModeloIA).filter(ModeloIA.id != modelo.id).update(
-                {"activo": False}, synchronize_session=False
-            )
+            activar_con_reemplazo_por_categoria(bd, modelo)
             bd.flush()
             bd.expire_all()
 

@@ -281,6 +281,11 @@ export class EntrenamientoModeloComponent implements OnInit, OnDestroy {
       || this.categoriasConModelosQuery.isPending();
   }
 
+  // La tabla de asignación solo espera a sus datos; no bloquea por acciones en curso ni por ensemble.
+  get cargandoTabla(): boolean {
+    return this.categoriasQuery.isPending() || this.categoriasConModelosQuery.isPending();
+  }
+
   ngOnInit(): void {
     this.suscribirEstadoEntrenamiento();
     this.copiasEstado.reanudar();
@@ -310,18 +315,18 @@ export class EntrenamientoModeloComponent implements OnInit, OnDestroy {
     }, duracionMs);
   }
 
+  // Una sola petición para todas las categorías (antes: una por categoría).
   private cargarClasesFaltantes(): void {
-    this.categorias.forEach(cat => {
-      this.datasetService.obtenerClasesFaltantes(cat.id).subscribe({
-        next: (res) => {
-          if (res.exito && res.datos && res.datos.faltantes && res.datos.faltantes.length > 0) {
-            this.clasesFaltantes.set(cat.id, res.datos.faltantes.length);
-          } else {
-            this.clasesFaltantes.delete(cat.id);
-          }
-        },
-        error: () => this.clasesFaltantes.delete(cat.id)
-      });
+    this.datasetService.obtenerClasesFaltantesTodas().subscribe({
+      next: (res) => {
+        const mapa = res.exito && res.datos ? res.datos.faltantes_por_categoria : {};
+        const nuevo = new Map<number, number>();
+        for (const [id, cantidad] of Object.entries(mapa ?? {})) {
+          if (cantidad > 0) nuevo.set(Number(id), cantidad);
+        }
+        this.clasesFaltantes = nuevo;
+      },
+      error: () => { this.clasesFaltantes = new Map<number, number>(); }
     });
   }
 
