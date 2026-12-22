@@ -178,7 +178,7 @@ def cargar_catalogo_desde_yaml(path: Any, clases_validas: Optional[Iterable[str]
     return parsear_yaml(texto, clases_validas)
 
 def escribir_yaml_archivo(nombre: str, texto: str, directorio: Optional[Path] = None) -> bool:
-    destino_dir = Path(directorio) if directorio else directororio_catalogos()
+    destino_dir = Path(directorio) if directorio else directorio_catalogos()
     try:
         destino_dir.mkdir(parents=True, exist_ok=True)
         destino = destino_dir / f"{nombre}.yaml"
@@ -446,15 +446,6 @@ def obtener_oversampling_clase(nombre: str, default: float = 1.0) -> float:
         return default
     return default if not entrada else entrada["oversampling"]
 
-def severidad_par(esperada: str, detectada: str) -> Optional[float]:
-    sev = _estado["severidad"]
-    if not sev:
-        return None
-    try:
-        return sev.get((normalizar_clase(esperada), normalizar_clase(detectada)))
-    except ValueError:
-        return None
-
 def estado_runtime() -> Dict[str, Any]:
     return {
         "flag": usar_catalogo_yaml(),
@@ -531,30 +522,6 @@ def inicializar_catalogos(db=None, directorio: Optional[Path] = None) -> Dict[st
 
 def _hash(texto: str) -> str:
     return hashlib.sha256(texto.encode("utf-8")).hexdigest()
-
-def sincronizar_yaml_a_bd(db, directorio: Optional[Path] = None) -> Dict[str, Any]:
-    directorio = Path(directorio) if directorio else directorio_catalogos()
-    resultado: Dict[str, Any] = {"actualizados": [], "sin_cambios": [], "errores": {}}
-    if not directorio.is_dir():
-        return resultado
-    universo = _universo_directorio(directorio) | universo_clases(db)
-    for p in sorted(directorio.glob("*.yaml")):
-        try:
-            texto = p.read_text(encoding="utf-8")
-            config = parsear_yaml(texto, universo)
-            fila = db.query(CatalogoCategoria).filter(CatalogoCategoria.nombre == config.categoria).first()
-            if fila is not None and _hash(fila.yaml_raw) == _hash(texto):
-                resultado["sin_cambios"].append(config.categoria)
-                continue
-            if fila is not None and config.version <= fila.version:
-                raise CatalogoInvalidoError(f"el YAML cambió pero version ({config.version}) no supera la de la BD ({fila.version})")
-            guardar_catalogo_en_bd(db, fila.categoria_id if fila else None, config, yaml_texto=texto)
-            resultado["actualizados"].append(config.categoria)
-        except CatalogoError as e:
-            logger.error(f"No se sincronizó {p.name}: {e}")
-            db.rollback()
-            resultado["errores"][p.name] = str(e)
-    return resultado
 
 def _publicar_cambios(db, filas: Iterable[CatalogoCategoria]) -> bool:
     ok = True

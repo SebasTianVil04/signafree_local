@@ -10,10 +10,6 @@ def marcar_usuario_actual(sesion: Session, usuario_id):
     sesion.info[CLAVE_USUARIO_ACTUAL] = usuario_id
 
 
-def obtener_usuario_actual_de_sesion(sesion: Session):
-    return sesion.info.get(CLAVE_USUARIO_ACTUAL)
-
-
 @event.listens_for(Session, "before_flush")
 def _asignar_campos_auditoria(session, flush_context, instances):
     usuario_id = session.info.get(CLAVE_USUARIO_ACTUAL)

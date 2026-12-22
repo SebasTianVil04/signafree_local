@@ -166,15 +166,3 @@ def crear_tablas():
         traceback.print_exc()
         raise
 
-
-def verificar_conexion() -> bool:
-    db = SessionLocal()
-    try:
-        db.execute(text("SELECT 1"))
-        print("Conexión a PostgreSQL verificada")
-        return True
-    except Exception as e:
-        print(f"Error conectando a PostgreSQL: {str(e)}")
-        return False
-    finally:
-        db.close()

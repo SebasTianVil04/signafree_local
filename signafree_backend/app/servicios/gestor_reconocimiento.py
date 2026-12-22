@@ -2,6 +2,7 @@ import base64
 import json
 import logging
 import os
+import time
 from threading import Lock
 from datetime import datetime
 from pathlib import Path
@@ -39,6 +40,10 @@ _cache: dict = {
     'warmup_hecho': set(),
 }
 _lock_cache = Lock()
+
+# La sincronización con la BD (modelos activos y canary) no se repite en cada petición.
+INTERVALO_SINCRONIZACION_SEG = 30
+_ultima_sincronizacion: float = 0.0
 
 _mediapipe_hands = None
 _lock_mediapipe = Lock()
@@ -356,11 +361,18 @@ def limpiar_cache(modelo_id: Optional[int] = None) -> str:
 
 
 def sincronizar_cache_con_bd(db: Session) -> None:
+    global _ultima_sincronizacion
+    ahora = time.monotonic()
+    if ahora - _ultima_sincronizacion < INTERVALO_SINCRONIZACION_SEG:
+        return
+
     with _lock_cache:
         ids_cacheados = set(_cache['reconocedores'].keys())
 
     if not ids_cacheados:
         return
+
+    _ultima_sincronizacion = ahora
 
     activos_bd = {
         r[0] for r in db.query(ModeloIA.id).filter(ModeloIA.activo == True).all()
@@ -375,6 +387,8 @@ def sincronizar_cache_con_bd(db: Session) -> None:
         }
         activos_bd |= canary_ids
     except Exception as e:
+        # Un error SQL deja la transacción abortada en PostgreSQL: hay que revertirla.
+        db.rollback()
         logger.debug(f"[CACHE] Sin tabla canary: {e}")
 
     modelos_obsoletos = ids_cacheados - activos_bd
