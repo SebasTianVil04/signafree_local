@@ -885,8 +885,10 @@ export class DatasetService {
       return of(this.progresoVacio('', 'error', 'Nombre de modelo no válido'));
     }
 
+    // exhaustMap (no switchMap): si una consulta tarda más que el intervalo, un nuevo tick
+    // no la cancela; así la respuesta siempre llega y la vista se actualiza.
     return timer(0, this.MONITOREO_INTERVALO_MS).pipe(
-      switchMap(intento => intento >= this.MAX_INTENTOS_MONITOREO
+      exhaustMap(intento => intento >= this.MAX_INTENTOS_MONITOREO
         ? of(this.progresoVacio(nombreModelo, 'timeout', 'Tiempo de espera agotado'))
         : this.obtenerProgresoEntrenamiento(nombreModelo)
       ),
