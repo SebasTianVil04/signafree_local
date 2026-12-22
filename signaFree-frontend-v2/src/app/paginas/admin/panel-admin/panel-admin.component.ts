@@ -129,7 +129,7 @@ export class PanelAdminComponent implements OnInit {
 
     this.datosExamenes = [
       this.estadisticas.examenes.completados,
-      this.estadisticas.examenes.total - this.estadisticas.examenes.completados
+      Math.max(0, this.estadisticas.examenes.total - this.estadisticas.examenes.completados)
     ];
     this.etiquetasExamenes = ['Completados', 'Pendientes'];
   }
