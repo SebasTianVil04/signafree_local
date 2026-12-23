@@ -534,7 +534,7 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
       takeUntil(this.destroy$)
     ).subscribe({
       next: (respuesta) => {
-          this.refrescarVista(true);
+          setTimeout(() => this.refrescarVista(true));
         if (respuesta.exito) {
           this.senaActual = respuesta.datos;
           const indice = this.senasDisponibles.findIndex(s => s.id === respuesta.datos.id);
@@ -545,7 +545,7 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
         }
       },
       error: (err) => {
-          this.refrescarVista(true);
+          setTimeout(() => this.refrescarVista(true));
         this.error = err.error?.detail || 'Error al eliminar la referencia';
       }
     });
@@ -566,7 +566,7 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
         takeUntil(this.destroy$)
       ).subscribe({
         next: (respuesta) => {
-            this.refrescarVista(true);
+            setTimeout(() => this.refrescarVista(true));
           if (respuesta.exito) {
             const indice = this.senasDisponibles.findIndex(s => s.id === this.editandoSenaId);
             if (indice >= 0) this.senasDisponibles[indice] = respuesta.datos;
@@ -577,7 +577,7 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
           this.finalizarEdicionSena();
         },
         error: (err) => {
-            this.refrescarVista(true);
+            setTimeout(() => this.refrescarVista(true));
           this.error = err.error?.detail || 'Error al actualizar la seña';
         }
       });
@@ -592,7 +592,7 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
       takeUntil(this.destroy$)
     ).subscribe({
       next: (respuesta) => {
-          this.refrescarVista(true);
+          setTimeout(() => this.refrescarVista(true));
         if (respuesta.exito) {
           this.senasDisponibles.push(respuesta.datos);
           this.senaActual = respuesta.datos;
@@ -604,7 +604,7 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
         this.finalizarEdicionSena();
       },
       error: (err) => {
-          this.refrescarVista(true);
+          setTimeout(() => this.refrescarVista(true));
         this.error = err.error?.detail || 'Error al crear la seña';
       }
     });
@@ -637,7 +637,7 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
       takeUntil(this.destroy$)
     ).subscribe({
       next: () => {
-          this.refrescarVista(true);
+          setTimeout(() => this.refrescarVista(true));
         const indice = this.senasDisponibles.findIndex(s => s.id === sena.id);
         if (indice >= 0) this.senasDisponibles.splice(indice, 1);
 
@@ -658,7 +658,7 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
         this.alertas.exito(`Seña "${sena.nombre}" eliminada`);
       },
       error: (err) => {
-          this.refrescarVista(true);
+          setTimeout(() => this.refrescarVista(true));
         this.error = err.error?.detail || 'Error al eliminar la seña';
       }
     });

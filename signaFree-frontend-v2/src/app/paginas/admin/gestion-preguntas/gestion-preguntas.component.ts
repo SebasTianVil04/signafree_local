@@ -269,6 +269,6 @@ export class GestionPreguntasComponent implements OnInit {
   }
 
   private refrescarVista(): void {
-    this.ngZone.run(() => this.cdr.markForCheck());
+    setTimeout(() => this.ngZone.run(() => this.cdr.markForCheck()));
   }
 }

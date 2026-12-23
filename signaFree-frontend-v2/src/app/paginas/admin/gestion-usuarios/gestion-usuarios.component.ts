@@ -633,6 +633,6 @@ Esta acción NO se puede deshacer. ¿Continuar?`,
   }
 
   private refrescarVista(): void {
-    this.ngZone.run(() => this.cdr.markForCheck());
+    setTimeout(() => this.ngZone.run(() => this.cdr.markForCheck()));
   }
 }

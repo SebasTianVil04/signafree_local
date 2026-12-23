@@ -159,6 +159,6 @@ export class DetalleExamenComponent implements OnInit {
   }
 
   private refrescarVista(): void {
-    this.ngZone.run(() => this.cdr.markForCheck());
+    setTimeout(() => this.ngZone.run(() => this.cdr.markForCheck()));
   }
 }

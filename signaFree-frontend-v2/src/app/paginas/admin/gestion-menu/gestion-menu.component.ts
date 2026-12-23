@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { MenuAdminService } from '../../../servicios/menu-admin.service';
 import { RolesService } from '../../../servicios/roles.service';
 import { Permiso } from '../../../modelos/rol.model';
@@ -15,7 +15,7 @@ type FiltroEstado = 'todos' | 'activo' | 'inactivo';
   styleUrls: ['./gestion-menu.component.scss'],
   standalone: false
 })
-export class GestionMenuComponent implements OnInit {
+export class GestionMenuComponent implements OnInit, OnDestroy {
   private readonly alertas = inject(AlertasService);
   items: MenuItemAdmin[] = [];
   permisos: Permiso[] = [];
@@ -39,8 +39,16 @@ export class GestionMenuComponent implements OnInit {
   ) {}
 
   // Al llegar la respuesta del servidor la vista debe redibujarse sin esperar un clic.
+  private destruido = false;
+
   private revisarVista(): void {
-    this.cdr.detectChanges();
+    setTimeout(() => {
+      if (!this.destruido) this.cdr.detectChanges();
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.destruido = true;
   }
 
   ngOnInit(): void {
