@@ -1,4 +1,4 @@
-import { Component, OnInit, effect, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, NgZone, OnInit, effect, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { injectQuery, injectQueryClient } from '@tanstack/angular-query-experimental';
 import { firstValueFrom } from 'rxjs';
@@ -20,13 +20,14 @@ const STALE_LECCIONES = 30 * 1000;
 })
 export class GestionLeccionesComponent implements OnInit {
   private readonly alertas = inject(AlertasService);
+  private readonly cdr = inject(ChangeDetectorRef);
+  private readonly ngZone = inject(NgZone);
   lecciones: Leccion[] = [];
   leccionesFiltradas: Leccion[] = [];
   categorias: CategoriaDB[] = [];
   leccionesParaSelect: Leccion[] = [];
 
   error: string | null = null;
-  mensaje: string | null = null;
   mostrarModal = false;
   modoEdicion = false;
 
@@ -72,6 +73,7 @@ export class GestionLeccionesComponent implements OnInit {
       const respuesta = this.categoriasQuery.data();
       if (respuesta?.exito && respuesta.datos) {
         this.categorias = respuesta.datos;
+        this.refrescarVista();
       }
     });
 
@@ -79,6 +81,7 @@ export class GestionLeccionesComponent implements OnInit {
       if (this.categoriasQuery.isError()) {
         console.error('Error cargando categorías:', this.categoriasQuery.error());
         this.error = 'No se pudieron cargar las categorías';
+        this.refrescarVista();
       }
     });
 
@@ -88,7 +91,7 @@ export class GestionLeccionesComponent implements OnInit {
         this.lecciones = respuesta.datos;
         this.prepararLeccionesParaSelect();
         this.aplicarFiltros();
-        this.mensaje = null;
+        this.refrescarVista();
       }
     });
 
@@ -96,6 +99,7 @@ export class GestionLeccionesComponent implements OnInit {
       if (this.leccionesQuery.isError()) {
         console.error('Error cargando lecciones:', this.leccionesQuery.error());
         this.error = 'Error al cargar las lecciones';
+        this.refrescarVista();
       }
     });
   }
@@ -190,7 +194,7 @@ export class GestionLeccionesComponent implements OnInit {
       this.leccionesService.actualizarLeccion(this.formulario.id, this.formulario).subscribe({
         next: (response) => {
           if (response.exito) {
-            this.mensaje = 'Lección actualizada exitosamente';
+            this.alertas.exito('Lección actualizada exitosamente');
             this.queryClient.invalidateQueries({ queryKey: QK_LECCIONES });
             this.cerrarModal();
           } else {
@@ -206,7 +210,7 @@ export class GestionLeccionesComponent implements OnInit {
       this.leccionesService.crearLeccion(this.formulario).subscribe({
         next: (response) => {
           if (response.exito) {
-            this.mensaje = 'Lección creada exitosamente';
+            this.alertas.exito('Lección creada exitosamente');
             this.queryClient.invalidateQueries({ queryKey: QK_LECCIONES });
             this.cerrarModal();
           } else {
@@ -277,14 +281,14 @@ export class GestionLeccionesComponent implements OnInit {
     this.leccionesService.actualizarLeccion(leccion.id, nuevoEstado).subscribe({
       next: (response) => {
         if (response.exito) {
-          this.mensaje = `Lección ${accion}ada exitosamente`;
+          this.alertas.exito(`Lección ${accion}ada exitosamente`);
           this.queryClient.invalidateQueries({ queryKey: QK_LECCIONES });
         } else {
-          this.error = `Error al ${accion} la lección`;
+          this.alertas.error(`Error al ${accion} la lección`);
         }
       },
       error: (err) => {
-        this.error = `Error al ${accion} la lección`;
+        this.alertas.error(`Error al ${accion} la lección`);
         console.error(err);
       }
     });
@@ -302,14 +306,14 @@ export class GestionLeccionesComponent implements OnInit {
     this.leccionesService.eliminarLeccion(leccionId).subscribe({
       next: (response) => {
         if (response.exito) {
-          this.mensaje = 'Lección eliminada exitosamente';
+          this.alertas.exito('Lección eliminada exitosamente');
           this.queryClient.invalidateQueries({ queryKey: QK_LECCIONES });
         } else {
-          this.error = response.mensaje || 'Error al eliminar la lección';
+          this.alertas.error(response.mensaje || 'Error al eliminar la lección');
         }
       },
       error: (err) => {
-        this.error = 'Error al eliminar la lección';
+        this.alertas.error('Error al eliminar la lección');
         console.error(err);
       }
     });
@@ -336,5 +340,9 @@ export class GestionLeccionesComponent implements OnInit {
   obtenerNombreCategoria(categoriaId: number): string {
     const categoria = this.categorias.find(c => c.id === categoriaId);
     return categoria?.nombre || 'Sin categoría';
+  }
+
+  private refrescarVista(): void {
+    this.ngZone.run(() => this.cdr.markForCheck());
   }
 }
