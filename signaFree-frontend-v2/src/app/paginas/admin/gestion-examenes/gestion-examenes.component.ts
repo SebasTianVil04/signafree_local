@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, effect, inject } from '@angular/core';
+import { Component, OnInit, OnDestroy, effect, inject, ChangeDetectorRef, NgZone } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Router, ActivatedRoute } from '@angular/router';
 import { injectQuery, injectQueryClient } from '@tanstack/angular-query-experimental';
@@ -19,6 +19,8 @@ const STALE_EXAMENES = 30 * 1000;
   standalone: false
 })
 export class GestionExamenesComponent implements OnInit, OnDestroy {
+  private readonly ngZone = inject(NgZone);
+  private readonly cdr = inject(ChangeDetectorRef);
   private readonly alertas = inject(AlertasService);
   examenes: ExamenAdmin[] = [];
   examenesFiltrados: ExamenAdmin[] = [];
@@ -66,6 +68,7 @@ export class GestionExamenesComponent implements OnInit, OnDestroy {
       const response = this.leccionesQuery.data();
       if (response?.exito && response.datos) {
         this.lecciones = response.datos.filter(leccion => leccion.activa);
+        this.refrescarVista();
       }
     });
 
@@ -84,8 +87,10 @@ export class GestionExamenesComponent implements OnInit, OnDestroy {
       if (response?.exito && response.datos) {
         this.examenes = response.datos;
         this.aplicarFiltros();
+        this.refrescarVista();
       } else if (response && !response.exito) {
         this.examenes = [];
+        this.refrescarVista();
       }
     });
 
@@ -94,6 +99,7 @@ export class GestionExamenesComponent implements OnInit, OnDestroy {
         const error = this.examenesQuery.error() as any;
         console.error('Error al cargar autoevaluaciones:', error);
         this.examenes = [];
+        this.refrescarVista();
         if (error?.status !== 404) {
           this.alertas.modal('Error', 'No se pudieron cargar las autoevaluaciones', 'error');
         }
@@ -187,6 +193,7 @@ export class GestionExamenesComponent implements OnInit, OnDestroy {
     this.cargando = true;
     this.examenesAdminService.obtenerExamen(examenId).subscribe({
       next: (response) => {
+          this.refrescarVista();
         if (response.exito && response.datos) {
           this.editarExamen(response.datos);
         } else {
@@ -196,6 +203,7 @@ export class GestionExamenesComponent implements OnInit, OnDestroy {
         this.cargando = false;
       },
       error: (error) => {
+          this.refrescarVista();
         console.error('❌ Error al cargar examen:', error);
         this.cargando = false;
         let mensaje = 'No se pudo cargar el examen';
@@ -343,6 +351,7 @@ export class GestionExamenesComponent implements OnInit, OnDestroy {
 
     operacion.subscribe({
       next: (response) => {
+          this.refrescarVista();
         this.guardando = false;
 
         if (response.exito) {
@@ -354,6 +363,7 @@ export class GestionExamenesComponent implements OnInit, OnDestroy {
             showConfirmButton: false
           }).then(() => {
             this.cerrarModal();
+            this.refrescarVista();
             this.queryClient.invalidateQueries({ queryKey: QK_EXAMENES });
           });
         } else {
@@ -361,6 +371,7 @@ export class GestionExamenesComponent implements OnInit, OnDestroy {
         }
       },
       error: (error) => {
+          this.refrescarVista();
         this.guardando = false;
         console.error('Error al guardar autoevaluacion:', error);
 
@@ -394,6 +405,7 @@ export class GestionExamenesComponent implements OnInit, OnDestroy {
       activo: nuevoEstado
     }).subscribe({
       next: (response) => {
+          this.refrescarVista();
         if (response.exito) {
           examen.activo = nuevoEstado;
           this.queryClient.invalidateQueries({ queryKey: QK_EXAMENES });
@@ -408,6 +420,7 @@ export class GestionExamenesComponent implements OnInit, OnDestroy {
         }
       },
       error: (error) => {
+          this.refrescarVista();
         console.error('Error al cambiar estado:', error);
         this.alertas.modal('Error', 'No se pudo cambiar el estado', 'error');
       }
@@ -435,6 +448,7 @@ export class GestionExamenesComponent implements OnInit, OnDestroy {
       if (result.isConfirmed) {
         this.examenesAdminService.eliminarExamen(examen.id!).subscribe({
           next: (response) => {
+              this.refrescarVista();
             if (response.exito) {
               this.alertas.modal('Eliminado', 'La autoevaluacion ha sido eliminada', 'success');
               this.queryClient.invalidateQueries({ queryKey: QK_EXAMENES });
@@ -443,6 +457,7 @@ export class GestionExamenesComponent implements OnInit, OnDestroy {
             }
           },
           error: (error) => {
+              this.refrescarVista();
             console.error('Error al eliminar:', error);
             this.alertas.modal('Error', 'No se pudo eliminar la autoevaluacion', 'error');
           }
@@ -507,5 +522,9 @@ export class GestionExamenesComponent implements OnInit, OnDestroy {
       acc[leccionId].push(examen);
       return acc;
     }, {} as { [leccionId: number]: ExamenAdmin[] });
+  }
+
+  private refrescarVista(): void {
+    this.ngZone.run(() => this.cdr.markForCheck());
   }
 }
