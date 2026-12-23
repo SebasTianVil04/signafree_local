@@ -1,5 +1,5 @@
 // src/app/paginas/admin/gestion-preguntas/gestion-preguntas.component.ts
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectorRef, NgZone } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ExamenesAdminService, PreguntaExamen } from '../../../servicios/examenes-admin.service';
@@ -12,6 +12,8 @@ import { AlertasService } from '../../../servicios/alertas.service';
   standalone: false
 })
 export class GestionPreguntasComponent implements OnInit {
+  private readonly ngZone = inject(NgZone);
+  private readonly cdr = inject(ChangeDetectorRef);
   private readonly alertas = inject(AlertasService);
   examenId!: number;
   examen: any = null;
@@ -82,6 +84,7 @@ export class GestionPreguntasComponent implements OnInit {
     
     this.examenesAdminService.obtenerExamen(this.examenId).subscribe({
       next: (response) => {
+          this.refrescarVista();
         if (response.exito && response.datos) {
           this.examen = response.datos;
           this.preguntas = response.datos.preguntas || [];
@@ -90,6 +93,7 @@ export class GestionPreguntasComponent implements OnInit {
         this.cargando = false;
       },
       error: (error) => {
+          this.refrescarVista();
         console.error('Error al cargar examen:', error);
         this.alertas.modal('Error', 'No se pudo cargar el examen', 'error');
         this.router.navigate(['/admin/examenes']);
@@ -164,6 +168,7 @@ export class GestionPreguntasComponent implements OnInit {
 
     operacion.subscribe({
       next: (response) => {
+          this.refrescarVista();
         if (response.exito) {
           this.alertas.modal({
             icon: 'success',
@@ -178,6 +183,7 @@ export class GestionPreguntasComponent implements OnInit {
         this.guardando = false;
       },
       error: (error) => {
+          this.refrescarVista();
         console.error('Error al guardar pregunta:', error);
         this.alertas.modal('Error', 'No se pudo guardar la pregunta', 'error');
         this.guardando = false;
@@ -197,9 +203,11 @@ export class GestionPreguntasComponent implements OnInit {
       orden: nuevoOrden
     }).subscribe({
       next: () => {
+          this.refrescarVista();
         this.cargarExamen();
       },
       error: (error) => {
+          this.refrescarVista();
         console.error('Error al mover pregunta:', error);
         this.alertas.modal('Error', 'No se pudo mover la pregunta', 'error');
       }
@@ -219,12 +227,14 @@ export class GestionPreguntasComponent implements OnInit {
       if (result.isConfirmed) {
         this.examenesAdminService.eliminarPregunta(pregunta.id!).subscribe({
           next: (response) => {
+              this.refrescarVista();
             if (response.exito) {
               this.alertas.modal('Eliminado', 'Pregunta eliminada exitosamente', 'success');
               this.cargarExamen();
             }
           },
           error: (error) => {
+              this.refrescarVista();
             console.error('Error al eliminar:', error);
             this.alertas.modal('Error', 'No se pudo eliminar la pregunta', 'error');
           }
@@ -256,5 +266,9 @@ export class GestionPreguntasComponent implements OnInit {
 
   volver(): void {
     this.router.navigate(['/admin/examenes']);
+  }
+
+  private refrescarVista(): void {
+    this.ngZone.run(() => this.cdr.markForCheck());
   }
 }

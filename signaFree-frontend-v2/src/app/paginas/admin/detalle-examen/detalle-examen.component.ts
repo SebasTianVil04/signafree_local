@@ -1,5 +1,5 @@
 // src/app/paginas/admin/detalle-examen/detalle-examen.component.ts
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectorRef, NgZone } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ExamenesAdminService, ExamenAdmin, EstadisticasExamen } from '../../../servicios/examenes-admin.service';
 import { AlertasService } from '../../../servicios/alertas.service';
@@ -11,6 +11,8 @@ import { AlertasService } from '../../../servicios/alertas.service';
   standalone: false
 })
 export class DetalleExamenComponent implements OnInit {
+  private readonly ngZone = inject(NgZone);
+  private readonly cdr = inject(ChangeDetectorRef);
   private readonly alertas = inject(AlertasService);
   examen: ExamenAdmin | null = null;
   cargando: boolean = false;
@@ -39,6 +41,7 @@ export class DetalleExamenComponent implements OnInit {
 
     this.examenesAdminService.obtenerExamen(examenId).subscribe({
       next: (response) => {
+          this.refrescarVista();
         if (response.exito && response.datos) {
           this.examen = response.datos;
           this.cargarEstadisticas(examenId);
@@ -49,6 +52,7 @@ export class DetalleExamenComponent implements OnInit {
         this.cargando = false;
       },
       error: (error) => {
+          this.refrescarVista();
         console.error('Error al cargar examen:', error);
         this.alertas.modal('Error', 'No se pudo cargar el examen', 'error');
         this.cargando = false;
@@ -62,6 +66,7 @@ export class DetalleExamenComponent implements OnInit {
     
     this.examenesAdminService.obtenerEstadisticasExamen(examenId).subscribe({
       next: (response) => {
+          this.refrescarVista();
         if (response.exito && response.datos) {
           this.estadisticas = response.datos;
         } else {
@@ -79,6 +84,7 @@ export class DetalleExamenComponent implements OnInit {
         this.cargandoEstadisticas = false;
       },
       error: (error) => {
+          this.refrescarVista();
         console.error('Error al cargar estadísticas:', error);
         // En caso de error, mostrar estadísticas vacías
         this.estadisticas = {
@@ -119,6 +125,7 @@ export class DetalleExamenComponent implements OnInit {
       activo: nuevoEstado
     }).subscribe({
       next: (response) => {
+          this.refrescarVista();
         if (response.exito) {
           this.examen!.activo = nuevoEstado;
           this.alertas.modal({
@@ -132,6 +139,7 @@ export class DetalleExamenComponent implements OnInit {
         }
       },
       error: (error) => {
+          this.refrescarVista();
         console.error('Error al cambiar estado:', error);
         this.alertas.modal('Error', 'No se pudo cambiar el estado', 'error');
       }
@@ -148,5 +156,9 @@ export class DetalleExamenComponent implements OnInit {
 
   getEstadoClass(activo: boolean): string {
     return activo ? 'estado-activo' : 'estado-inactivo';
+  }
+
+  private refrescarVista(): void {
+    this.ngZone.run(() => this.cdr.markForCheck());
   }
 }
