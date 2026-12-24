@@ -1,7 +1,7 @@
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import func
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from ..dependencias.permisos import requiere_permiso
@@ -14,6 +14,13 @@ from ..modelos.leccion import Leccion
 from ..modelos.progreso import ProgresoClase
 from ..modelos.usuario import Usuario
 from ..utilidades.base_datos import obtener_bd
+from ..utilidades.paginacion import (
+    POR_PAGINA_DEFECTO,
+    POR_PAGINA_MAXIMO,
+    aplicar_paginacion,
+    paginacion_solicitada,
+    respuesta_paginada,
+)
 from ..utilidades.seguridad import obtener_usuario_actual
 
 router = APIRouter(prefix="/lecciones", tags=["Lecciones"])
@@ -136,10 +143,15 @@ def crear_leccion(
 def listar_lecciones(
     categoria_id: Optional[int] = None,
     activa: Optional[bool] = None,
+    busqueda: Optional[str] = Query(None, max_length=100),
+    nivel_dificultad: Optional[int] = Query(None, ge=1, le=3),
+    pagina: Optional[int] = Query(None, ge=1),
+    por_pagina: Optional[int] = Query(None, ge=1, le=POR_PAGINA_MAXIMO),
     db: Session = Depends(obtener_bd),
     usuario_actual: Usuario = Depends(obtener_usuario_actual),
 ):
-    query = db.query(Leccion).options(joinedload(Leccion.categoria_rel))
+    """Lista lecciones. Sin `pagina`/`por_pagina` devuelve la lista completa (uso de la sección de usuario)."""
+    query = db.query(Leccion)
 
     if not _puede_gestionar(usuario_actual):
         activa = True
@@ -150,17 +162,51 @@ def listar_lecciones(
     if categoria_id:
         query = query.filter(Leccion.categoria_id == categoria_id)
 
-    lecciones = query.order_by(Leccion.orden).all()
+    if nivel_dificultad:
+        query = query.filter(Leccion.nivel_dificultad == nivel_dificultad)
+
+    if busqueda and busqueda.strip():
+        patron = f"%{busqueda.strip().replace('%', '').replace('_', '')}%"
+        query = query.filter(
+            or_(
+                Leccion.titulo.ilike(patron),
+                Leccion.sena.ilike(patron),
+                Leccion.descripcion.ilike(patron),
+            )
+        )
+
+    if not paginacion_solicitada(pagina, por_pagina):
+        lecciones = query.options(joinedload(Leccion.categoria_rel)).order_by(Leccion.orden, Leccion.id).all()
+        conteos = _conteo_clases_activas(db, [leccion.id for leccion in lecciones])
+        datos = [_serializar(leccion, conteos.get(leccion.id, 0)) for leccion in lecciones]
+
+        return RespuestaLista(
+            exito=True,
+            mensaje=f"Se encontraron {len(datos)} lecciones",
+            datos=datos,
+            total=len(datos),
+            pagina=1,
+            por_pagina=len(datos),
+            total_paginas=1,
+        )
+
+    pagina = pagina or 1
+    por_pagina = por_pagina or POR_PAGINA_DEFECTO
+    total = query.count()
+    lecciones = aplicar_paginacion(
+        query.options(joinedload(Leccion.categoria_rel)).order_by(Leccion.orden, Leccion.id),
+        pagina,
+        por_pagina,
+    ).all()
     conteos = _conteo_clases_activas(db, [leccion.id for leccion in lecciones])
     datos = [_serializar(leccion, conteos.get(leccion.id, 0)) for leccion in lecciones]
 
-    return RespuestaLista(
-        exito=True,
-        mensaje=f"Se encontraron {len(datos)} lecciones",
+    return respuesta_paginada(
+        mensaje=f"Se encontraron {total} lecciones",
         datos=datos,
-        total=len(datos),
-        pagina=1,
-        por_pagina=len(datos),
+        total=total,
+        pagina=pagina,
+        por_pagina=por_pagina,
     )
 
 

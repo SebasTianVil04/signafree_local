@@ -1,13 +1,20 @@
 from fastapi import HTTPException
 from datetime import datetime, timedelta
 from collections import Counter
-from typing import List, Optional
+from typing import Optional
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import or_
 from sqlalchemy.orm import Session, load_only
 
+from app.esquemas.respuestas import RespuestaLista
 from app.utilidades.base_datos import obtener_bd
+from app.utilidades.paginacion import (
+    POR_PAGINA_DEFECTO,
+    POR_PAGINA_MAXIMO,
+    aplicar_paginacion,
+    respuesta_paginada,
+)
 from app.dependencias.permisos import requiere_permiso
 from app.modelos.usuario import Usuario
 from app.modelos.ticket import TicketSoporte
@@ -96,15 +103,15 @@ def kpis_tickets(
     )
 
 
-@router.get("", response_model=List[TicketResumenOut])
+@router.get("", response_model=RespuestaLista)
 def listar_tickets_admin(
     estado: Optional[EstadoTicket] = None,
     servicio: Optional[ServicioTicket] = None,
     tipo: Optional[TipoTicket] = None,
     asignado_a_id: Optional[int] = Query(None, ge=1),
     q: Optional[str] = Query(None, max_length=100),
-    skip: int = Query(0, ge=0),
-    limit: int = Query(50, ge=1, le=200),
+    pagina: int = Query(1, ge=1),
+    por_pagina: int = Query(POR_PAGINA_DEFECTO, ge=1, le=POR_PAGINA_MAXIMO),
     usuario_actual: Usuario = Depends(requiere_permiso("admin.tickets.gestionar")),
     db: Session = Depends(obtener_bd),
 ):
@@ -131,7 +138,20 @@ def listar_tickets_admin(
             )
         )
 
-    return consulta.order_by(TicketSoporte.fecha_creacion.desc()).offset(skip).limit(limit).all()
+    total = consulta.count()
+    tickets = aplicar_paginacion(
+        consulta.order_by(TicketSoporte.fecha_creacion.desc(), TicketSoporte.id.desc()),
+        pagina,
+        por_pagina,
+    ).all()
+
+    return respuesta_paginada(
+        mensaje=f"Se encontraron {total} tickets",
+        datos=[TicketResumenOut.model_validate(ticket).model_dump(mode="json") for ticket in tickets],
+        total=total,
+        pagina=pagina,
+        por_pagina=por_pagina,
+    )
 
 
 @router.get("/{ticket_id}", response_model=TicketDetalleOut)

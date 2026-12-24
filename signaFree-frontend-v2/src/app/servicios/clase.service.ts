@@ -1,9 +1,10 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpEvent } from '@angular/common/http';
+import { HttpClient, HttpEvent, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { CLASE_DEFAULT, extraerVideoId, generarUrlEmbebida } from '../modelos/clase.model';
 import type { Clase, ClaseActualizar, ClaseCrear, TipoVideo } from '../modelos/clase.model';
+import type { ParametrosPaginacion } from '../modelos/paginacion.model';
 
 export type { Clase, ClaseActualizar, ClaseCrear, TipoVideo };
 
@@ -20,6 +21,12 @@ export interface RespuestaLista<T = any> {
   total: number;
   pagina: number;
   por_pagina: number;
+  total_paginas?: number;
+}
+
+export interface FiltrosClasesLeccion extends ParametrosPaginacion {
+  busqueda?: string;
+  activa?: boolean;
 }
 
 export interface VideoClase {
@@ -64,8 +71,15 @@ export class ClasesService {
     return limpio as Partial<T>;
   }
 
-  obtenerClasesDeLeccion(leccionId: number): Observable<RespuestaLista<Clase>> {
-    return this.http.get<RespuestaLista<Clase>>(`${this.apiUrl}/leccion/${leccionId}`);
+  /** Sin `filtros` devuelve todas las clases (sección de usuario); con paginación, una página. */
+  obtenerClasesDeLeccion(leccionId: number, filtros?: FiltrosClasesLeccion): Observable<RespuestaLista<Clase>> {
+    let params = new HttpParams();
+    const busqueda = filtros?.busqueda?.trim();
+    if (busqueda) params = params.set('busqueda', busqueda);
+    if (filtros?.activa !== undefined) params = params.set('activa', filtros.activa.toString());
+    if (filtros?.pagina !== undefined) params = params.set('pagina', filtros.pagina.toString());
+    if (filtros?.por_pagina !== undefined) params = params.set('por_pagina', filtros.por_pagina.toString());
+    return this.http.get<RespuestaLista<Clase>>(`${this.apiUrl}/leccion/${leccionId}`, { params });
   }
 
   obtenerClase(claseId: number): Observable<RespuestaAPI<Clase>> {

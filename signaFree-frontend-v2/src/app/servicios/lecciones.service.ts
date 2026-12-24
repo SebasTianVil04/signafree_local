@@ -3,6 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { Categoria } from './categoria.service';
+import type { ParametrosPaginacion, RespuestaPaginada } from '../modelos/paginacion.model';
 
 import { obtenerUrlVideoEmbebida } from '../modelos/clase.model';
 import type { Clase, ClaseActualizar, ClaseCrear } from '../modelos/clase.model';
@@ -111,9 +112,11 @@ export interface RespuestaAPI<T = any> {
   datos?: T;
 }
 
-export interface FiltrosLecciones {
+export interface FiltrosLecciones extends ParametrosPaginacion {
   categoria?: number | string;
   activa?: boolean;
+  busqueda?: string;
+  nivel?: number;
   [clave: string]: unknown;
 }
 
@@ -162,9 +165,18 @@ export class LeccionesService {
     return params;
   }
 
-  obtenerLecciones(filtros?: FiltrosLecciones): Observable<RespuestaAPI<Leccion[]>> {
-    const params = this.paramsLecciones(filtros?.categoria, filtros?.activa);
-    return this.http.get<RespuestaAPI<Leccion[]>>(this.apiUrl, { params });
+  /**
+   * Sin `pagina`/`por_pagina` devuelve todas las lecciones (sección de usuario).
+   * Con ellos devuelve una página del sobre paginado (gestión de lecciones).
+   */
+  obtenerLecciones(filtros?: FiltrosLecciones): Observable<RespuestaPaginada<Leccion>> {
+    let params = this.paramsLecciones(filtros?.categoria, filtros?.activa);
+    const busqueda = filtros?.busqueda?.trim();
+    if (busqueda) params = params.set('busqueda', busqueda);
+    if (filtros?.nivel) params = params.set('nivel_dificultad', filtros.nivel.toString());
+    if (filtros?.pagina !== undefined) params = params.set('pagina', filtros.pagina.toString());
+    if (filtros?.por_pagina !== undefined) params = params.set('por_pagina', filtros.por_pagina.toString());
+    return this.http.get<RespuestaPaginada<Leccion>>(this.apiUrl, { params });
   }
 
   listarLecciones(categoriaId?: number, activa?: boolean): Observable<RespuestaLista<Leccion>> {

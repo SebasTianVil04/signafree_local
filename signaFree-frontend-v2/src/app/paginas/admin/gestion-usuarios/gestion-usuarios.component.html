@@ -163,6 +163,14 @@
         </tbody>
       </table>
     </div>
+    <app-paginador
+      [pagina]="paginaActual"
+      [porPagina]="usuariosPorPagina"
+      [total]="total"
+      [totalPaginas]="totalPaginas"
+      (paginaCambiada)="cambiarPagina($event)"
+      (porPaginaCambiado)="cambiarPorPagina($event)">
+    </app-paginador>
   </div>
 
   <div *ngIf="mostrarModalEdicion" class="modal-capa" (keydown.escape)="!guardandoEdicion() && cerrarModalEdicion()">

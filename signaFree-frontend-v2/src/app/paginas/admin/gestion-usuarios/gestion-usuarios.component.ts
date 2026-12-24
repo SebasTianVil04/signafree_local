@@ -24,6 +24,14 @@ const STALE_USUARIOS = 30 * 1000;
 const STALE_ROLES = 60 * 1000;
 const STALE_PERMISOS_CATALOGO = 5 * 60 * 1000;
 const STALE_ESTADISTICAS_MODAL = 60 * 1000;
+const POR_PAGINA_EXPORTACION = 100;
+
+interface ConsultaUsuarios {
+  pagina: number;
+  porPagina: number;
+  q: string;
+  activo?: boolean;
+}
 
 @Component({
   selector: 'app-gestion-usuarios',
@@ -43,6 +51,8 @@ export class GestionUsuariosComponent implements OnInit {
   filtroEstado: string = 'todos';
   paginaActual: number = 1;
   usuariosPorPagina: number = 10;
+  total: number = 0;
+  totalPaginas: number = 1;
   usuarioSeleccionado: Usuario | null = null;
 
   estadisticasGenerales: EstadisticasGenerales | null = null;
@@ -68,13 +78,28 @@ export class GestionUsuariosComponent implements OnInit {
 
   Math = Math;
 
+  private readonly consulta = signal<ConsultaUsuarios>({
+    pagina: 1,
+    porPagina: 10,
+    q: '',
+    activo: undefined
+  });
+
   private queryClient = injectQueryClient();
 
-  private usuariosQuery = injectQuery(() => ({
-    queryKey: QK_USUARIOS,
-    queryFn: () => firstValueFrom(this.adminService.listarUsuarios()),
-    staleTime: STALE_USUARIOS
-  }));
+  private usuariosQuery = injectQuery(() => {
+    const consulta = this.consulta();
+    return {
+      queryKey: [...QK_USUARIOS, consulta],
+      queryFn: () => firstValueFrom(this.adminService.listarUsuarios({
+        q: consulta.q,
+        activo: consulta.activo,
+        pagina: consulta.pagina,
+        por_pagina: consulta.porPagina
+      })),
+      staleTime: STALE_USUARIOS
+    };
+  });
 
   private rolesQuery = injectQuery(() => ({
     queryKey: QK_ROLES,
@@ -193,11 +218,14 @@ export class GestionUsuariosComponent implements OnInit {
     private estadisticasService: EstadisticasService
   ) {
     effect(() => {
-      const response = this.usuariosQuery.data() as any;
+      const response = this.usuariosQuery.data();
       if (response) {
-        const listaCompleta: Usuario[] = response.datos || response || [];
-        this.usuarios = listaCompleta.filter(u => !u.es_admin);
-        this.aplicarFiltros();
+        this.usuarios = (response.datos || []).filter(u => !u.es_admin);
+        this.usuariosFiltrados = this.usuarios;
+        this.paginaActual = response.pagina;
+        this.usuariosPorPagina = response.por_pagina;
+        this.total = response.total;
+        this.totalPaginas = response.total_paginas;
         this.refrescarVista();
       }
     });
@@ -433,55 +461,83 @@ Esta acción NO se puede deshacer. ¿Continuar?`,
     this.aplicarFiltros();
   }
 
+  /** Los filtros se aplican en el servidor: cualquier cambio vuelve a la página 1. */
   aplicarFiltros(): void {
-    let filtrados = [...this.usuarios];
-
-    if (this.filtroTexto) {
-      const texto = this.filtroTexto.toLowerCase();
-      filtrados = filtrados.filter(u =>
-        u.nombre_usuario?.toLowerCase().includes(texto) ||
-        u.email.toLowerCase().includes(texto)
-      );
-    }
-
-    if (this.filtroEstado === 'activos') {
-      filtrados = filtrados.filter(u => u.activo);
-    } else if (this.filtroEstado === 'inactivos') {
-      filtrados = filtrados.filter(u => !u.activo);
-    }
-
-    this.usuariosFiltrados = filtrados;
     this.paginaActual = 1;
+    this.consulta.update(c => ({
+      ...c,
+      pagina: 1,
+      q: (this.filtroTexto ?? '').trim(),
+      activo: this.activoSegunFiltro()
+    }));
+  }
+
+  private activoSegunFiltro(): boolean | undefined {
+    if (this.filtroEstado === 'activos') return true;
+    if (this.filtroEstado === 'inactivos') return false;
+    return undefined;
   }
 
   get usuariosPaginados(): Usuario[] {
-    const inicio = (this.paginaActual - 1) * this.usuariosPorPagina;
-    const fin = inicio + this.usuariosPorPagina;
-    return this.usuariosFiltrados.slice(inicio, fin);
-  }
-
-  get totalPaginas(): number {
-    return Math.ceil(this.usuariosFiltrados.length / this.usuariosPorPagina);
+    return this.usuariosFiltrados;
   }
 
   cambiarPagina(pagina: number): void {
-    if (pagina >= 1 && pagina <= this.totalPaginas) {
+    if (pagina >= 1 && pagina <= this.totalPaginas && pagina !== this.paginaActual) {
       this.paginaActual = pagina;
+      this.consulta.update(c => ({ ...c, pagina }));
     }
+  }
+
+  cambiarPorPagina(porPagina: number): void {
+    this.usuariosPorPagina = porPagina;
+    this.paginaActual = 1;
+    this.consulta.update(c => ({ ...c, porPagina, pagina: 1 }));
+  }
+
+  /** Obtiene todas las páginas con los filtros actuales para exportar el listado completo. */
+  private async obtenerUsuariosParaExportar(): Promise<Usuario[]> {
+    const consulta = this.consulta();
+    const todos: Usuario[] = [];
+    let pagina = 1;
+    let paginasTotales = 1;
+
+    do {
+      const respuesta = await firstValueFrom(this.adminService.listarUsuarios({
+        q: consulta.q,
+        activo: consulta.activo,
+        pagina,
+        por_pagina: POR_PAGINA_EXPORTACION
+      }));
+      todos.push(...(respuesta.datos || []).filter(u => !u.es_admin));
+      paginasTotales = respuesta.total_paginas;
+      pagina++;
+    } while (pagina <= paginasTotales);
+
+    return todos;
   }
 
   obtenerColorPopularidad(popularidad: string): string {
     return this.estadisticasService.obtenerColorPopularidad(popularidad);
   }
 
-  exportarExcel(): void {
-    if (this.usuariosFiltrados.length === 0) {
+  async exportarExcel(): Promise<void> {
+    let usuarios: Usuario[];
+    try {
+      usuarios = await this.obtenerUsuariosParaExportar();
+    } catch (error) {
+      console.error('Error al obtener usuarios para exportar:', error);
+      this.alertas.error('No se pudieron obtener los usuarios para exportar');
+      return;
+    }
+
+    if (usuarios.length === 0) {
       this.alertas.advertencia('No hay usuarios para exportar');
       return;
     }
 
     try {
-      const datosExportar = this.usuariosFiltrados.map(usuario => ({
+      const datosExportar = usuarios.map(usuario => ({
         'ID': usuario.id,
         'Nombre de Usuario': usuario.nombre_usuario || '',
         'Email': usuario.email,
@@ -519,8 +575,17 @@ Esta acción NO se puede deshacer. ¿Continuar?`,
     }
   }
 
-  exportarPDF(): void {
-    if (this.usuariosFiltrados.length === 0) {
+  async exportarPDF(): Promise<void> {
+    let usuarios: Usuario[];
+    try {
+      usuarios = await this.obtenerUsuariosParaExportar();
+    } catch (error) {
+      console.error('Error al obtener usuarios para exportar:', error);
+      this.alertas.error('No se pudieron obtener los usuarios para exportar');
+      return;
+    }
+
+    if (usuarios.length === 0) {
       this.alertas.advertencia('No hay usuarios para exportar');
       return;
     }
@@ -533,9 +598,9 @@ Esta acción NO se puede deshacer. ¿Continuar?`,
 
       doc.setFontSize(11);
       doc.text(`Fecha de generación: ${this.obtenerFechaHoraActual()}`, 14, 23);
-      doc.text(`Total de usuarios: ${this.usuariosFiltrados.length}`, 14, 29);
+      doc.text(`Total de usuarios: ${usuarios.length}`, 14, 29);
 
-      const datosTabla = this.usuariosFiltrados.map(usuario => [
+      const datosTabla = usuarios.map(usuario => [
         usuario.id.toString(),
         usuario.nombre_usuario || '',
         usuario.email,
@@ -574,8 +639,8 @@ Esta acción NO se puede deshacer. ¿Continuar?`,
       const finalY = (doc as any).lastAutoTable.finalY || 35;
       doc.setFontSize(10);
 
-      const activos = this.usuariosFiltrados.filter(u => u.activo).length;
-      const inactivos = this.usuariosFiltrados.filter(u => !u.activo).length;
+      const activos = usuarios.filter(u => u.activo).length;
+      const inactivos = usuarios.filter(u => !u.activo).length;
 
       doc.text(`Usuarios activos: ${activos}`, 14, finalY + 10);
       doc.text(`Usuarios inactivos: ${inactivos}`, 14, finalY + 16);

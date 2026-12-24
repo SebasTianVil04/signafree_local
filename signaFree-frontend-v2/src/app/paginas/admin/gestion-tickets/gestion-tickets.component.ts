@@ -1,6 +1,5 @@
-import { DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, Validators } from '@angular/forms';
 
 import {
   ESTADOS,
@@ -23,8 +22,7 @@ import { AlertasService } from '../../../servicios/alertas.service';
 
 @Component({
   selector: 'app-gestion-tickets',
-  standalone: true,
-  imports: [ReactiveFormsModule, DatePipe],
+  standalone: false,
   templateUrl: './gestion-tickets.component.html',
   styleUrl: './gestion-tickets.component.scss',
 })
@@ -40,6 +38,10 @@ export class GestionTickets implements OnInit {
   prioridades = PRIORIDADES;
 
   tickets = signal<TicketResumen[]>([]);
+  pagina = signal(1);
+  porPagina = signal(10);
+  total = signal(0);
+  totalPaginas = signal(1);
   detalle = signal<TicketDetalle | null>(null);
   cargando = signal(false);
   error = signal('');
@@ -119,9 +121,17 @@ export class GestionTickets implements OnInit {
   cargar(): void {
     this.cargando.set(true);
     this.error.set('');
-    this.api.listarAdmin(this.filtros.getRawValue()).subscribe({
-      next: (lista) => {
-        this.tickets.set(lista);
+    this.api.listarAdmin({
+      ...this.filtros.getRawValue(),
+      pagina: this.pagina(),
+      por_pagina: this.porPagina(),
+    }).subscribe({
+      next: (respuesta) => {
+        this.tickets.set(respuesta.datos);
+        this.total.set(respuesta.total);
+        this.totalPaginas.set(respuesta.total_paginas);
+        this.pagina.set(respuesta.pagina);
+        this.porPagina.set(respuesta.por_pagina);
         this.cargando.set(false);
       },
       error: (err) => {
@@ -131,8 +141,26 @@ export class GestionTickets implements OnInit {
     });
   }
 
+  /** Búsqueda desde el formulario de filtros: siempre vuelve a la página 1. */
+  buscar(): void {
+    this.pagina.set(1);
+    this.cargar();
+  }
+
+  cambiarPagina(pagina: number): void {
+    this.pagina.set(pagina);
+    this.cargar();
+  }
+
+  cambiarPorPagina(porPagina: number): void {
+    this.porPagina.set(porPagina);
+    this.pagina.set(1);
+    this.cargar();
+  }
+
   limpiarFiltros(): void {
     this.filtros.reset({ estado: '', servicio: '', tipo: '', q: '' });
+    this.pagina.set(1);
     this.cargar();
   }
 

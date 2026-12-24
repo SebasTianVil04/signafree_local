@@ -1,0 +1,42 @@
+<nav class="paginador" aria-label="Paginación">
+  <p class="paginador__resumen" aria-live="polite">
+    <span *ngIf="total > 0; else sinResultados">
+      Mostrando <strong>{{ desde }}–{{ hasta }}</strong> de <strong>{{ total }}</strong>
+    </span>
+    <ng-template #sinResultados>Sin resultados</ng-template>
+  </p>
+
+  <div class="paginador__controles">
+    <button type="button" class="sz-btn sz-btn--secundario sz-btn--pequeno paginador__boton"
+      [disabled]="!puedeAnterior" (click)="irA(pagina - 1)" aria-label="Ir a la página anterior">
+      <i class="bi bi-chevron-left" aria-hidden="true"></i>
+      <span>Anterior</span>
+    </button>
+
+    <ul class="paginador__numeros">
+      <li *ngFor="let elemento of elementos">
+        <span *ngIf="elemento === 'puntos'" class="paginador__puntos" aria-hidden="true">…</span>
+        <button *ngIf="elemento !== 'puntos'" type="button" class="paginador__numero"
+          [class.paginador__numero--activo]="elemento === pagina"
+          [attr.aria-current]="elemento === pagina ? 'page' : null"
+          [attr.aria-label]="'Página ' + elemento"
+          [disabled]="deshabilitado"
+          (click)="irA(+elemento)">{{ elemento }}</button>
+      </li>
+    </ul>
+
+    <button type="button" class="sz-btn sz-btn--secundario sz-btn--pequeno paginador__boton"
+      [disabled]="!puedeSiguiente" (click)="irA(pagina + 1)" aria-label="Ir a la página siguiente">
+      <span>Siguiente</span>
+      <i class="bi bi-chevron-right" aria-hidden="true"></i>
+    </button>
+  </div>
+
+  <div class="paginador__tamano">
+    <label class="paginador__etiqueta" [attr.for]="idSelect">Por página</label>
+    <select class="paginador__select" [id]="idSelect" [disabled]="deshabilitado"
+      (change)="cambiarPorPagina($event)">
+      <option *ngFor="let opcion of opciones" [value]="opcion" [selected]="opcion === porPagina">{{ opcion }}</option>
+    </select>
+  </div>
+</nav>

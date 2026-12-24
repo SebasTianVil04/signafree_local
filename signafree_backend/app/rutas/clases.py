@@ -4,8 +4,11 @@ import shutil
 import logging
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from typing import Optional
+
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from pydantic import ValidationError
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from ..dependencias.permisos import requiere_permiso
@@ -16,6 +19,13 @@ from ..modelos.leccion import Leccion
 from ..modelos.usuario import Usuario
 from ..utilidades import archivos_firmados as firmas
 from ..utilidades.base_datos import obtener_bd
+from ..utilidades.paginacion import (
+    POR_PAGINA_DEFECTO,
+    POR_PAGINA_MAXIMO,
+    aplicar_paginacion,
+    paginacion_solicitada,
+    respuesta_paginada,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -137,30 +147,63 @@ def crear_clase(
 @router.get("/leccion/{leccion_id}", response_model=RespuestaLista)
 def obtener_clases_por_leccion(
     leccion_id: int,
+    busqueda: Optional[str] = Query(None, max_length=100),
+    activa: Optional[bool] = None,
+    pagina: Optional[int] = Query(None, ge=1),
+    por_pagina: Optional[int] = Query(None, ge=1, le=POR_PAGINA_MAXIMO),
     db: Session = Depends(obtener_bd),
     usuario_actual: Usuario = Depends(requiere_permiso("clases.ver")),
 ):
+    """Lista clases de una lección. Sin `pagina`/`por_pagina` devuelve la lista completa (uso de la sección de usuario)."""
     if not db.query(Leccion.id).filter(Leccion.id == leccion_id).first():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Lección no encontrada")
 
     query = db.query(Clase).filter(Clase.leccion_id == leccion_id)
     if not usuario_actual.es_admin:
         query = query.filter(Clase.activa.is_(True))
+    elif activa is not None:
+        query = query.filter(Clase.activa.is_(activa))
 
+    if busqueda and busqueda.strip():
+        patron = f"%{busqueda.strip().replace('%', '').replace('_', '')}%"
+        query = query.filter(or_(Clase.titulo.ilike(patron), Clase.descripcion.ilike(patron)))
+
+    query = query.order_by(Clase.orden, Clase.id)
+
+    if not paginacion_solicitada(pagina, por_pagina):
+        datos = []
+        for clase in query.all():
+            try:
+                datos.append(_serializar(clase))
+            except ValidationError:
+                logger.warning("Clase %s omitida: no cumple el esquema de respuesta", clase.id, exc_info=True)
+
+        return RespuestaLista(
+            exito=True,
+            mensaje=f"Se encontraron {len(datos)} clases",
+            datos=datos,
+            total=len(datos),
+            pagina=1,
+            por_pagina=len(datos),
+            total_paginas=1,
+        )
+
+    pagina = pagina or 1
+    por_pagina = por_pagina or POR_PAGINA_DEFECTO
+    total = query.count()
     datos = []
-    for clase in query.order_by(Clase.orden).all():
+    for clase in aplicar_paginacion(query, pagina, por_pagina).all():
         try:
             datos.append(_serializar(clase))
         except ValidationError:
             logger.warning("Clase %s omitida: no cumple el esquema de respuesta", clase.id, exc_info=True)
 
-    return RespuestaLista(
-        exito=True,
-        mensaje=f"Se encontraron {len(datos)} clases",
+    return respuesta_paginada(
+        mensaje=f"Se encontraron {total} clases",
         datos=datos,
-        total=len(datos),
-        pagina=1,
-        por_pagina=len(datos),
+        total=total,
+        pagina=pagina,
+        por_pagina=por_pagina,
     )
 
 

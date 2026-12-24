@@ -3,7 +3,7 @@
         <h1>Gestión de tickets</h1>
     </header>
 
-    <form class="filtros" [formGroup]="filtros" (ngSubmit)="cargar()">
+    <form class="filtros" [formGroup]="filtros" (ngSubmit)="buscar()">
         <div class="sz-campo">
             <label for="filtro-estado" class="sr-only">Estado</label>
             <select class="sz-campo__input" id="filtro-estado" formControlName="estado" aria-label="Estado">
@@ -116,6 +116,14 @@
                     }
                 </tbody>
             </table>
+            <app-paginador
+                [pagina]="pagina()"
+                [porPagina]="porPagina()"
+                [total]="total()"
+                [totalPaginas]="totalPaginas()"
+                (paginaCambiada)="cambiarPagina($event)"
+                (porPaginaCambiado)="cambiarPorPagina($event)">
+            </app-paginador>
         </div>
 
         <article class="panel" aria-live="polite">

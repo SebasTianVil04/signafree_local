@@ -1,0 +1,121 @@
+:host {
+  display: block;
+}
+
+.paginador {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding: 12px 16px;
+  background: var(--sz-superficie);
+  border-top: 1px solid var(--sz-borde);
+  color: var(--sz-texto-2);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.paginador__resumen {
+  margin: 0;
+  color: var(--sz-texto-2);
+
+  strong {
+    color: var(--sz-tinta);
+    font-weight: 600;
+  }
+}
+
+.paginador__controles {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.paginador__boton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.paginador__numeros {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.paginador__numero {
+  min-width: 34px;
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--sz-radio-sm);
+  background: transparent;
+  color: var(--sz-primario);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--sz-primario-suave);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--sz-primario-suave);
+    outline-offset: 2px;
+  }
+
+  &--activo,
+  &--activo:hover:not(:disabled) {
+    background: var(--sz-primario);
+    border-color: var(--sz-primario);
+    color: #ffffff;
+  }
+}
+
+.paginador__puntos {
+  display: inline-block;
+  min-width: 26px;
+  text-align: center;
+  color: var(--sz-texto-3);
+}
+
+.paginador__tamano {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.paginador__etiqueta {
+  font-weight: 600;
+  color: var(--sz-texto);
+}
+
+.paginador__select {
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--sz-borde-fuerte);
+  border-radius: var(--sz-radio-sm);
+  background: var(--sz-superficie);
+  color: var(--sz-texto);
+  font: inherit;
+
+  &:focus-visible {
+    outline: 3px solid var(--sz-primario-suave);
+    outline-offset: 2px;
+  }
+}

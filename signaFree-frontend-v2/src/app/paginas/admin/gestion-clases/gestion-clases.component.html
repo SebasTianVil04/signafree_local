@@ -70,7 +70,7 @@
 
       <p class="info-resultados" role="status">
         <i class="bi bi-collection" aria-hidden="true"></i>
-        <strong>{{ clasesFiltradas.length }}</strong> clases
+        <strong>{{ total }}</strong> clases
       </p>
     </div>
   </section>
@@ -220,6 +220,14 @@
         </tbody>
       </table>
     </div>
+    <app-paginador
+      [pagina]="pagina"
+      [porPagina]="porPagina"
+      [total]="total"
+      [totalPaginas]="totalPaginas"
+      (paginaCambiada)="cambiarPagina($event)"
+      (porPaginaCambiado)="cambiarPorPagina($event)">
+    </app-paginador>
   </div>
 
   <div *ngIf="mostrarModal" class="modal-capa" (keydown.escape)="cerrarModal()">
