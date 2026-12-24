@@ -1,4 +1,5 @@
 import { Component } from '@angular/core';
+import { Router } from '@angular/router';
 
 @Component({
   selector: 'app-layout-admin',
@@ -8,6 +9,13 @@ import { Component } from '@angular/core';
 })
 export class LayoutAdminComponent {
   menuAbierto = false;
+
+  constructor(private router: Router) {}
+
+  enSeccion(rutas: string[]): boolean {
+    const url = this.router.url.split('?')[0].split('#')[0];
+    return rutas.some(ruta => url === ruta || url.startsWith(ruta + '/'));
+  }
 
   alternarMenu(): void {
     this.menuAbierto = !this.menuAbierto;
