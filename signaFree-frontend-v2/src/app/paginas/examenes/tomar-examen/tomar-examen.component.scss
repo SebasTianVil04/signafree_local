@@ -44,29 +44,29 @@
 }
 
 :host {
-  --c-bg-start: #0b1f3a;
-  --c-bg-end: #1e3a8a;
-  --c-bg: #eef2f7;
+  --c-bg-start: #0f172a;
+  --c-bg-end: #1e40af;
+  --c-bg: #f5f7fb;
   --c-surface: #ffffff;
   --c-surface-alt: #f1f5f9;
   --c-text: #0f172a;
   --c-muted: #475569;
   --c-border: #64748b;
-  --c-line: #cbd5e1;
+  --c-line: #e2e8f0;
   --c-track: #e2e8f0;
-  --c-navy: #1e3a8a;
+  --c-navy: #0f172a;
   --c-primary: #1d4ed8;
   --c-primary-hover: #1e40af;
-  --c-accent: #0072b2;
-  --c-ok: #00775a;
-  --c-ok-bg: #e6f4f0;
-  --c-ok-text: #00362a;
-  --c-error: #b42318;
-  --c-error-bg: #fef3f2;
-  --c-error-text: #7a1a12;
-  --c-warn: #8a5a00;
-  --c-warn-bg: #fff7e0;
-  --c-warn-text: #5c3a00;
+  --c-accent: #0d9488;
+  --c-ok: #047857;
+  --c-ok-bg: #d1fae5;
+  --c-ok-text: #065f46;
+  --c-error: #b91c1c;
+  --c-error-bg: #fee2e2;
+  --c-error-text: #991b1b;
+  --c-warn: #b45309;
+  --c-warn-bg: #fef3c7;
+  --c-warn-text: #92400e;
   --c-focus-ring: rgba(29, 78, 216, 0.3);
 
   display: block;
