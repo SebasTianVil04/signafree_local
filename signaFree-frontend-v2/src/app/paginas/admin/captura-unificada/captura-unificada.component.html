@@ -1,6 +1,6 @@
 <main class="captura-container">
 
-  <header class="encabezado">
+  <header class="sz-encabezado-pagina">
     <h1>
       <i class="bi bi-camera-video-fill" aria-hidden="true"></i>
       <span>Captura de datos</span>
@@ -49,7 +49,7 @@
         <p>Cargando categorías...</p>
       </div>
 
-      <div *ngIf="!cargandoCategorias && categorias.length === 0" class="aviso aviso-warn" role="status">
+      <div *ngIf="!cargandoCategorias && categorias.length === 0" class="sz-alerta sz-alerta--alerta" role="status">
         <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
         <span>No hay categorías disponibles. Por favor, crea una categoría primero.</span>
       </div>
@@ -324,7 +324,7 @@
               </button>
             </div>
 
-            <div *ngIf="!cargandoSenas && senasDisponibles.length === 0" class="aviso aviso-warn" role="status">
+            <div *ngIf="!cargandoSenas && senasDisponibles.length === 0" class="sz-alerta sz-alerta--alerta" role="status">
               <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
               <span>No hay señas disponibles para esta categoría</span>
             </div>

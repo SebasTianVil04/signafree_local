@@ -1,9 +1,10 @@
-import { Component, OnInit, inject, ChangeDetectorRef, NgZone } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, ChangeDetectorRef, NgZone } from '@angular/core';
 import { HttpErrorResponse, HttpEventType } from '@angular/common/http';
 import { ActivatedRoute, Router } from '@angular/router';
 import { LeccionesService } from '../../../servicios/lecciones.service';
 import { Clase, ClaseActualizar, ClaseCrear, ClasesService } from '../../../servicios/clase.service';
 import { AlertasService } from '../../../servicios/alertas.service';
+import { Subscription } from 'rxjs';
 
 const EXTENSIONES_VIDEO_PERMITIDAS = ['mp4', 'webm'];
 const TAMANO_MAXIMO_VIDEO = 300 * 1024 * 1024;
@@ -14,7 +15,7 @@ const TAMANO_MAXIMO_VIDEO = 300 * 1024 * 1024;
   styleUrls: ['./gestion-clases.component.scss'],
   standalone: false
 })
-export class GestionClasesComponent implements OnInit {
+export class GestionClasesComponent implements OnInit, OnDestroy {
   private readonly ngZone = inject(NgZone);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly alertas = inject(AlertasService);
@@ -24,6 +25,12 @@ export class GestionClasesComponent implements OnInit {
   clasesFiltradas: Clase[] = [];
   cargando = false;
   error: string = '';
+
+  pagina = 1;
+  porPagina = 10;
+  total = 0;
+  totalPaginas = 1;
+  private suscripcionClases?: Subscription;
 
   mostrarModal = false;
   modoEdicion = false;
@@ -79,10 +86,15 @@ export class GestionClasesComponent implements OnInit {
       this.leccionId = +params['leccionId'];
       if (this.leccionId) {
         this.formulario.leccion_id = this.leccionId;
+        this.pagina = 1;
         this.cargarLeccion();
         this.cargarClases();
       }
     });
+  }
+
+  ngOnDestroy(): void {
+    this.suscripcionClases?.unsubscribe();
   }
 
   cargarLeccion(): void {
@@ -105,41 +117,61 @@ export class GestionClasesComponent implements OnInit {
     this.cargando = true;
     this.error = '';
 
-    this.clasesService.obtenerClasesDeLeccion(this.leccionId).subscribe({
+    // Cada carga reemplaza a la anterior para que una respuesta lenta no pise a una más reciente.
+    this.suscripcionClases?.unsubscribe();
+    this.suscripcionClases = this.clasesService.obtenerClasesDeLeccion(this.leccionId, {
+      busqueda: this.filtros.busqueda,
+      activa: this.filtros.activa,
+      pagina: this.pagina,
+      por_pagina: this.porPagina
+    }).subscribe({
       next: (response) => {
           this.refrescarVista();
         this.cargando = false;
         if (response.exito && response.datos) {
-          this.clases = response.datos.sort((a, b) => a.orden - b.orden);
-          this.aplicarFiltros();
+          this.clases = response.datos;
+          this.clasesFiltradas = response.datos;
+          this.pagina = response.pagina;
+          this.porPagina = response.por_pagina;
+          this.total = response.total;
+          this.totalPaginas = response.total_paginas ?? 1;
         } else {
           this.error = response.mensaje || 'Error al cargar clases';
-          this.clases = [];
-          this.clasesFiltradas = [];
+          this.limpiarListado();
         }
       },
       error: (err) => {
           this.refrescarVista();
         this.cargando = false;
         this.error = err.error?.detail || err.error?.mensaje || 'Error al cargar clases';
-        this.clases = [];
-        this.clasesFiltradas = [];
+        this.limpiarListado();
         console.error('Error:', err);
       }
     });
   }
 
+  private limpiarListado(): void {
+    this.clases = [];
+    this.clasesFiltradas = [];
+    this.total = 0;
+    this.totalPaginas = 1;
+  }
+
+  /** Los filtros se aplican en el servidor: cualquier cambio vuelve a la página 1. */
   aplicarFiltros(): void {
-    this.clasesFiltradas = this.clases.filter(clase => {
-      const cumpleBusqueda = !this.filtros.busqueda ||
-        clase.titulo.toLowerCase().includes(this.filtros.busqueda.toLowerCase()) ||
-        (clase.descripcion && clase.descripcion.toLowerCase().includes(this.filtros.busqueda.toLowerCase()));
+    this.pagina = 1;
+    this.cargarClases();
+  }
 
-      const cumpleActiva = this.filtros.activa === undefined ||
-        clase.activa === this.filtros.activa;
+  cambiarPagina(pagina: number): void {
+    this.pagina = pagina;
+    this.cargarClases();
+  }
 
-      return cumpleBusqueda && cumpleActiva;
-    });
+  cambiarPorPagina(porPagina: number): void {
+    this.porPagina = porPagina;
+    this.pagina = 1;
+    this.cargarClases();
   }
 
   limpiarFiltros(): void {
@@ -190,7 +222,7 @@ export class GestionClasesComponent implements OnInit {
       video_id: '',
       imagen_referencia: '',
       gif_demostracion: '',
-      orden: this.clases.length + 1,
+      orden: this.total + 1,
       duracion_estimada: 10,
       tips: '',
       errores_comunes: '',

@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, NgZone, OnInit, effect, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, NgZone, OnInit, effect, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { injectQuery, injectQueryClient } from '@tanstack/angular-query-experimental';
 import { firstValueFrom } from 'rxjs';
@@ -7,10 +7,21 @@ import { Leccion, CategoriaDB } from '../../../modelos/leccion.model';
 import { AlertasService } from '../../../servicios/alertas.service';
 
 const QK_CATEGORIAS = ['categoriasLecciones'] as const;
+/** Prefijo de la lista paginada de la tabla (la clave completa incluye la consulta). */
 const QK_LECCIONES = ['lecciones'] as const;
+/** Lista completa, usada solo por el selector de lección previa. */
+const QK_LECCIONES_TODAS = ['leccionesTodas'] as const;
 
 const STALE_CATEGORIAS = 5 * 60 * 1000;
 const STALE_LECCIONES = 30 * 1000;
+
+interface ConsultaLecciones {
+  pagina: number;
+  porPagina: number;
+  busqueda: string;
+  categoriaId?: number;
+  nivel?: number;
+}
 
 @Component({
   selector: 'app-gestion-lecciones',
@@ -24,8 +35,14 @@ export class GestionLeccionesComponent implements OnInit {
   private readonly ngZone = inject(NgZone);
   lecciones: Leccion[] = [];
   leccionesFiltradas: Leccion[] = [];
+  todasLasLecciones: Leccion[] = [];
   categorias: CategoriaDB[] = [];
   leccionesParaSelect: Leccion[] = [];
+
+  pagina = 1;
+  porPagina = 10;
+  total = 0;
+  totalPaginas = 1;
 
   error: string | null = null;
   mostrarModal = false;
@@ -51,6 +68,14 @@ export class GestionLeccionesComponent implements OnInit {
     bloqueada: false
   };
 
+  private readonly consulta = signal<ConsultaLecciones>({
+    pagina: 1,
+    porPagina: 10,
+    busqueda: '',
+    categoriaId: undefined,
+    nivel: undefined
+  });
+
   private queryClient = injectQueryClient();
 
   private categoriasQuery = injectQuery(() => ({
@@ -59,8 +84,23 @@ export class GestionLeccionesComponent implements OnInit {
     staleTime: STALE_CATEGORIAS
   }));
 
-  private leccionesQuery = injectQuery(() => ({
-    queryKey: QK_LECCIONES,
+  private leccionesQuery = injectQuery(() => {
+    const consulta = this.consulta();
+    return {
+      queryKey: [...QK_LECCIONES, consulta],
+      queryFn: () => firstValueFrom(this.leccionesService.obtenerLecciones({
+        categoria: consulta.categoriaId,
+        busqueda: consulta.busqueda,
+        nivel: consulta.nivel,
+        pagina: consulta.pagina,
+        por_pagina: consulta.porPagina
+      })),
+      staleTime: STALE_LECCIONES
+    };
+  });
+
+  private todasLeccionesQuery = injectQuery(() => ({
+    queryKey: QK_LECCIONES_TODAS,
     queryFn: () => firstValueFrom(this.leccionesService.obtenerLecciones()),
     staleTime: STALE_LECCIONES
   }));
@@ -89,8 +129,20 @@ export class GestionLeccionesComponent implements OnInit {
       const respuesta = this.leccionesQuery.data();
       if (respuesta?.exito && respuesta.datos) {
         this.lecciones = respuesta.datos;
+        this.leccionesFiltradas = respuesta.datos;
+        this.pagina = respuesta.pagina;
+        this.porPagina = respuesta.por_pagina;
+        this.total = respuesta.total;
+        this.totalPaginas = respuesta.total_paginas;
+        this.refrescarVista();
+      }
+    });
+
+    effect(() => {
+      const respuesta = this.todasLeccionesQuery.data();
+      if (respuesta?.exito && respuesta.datos) {
+        this.todasLasLecciones = respuesta.datos;
         this.prepararLeccionesParaSelect();
-        this.aplicarFiltros();
         this.refrescarVista();
       }
     });
@@ -117,30 +169,41 @@ export class GestionLeccionesComponent implements OnInit {
 
   cargarLecciones(): void {
     this.error = null;
+    this.invalidarLecciones();
+  }
+
+  private invalidarLecciones(): void {
     this.queryClient.invalidateQueries({ queryKey: QK_LECCIONES });
+    this.queryClient.invalidateQueries({ queryKey: QK_LECCIONES_TODAS });
   }
 
   prepararLeccionesParaSelect(): void {
-    this.leccionesParaSelect = this.lecciones
+    this.leccionesParaSelect = this.todasLasLecciones
       .filter(l => l.activa)
       .sort((a, b) => a.orden - b.orden);
   }
 
+  /** Los filtros se aplican en el servidor: cualquier cambio vuelve a la página 1. */
   aplicarFiltros(): void {
-    this.leccionesFiltradas = this.lecciones.filter(leccion => {
-      const cumpleBusqueda = !this.filtros.busqueda ||
-        leccion.titulo.toLowerCase().includes(this.filtros.busqueda.toLowerCase()) ||
-        leccion.sena.toLowerCase().includes(this.filtros.busqueda.toLowerCase()) ||
-        (leccion.descripcion && leccion.descripcion.toLowerCase().includes(this.filtros.busqueda.toLowerCase()));
+    this.pagina = 1;
+    this.consulta.update(c => ({
+      ...c,
+      pagina: 1,
+      busqueda: this.filtros.busqueda ?? '',
+      categoriaId: this.filtros.categoria_id,
+      nivel: this.filtros.nivel
+    }));
+  }
 
-      const cumpleCategoria = !this.filtros.categoria_id ||
-        leccion.categoria_id === this.filtros.categoria_id;
+  cambiarPagina(pagina: number): void {
+    this.pagina = pagina;
+    this.consulta.update(c => ({ ...c, pagina }));
+  }
 
-      const cumpleNivel = !this.filtros.nivel ||
-        leccion.nivel_dificultad === this.filtros.nivel;
-
-      return cumpleBusqueda && cumpleCategoria && cumpleNivel;
-    });
+  cambiarPorPagina(porPagina: number): void {
+    this.porPagina = porPagina;
+    this.pagina = 1;
+    this.consulta.update(c => ({ ...c, porPagina, pagina: 1 }));
   }
 
   limpiarFiltros(): void {
@@ -160,7 +223,7 @@ export class GestionLeccionesComponent implements OnInit {
       descripcion: '',
       sena: '',
       nivel_dificultad: 1,
-      orden: this.lecciones.length + 1,
+      orden: this.todasLasLecciones.length + 1,
       leccion_previa_id: null,
       puntos_base: 10,
       puntos_perfecto: 20,
@@ -195,7 +258,7 @@ export class GestionLeccionesComponent implements OnInit {
         next: (response) => {
           if (response.exito) {
             this.alertas.exito('Lección actualizada exitosamente');
-            this.queryClient.invalidateQueries({ queryKey: QK_LECCIONES });
+            this.invalidarLecciones();
             this.cerrarModal();
           } else {
             this.error = response.mensaje || 'Error al actualizar la lección';
@@ -211,7 +274,7 @@ export class GestionLeccionesComponent implements OnInit {
         next: (response) => {
           if (response.exito) {
             this.alertas.exito('Lección creada exitosamente');
-            this.queryClient.invalidateQueries({ queryKey: QK_LECCIONES });
+            this.invalidarLecciones();
             this.cerrarModal();
           } else {
             this.error = response.mensaje || 'Error al crear la lección';
@@ -282,7 +345,7 @@ export class GestionLeccionesComponent implements OnInit {
       next: (response) => {
         if (response.exito) {
           this.alertas.exito(`Lección ${accion}ada exitosamente`);
-          this.queryClient.invalidateQueries({ queryKey: QK_LECCIONES });
+          this.invalidarLecciones();
         } else {
           this.alertas.error(`Error al ${accion} la lección`);
         }
@@ -307,7 +370,7 @@ export class GestionLeccionesComponent implements OnInit {
       next: (response) => {
         if (response.exito) {
           this.alertas.exito('Lección eliminada exitosamente');
-          this.queryClient.invalidateQueries({ queryKey: QK_LECCIONES });
+          this.invalidarLecciones();
         } else {
           this.alertas.error(response.mensaje || 'Error al eliminar la lección');
         }

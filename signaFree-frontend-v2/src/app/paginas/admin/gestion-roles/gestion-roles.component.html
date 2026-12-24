@@ -1,10 +1,10 @@
-<main class="pagina">
-    <header class="encabezado">
+<main class="sz-pagina sz-contenido">
+    <header class="sz-encabezado-pagina">
         <h1>
             <i class="bi bi-shield-lock-fill" aria-hidden="true"></i>
             <span>Gestión de roles y permisos</span>
         </h1>
-        <button type="button" class="boton boton--primario" (click)="abrirModalNuevo()">
+        <button type="button" class="sz-btn sz-btn--primario" (click)="abrirModalNuevo()">
             <i class="bi bi-plus-circle" aria-hidden="true"></i>
             <span>Nuevo rol</span>
         </button>
@@ -113,30 +113,30 @@
             <div class="modal-cuerpo">
                 <form (ngSubmit)="guardar()" novalidate>
                     <div class="rejilla-doble">
-                        <div class="campo-grupo">
-                            <label class="etiqueta" for="rol-codigo">Código</label>
-                            <input id="rol-codigo" type="text" class="campo" [(ngModel)]="formRol.codigo" name="codigo"
+                        <div class="sz-campo">
+                            <label class="sz-campo__etiqueta" for="rol-codigo">Código</label>
+                            <input id="rol-codigo" type="text" class="sz-campo__input" [(ngModel)]="formRol.codigo" name="codigo"
                                 [disabled]="!!rolEditando() || guardando()">
                         </div>
-                        <div class="campo-grupo">
-                            <label class="etiqueta" for="rol-nombre">Nombre</label>
-                            <input id="rol-nombre" type="text" class="campo" [(ngModel)]="formRol.nombre" name="nombre"
+                        <div class="sz-campo">
+                            <label class="sz-campo__etiqueta" for="rol-nombre">Nombre</label>
+                            <input id="rol-nombre" type="text" class="sz-campo__input" [(ngModel)]="formRol.nombre" name="nombre"
                                 [disabled]="guardando()">
                         </div>
                     </div>
 
-                    <div class="campo-grupo">
-                        <label class="etiqueta" for="rol-descripcion">Descripción</label>
-                        <textarea id="rol-descripcion" class="campo" rows="2" [(ngModel)]="formRol.descripcion"
+                    <div class="sz-campo">
+                        <label class="sz-campo__etiqueta" for="rol-descripcion">Descripción</label>
+                        <textarea id="rol-descripcion" class="sz-campo__input" rows="2" [(ngModel)]="formRol.descripcion"
                             name="descripcion" [disabled]="guardando()"></textarea>
                     </div>
 
                     <div class="permisos-cabecera">
-                        <span class="etiqueta">Permisos</span>
+                        <span class="sz-campo__etiqueta">Permisos</span>
                         <span class="insignia insignia--neutra">{{ permisosSeleccionados().size }} seleccionados</span>
                     </div>
 
-                    <div *ngIf="esRolAdminEditando()" class="aviso aviso--info aviso--sin-margen" role="status">
+                    <div *ngIf="esRolAdminEditando()" class="sz-alerta" role="status">
                         <i class="bi bi-info-circle aviso-icono" aria-hidden="true"></i>
                         <div class="aviso-cuerpo">
                             El rol administrador siempre tiene todos los permisos y no se pueden modificar.
@@ -163,9 +163,9 @@
             </div>
 
             <footer class="modal-pie">
-                <button type="button" class="boton boton--secundario" (click)="cerrarModal()"
+                <button type="button" class="sz-btn sz-btn--secundario" (click)="cerrarModal()"
                     [disabled]="guardando()">Cancelar</button>
-                <button type="button" class="boton boton--primario" (click)="guardar()" [disabled]="guardando()">
+                <button type="button" class="sz-btn sz-btn--primario" (click)="guardar()" [disabled]="guardando()">
                     <span *ngIf="!guardando()" class="boton-contenido">
                         <i class="bi bi-check-lg" aria-hidden="true"></i>
                         <span>Guardar</span>

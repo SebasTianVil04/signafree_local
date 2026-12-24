@@ -1,32 +1,34 @@
-<main class="inicio-container">
-  <section class="inicio-card" aria-labelledby="inicio-titulo">
-    <header class="header-section">
-      <h1 id="inicio-titulo" class="app-title">Bienvenido a SeñaYa</h1>
-      <button type="button" class="btn-logout" (click)="cerrarSesion()">Cerrar sesión</button>
+<main class="sz-pagina">
+  <section class="sz-contenido" aria-labelledby="inicio-titulo">
+    <header class="sz-encabezado-pagina">
+      <h1 id="inicio-titulo">Bienvenido a SeñaYa</h1>
+      <button type="button" class="sz-btn sz-btn--secundario" (click)="cerrarSesion()">Cerrar sesión</button>
     </header>
 
-    <div class="user-info" *ngIf="usuario">
+    <div class="sz-tarjeta user-info" *ngIf="usuario">
       <div class="avatar" aria-hidden="true">{{ iniciales }}</div>
       <div class="user-details">
-        <h2 class="user-name">{{ nombreCompleto }}</h2>
-        <p class="user-email">{{ usuario.email }}</p>
-        <span class="user-badge" [class.admin-badge]="esAdmin">{{ nombreRol }}</span>
+        <h2 class="sz-tarjeta__titulo">{{ nombreCompleto }}</h2>
+        <p class="sz-tarjeta__texto">{{ usuario.email }}</p>
+        <span class="sz-etiqueta user-badge" [class.admin-badge]="esAdmin" [class.sz-etiqueta--alerta]="esAdmin">{{ nombreRol }}</span>
       </div>
     </div>
 
-    <div class="welcome-message" role="status">
-      <h3>Tu cuenta ha sido creada exitosamente</h3>
-      <p>Estás listo para comenzar tu viaje de aprendizaje del Lenguaje de Señas Peruano.</p>
+    <div class="sz-alerta sz-alerta--ok" role="status">
+      <div class="welcome-texto">
+        <h3>Tu cuenta ha sido creada exitosamente</h3>
+        <p>Estás listo para comenzar tu viaje de aprendizaje del Lenguaje de Señas Peruano.</p>
+      </div>
     </div>
 
-    <div class="info-section">
-      <button *ngFor="let tarjeta of tarjetas; trackBy: trackByRuta" type="button" class="info-card"
+    <div class="sz-cuadricula">
+      <button *ngFor="let tarjeta of tarjetas; trackBy: trackByRuta" type="button" class="sz-tarjeta info-card"
         [class.clickable]="esRolUsuario" [disabled]="!esRolUsuario"
         [attr.aria-label]="esRolUsuario ? 'Ir a ' + tarjeta.titulo : tarjeta.titulo" (click)="irA(tarjeta.ruta)">
-        <div class="icon" aria-hidden="true">{{ tarjeta.icono }}</div>
-        <h4>{{ tarjeta.titulo }}</h4>
-        <p>{{ tarjeta.descripcion }}</p>
-        <span class="info-link" *ngIf="esRolUsuario">{{ tarjeta.accion }} →</span>
+        <div class="info-icono" aria-hidden="true">{{ tarjeta.icono }}</div>
+        <h4 class="sz-tarjeta__titulo">{{ tarjeta.titulo }}</h4>
+        <p class="sz-tarjeta__texto">{{ tarjeta.descripcion }}</p>
+        <span class="info-enlace" *ngIf="esRolUsuario">{{ tarjeta.accion }} →</span>
       </button>
     </div>
 
@@ -34,20 +36,20 @@
       <div class="impacto-mensaje">
         <h3 id="impacto-titulo">{{ mensajeTitulo }}</h3>
         <p>{{ mensajeTexto }}</p>
-        <button type="button" class="btn-empezar" *ngIf="esRolUsuario" (click)="irA('/lecciones')">
+        <button type="button" class="sz-btn sz-btn--secundario btn-empezar" *ngIf="esRolUsuario" (click)="irA('/lecciones')">
           Comenzar a aprender
         </button>
       </div>
 
-      <h4 class="impacto-subtitulo">La realidad en el Perú y en Piura</h4>
+      <h4 class="sz-titulo-seccion">La realidad en el Perú y en Piura</h4>
 
-      <ul class="cifras-grid">
-        <li class="cifra-card" [class.local]="cifra.local"
+      <ul class="sz-cuadricula cifras-grid">
+        <li class="sz-estadistica cifra-card" [class.local]="cifra.local"
             *ngFor="let cifra of cifras; trackBy: trackByEtiqueta">
-          <span class="cifra-chip" *ngIf="cifra.local">Piura</span>
+          <span class="sz-etiqueta cifra-chip" *ngIf="cifra.local">Piura</span>
           <span class="cifra-icono" aria-hidden="true">{{ cifra.icono }}</span>
-          <span class="cifra-valor">{{ cifra.valor }}</span>
-          <span class="cifra-etiqueta">{{ cifra.etiqueta }}</span>
+          <span class="sz-estadistica__valor">{{ cifra.valor }}</span>
+          <span class="sz-estadistica__etiqueta">{{ cifra.etiqueta }}</span>
           <span class="cifra-detalle" *ngIf="cifra.detalle">{{ cifra.detalle }}</span>
           <a class="cifra-fuente" [href]="cifra.url" target="_blank" rel="noopener noreferrer">
             Fuente: {{ cifra.fuente }}

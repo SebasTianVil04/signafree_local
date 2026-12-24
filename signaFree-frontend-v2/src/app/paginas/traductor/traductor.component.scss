@@ -238,8 +238,9 @@
   align-items: center;
   gap: 8px 12px;
   padding: 14px 20px;
-  background: var(--c-navy);
-  color: #ffffff;
+  background: var(--sz-primario-suave);
+  color: var(--sz-tinta);
+  border-bottom: 1px solid var(--sz-borde);
 }
 
 .card-title {
@@ -249,7 +250,9 @@
   margin: 0;
   font-size: 1.15rem;
   font-weight: 700;
-  color: #ffffff;
+  color: var(--sz-tinta);
+
+  i { color: var(--sz-acento); }
 }
 
 .card-body {
@@ -426,7 +429,7 @@
 .camera-container {
   position: relative;
   min-height: 500px;
-  background: var(--c-text);
+  background: var(--sz-superficie-2);
   overflow: hidden;
 
   .video-camara {
@@ -450,17 +453,20 @@
     justify-content: center;
     min-height: 500px;
     padding: 24px;
-    color: #ffffff;
+    color: var(--sz-tinta);
     text-align: center;
+
+    i { color: var(--sz-primario); }
 
     h3 {
       margin: 0 0 8px;
       font-size: 1.4rem;
+      color: var(--sz-tinta);
     }
 
     p {
       margin: 0;
-      color: #e2e8f0;
+      color: var(--sz-texto-2);
     }
   }
 

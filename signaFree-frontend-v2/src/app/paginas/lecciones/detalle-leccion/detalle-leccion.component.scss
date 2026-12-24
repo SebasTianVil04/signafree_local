@@ -54,7 +54,7 @@ button:focus-visible {
 }
 
 .hero-section button:focus-visible {
-  outline-color: #ffffff;
+  outline-color: var(--sz-primario);
 }
 
 .contenedor-detalle {
@@ -190,10 +190,10 @@ button:focus-visible {
 
 .hero-section {
   padding: 36px 30px;
-  color: #ffffff;
-  background: var(--c-navy);
+  color: var(--sz-tinta);
+  background: var(--sz-primario-suave);
   border-radius: 0 0 16px 16px;
-  box-shadow: 0 8px 24px rgba(2, 6, 23, 0.25);
+  box-shadow: 0 8px 24px rgba(29, 78, 216, 0.12);
 }
 
 .hero-content {
@@ -205,8 +205,8 @@ button:focus-visible {
   min-height: 44px;
   padding: 10px 20px;
   background: transparent;
-  border: 2px solid #ffffff;
-  color: #ffffff;
+  border: 2px solid var(--sz-primario);
+  color: var(--sz-primario);
   border-radius: 8px;
   font-size: 14px;
   font-weight: 600;
@@ -284,7 +284,7 @@ button:focus-visible {
   margin: 0 auto 24px;
   max-width: 700px;
   font-size: 16px;
-  color: #e2e8f0;
+  color: #334155;
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
@@ -306,8 +306,8 @@ button:focus-visible {
   font-size: 14px;
   font-weight: 600;
   padding: 8px 14px;
-  background: rgba(255, 255, 255, 0.12);
-  border: 1.5px solid rgba(255, 255, 255, 0.5);
+  background: #ffffff;
+  border: 1.5px solid #c7d2fe;
   border-radius: 8px;
   min-width: 0;
 }
@@ -327,9 +327,9 @@ button:focus-visible {
 .btn-iniciar-hero {
   min-height: 50px;
   padding: 13px 36px;
-  background: #ffffff;
-  color: var(--c-navy);
-  border: 2px solid #ffffff;
+  background: var(--sz-primario);
+  color: #ffffff;
+  border: 2px solid var(--sz-primario);
   border-radius: 8px;
   font-size: 16px;
   font-weight: 700;

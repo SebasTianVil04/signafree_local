@@ -1,5 +1,5 @@
-<main class="pagina">
-  <header class="encabezado">
+<main class="sz-pagina sz-contenido">
+  <header class="sz-encabezado-pagina">
     <div class="encabezado-texto">
       <h1>
         <i class="bi bi-bar-chart-line-fill" aria-hidden="true"></i>
@@ -9,11 +9,11 @@
     </div>
 
     <div class="acciones-exportar" *ngIf="reporte && tieneDatos">
-      <button type="button" class="boton boton--secundario" (click)="exportarExcel()">
+      <button type="button" class="sz-btn sz-btn--secundario" (click)="exportarExcel()">
         <i class="bi bi-file-earmark-excel" aria-hidden="true"></i>
         <span>Exportar Excel</span>
       </button>
-      <button type="button" class="boton boton--secundario" (click)="exportarPDF()">
+      <button type="button" class="sz-btn sz-btn--secundario" (click)="exportarPDF()">
         <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>
         <span>Exportar PDF</span>
       </button>
@@ -25,24 +25,24 @@
       <h2 id="titulo-filtros" class="sr-only">Filtros de fecha</h2>
 
       <div class="rejilla-filtros">
-        <div class="campo-grupo">
-          <label class="etiqueta" for="fecha-inicio">Fecha inicio</label>
-          <input type="date" id="fecha-inicio" class="campo" [(ngModel)]="fechaInicio"
+        <div class="sz-campo">
+          <label class="sz-campo__etiqueta" for="fecha-inicio">Fecha inicio</label>
+          <input type="date" id="fecha-inicio" class="sz-campo__input" [(ngModel)]="fechaInicio"
             [max]="fechaFin || null">
         </div>
 
-        <div class="campo-grupo">
-          <label class="etiqueta" for="fecha-fin">Fecha fin</label>
-          <input type="date" id="fecha-fin" class="campo" [(ngModel)]="fechaFin"
+        <div class="sz-campo">
+          <label class="sz-campo__etiqueta" for="fecha-fin">Fecha fin</label>
+          <input type="date" id="fecha-fin" class="sz-campo__input" [(ngModel)]="fechaFin"
             [min]="fechaInicio || null">
         </div>
 
         <div class="acciones-filtro">
-          <button type="button" class="boton boton--primario" (click)="aplicarFiltros()" [disabled]="cargando">
+          <button type="button" class="sz-btn sz-btn--primario" (click)="aplicarFiltros()" [disabled]="cargando">
             <i class="bi bi-funnel" aria-hidden="true"></i>
             <span>{{ cargando ? 'Cargando...' : 'Aplicar filtros' }}</span>
           </button>
-          <button type="button" class="boton boton--secundario" (click)="limpiarFiltros()" [disabled]="cargando">
+          <button type="button" class="sz-btn sz-btn--secundario" (click)="limpiarFiltros()" [disabled]="cargando">
             <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
             <span>Limpiar</span>
           </button>
@@ -56,7 +56,7 @@
     <p>Cargando estadísticas...</p>
   </div>
 
-  <div *ngIf="error" class="aviso aviso--error" role="alert">
+  <div *ngIf="error" class="sz-alerta sz-alerta--error" role="alert">
     <i class="bi bi-exclamation-triangle aviso-icono" aria-hidden="true"></i>
     <div class="aviso-cuerpo">{{ error }}</div>
     <button type="button" class="aviso-cerrar" aria-label="Reintentar" (click)="cargarEstadisticas()">
@@ -200,7 +200,7 @@
   <div *ngIf="!cargando && !error && reporte && !tieneDatos" class="vacio">
     <i class="bi bi-inbox" aria-hidden="true"></i>
     <p>No hay estadísticas disponibles para el período seleccionado</p>
-    <button type="button" class="boton boton--primario" (click)="limpiarFiltros()">
+    <button type="button" class="sz-btn sz-btn--primario" (click)="limpiarFiltros()">
       <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
       <span>Ver últimos 30 días</span>
     </button>

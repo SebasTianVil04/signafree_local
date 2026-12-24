@@ -3,6 +3,15 @@ import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http'
 import { Observable, of } from 'rxjs';
 import { catchError, map, timeout } from 'rxjs/operators';
 import { environment } from '../../environments/environment';
+import type { RespuestaPaginada } from '../modelos/paginacion.model';
+import type { Usuario } from '../modelos/usuario.model';
+
+export interface FiltrosUsuariosAdmin {
+  q?: string;
+  activo?: boolean;
+  pagina?: number;
+  por_pagina?: number;
+}
 
 export interface DashboardEstadisticas {
   usuarios: { total: number; activos: number; nuevos_mes: number };
@@ -132,12 +141,15 @@ export class AdminService {
     return this.peticion('GET', '/dashboard');
   }
 
-  listarUsuarios(skip: number = 0, limit: number = 100): Observable<any> {
-    const params = new HttpParams()
-      .set('skip', skip.toString())
-      .set('limit', limit.toString());
+  listarUsuarios(filtros: FiltrosUsuariosAdmin = {}): Observable<RespuestaPaginada<Usuario>> {
+    let params = new HttpParams()
+      .set('pagina', (filtros.pagina ?? 1).toString())
+      .set('por_pagina', (filtros.por_pagina ?? 10).toString());
+    const q = filtros.q?.trim();
+    if (q) params = params.set('q', q);
+    if (filtros.activo !== undefined) params = params.set('activo', filtros.activo.toString());
 
-    return this.peticion('GET', '/usuarios', { params });
+    return this.peticion<RespuestaPaginada<Usuario>>('GET', '/usuarios', { params });
   }
 
   obtenerEstadisticasUsuario(usuarioId: number): Observable<any> {

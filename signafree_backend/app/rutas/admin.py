@@ -12,7 +12,7 @@ from typing import List, Dict, Any, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status, UploadFile, File, BackgroundTasks
 from pydantic import BaseModel
 from pydantic import BaseModel as _PydanticCanaryBase
-from sqlalchemy import func, and_
+from sqlalchemy import func, and_, or_
 from sqlalchemy.orm import Session
 from fastapi.responses import FileResponse
 
@@ -34,7 +34,13 @@ from app.servicios.dataset_service import dataset_service
 from app.servicios.archivos import archivo_service
 from app.servicios.trazabilidad_entrenamiento import ModoEntrenamiento, resolver_modo, slug
 from app.esquemas.usuario_schemas import UsuarioRespuesta, EstadisticasUsuario
-from app.esquemas.respuestas import RespuestaAPI
+from app.esquemas.respuestas import RespuestaAPI, RespuestaLista
+from app.utilidades.paginacion import (
+    POR_PAGINA_DEFECTO,
+    POR_PAGINA_MAXIMO,
+    aplicar_paginacion,
+    respuesta_paginada,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -508,30 +514,47 @@ def eliminar_modelo(
         raise HTTPException(status_code=500, detail=f"Error al eliminar modelo: {str(e)}")
 
 
-@router.get("/usuarios", response_model=List[UsuarioRespuesta])
+@router.get("/usuarios", response_model=RespuestaLista)
 def listar_usuarios(
-    skip: int = Query(0, ge=0),
-    limit: int = Query(100, ge=1, le=1000),
+    q: Optional[str] = Query(None, max_length=100),
+    activo: Optional[bool] = None,
+    pagina: int = Query(1, ge=1),
+    por_pagina: int = Query(POR_PAGINA_DEFECTO, ge=1, le=POR_PAGINA_MAXIMO),
     usuario_actual: Usuario = Depends(requiere_permiso("admin.usuarios.listar")),
     bd: Session = Depends(obtener_bd)
 ):
-    usuarios = (
+    consulta = (
         bd.query(Usuario)
         .join(Rol, Usuario.rol_id == Rol.id)
         .filter(Rol.codigo != "admin")
-        .offset(skip)
-        .limit(limit)
-        .all()
     )
+
+    if activo is not None:
+        consulta = consulta.filter(Usuario.activo.is_(activo))
+
+    if q and q.strip():
+        patron = f"%{q.strip().replace('%', '').replace('_', '')}%"
+        consulta = consulta.filter(
+            or_(Usuario.nombre_usuario.ilike(patron), Usuario.email.ilike(patron))
+        )
+
+    total = consulta.count()
+    usuarios = aplicar_paginacion(consulta.order_by(Usuario.id), pagina, por_pagina).all()
 
     resultado = []
     for usuario in usuarios:
         datos = _datos_usuario(usuario)
         datos["rol"] = usuario.rol
         datos["permisos"] = usuario.permisos
-        resultado.append(datos)
+        resultado.append(UsuarioRespuesta.model_validate(datos, from_attributes=True).model_dump(mode="json"))
 
-    return resultado
+    return respuesta_paginada(
+        mensaje=f"Se encontraron {total} usuarios",
+        datos=resultado,
+        total=total,
+        pagina=pagina,
+        por_pagina=por_pagina,
+    )
 
 
 @router.get("/usuarios/{usuario_id}", response_model=UsuarioRespuesta)

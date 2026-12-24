@@ -209,4 +209,6 @@ export interface FiltrosTicketsAdmin {
     servicio?: string;
     tipo?: string;
     q?: string;
+    pagina?: number;
+    por_pagina?: number;
 }

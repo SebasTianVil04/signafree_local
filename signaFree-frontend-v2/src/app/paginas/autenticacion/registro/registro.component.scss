@@ -1,61 +1,8 @@
+/* Registro: solo lo específico de este formulario.
+   Tarjeta, campos, botones, alertas, etiquetas y colores vienen de src/styles/sz-sistema.scss. */
+
 :host {
-  --c-bg-start: #0f172a;
-  --c-bg-end: #1e40af;
-  --c-surface: #ffffff;
-  --c-text: #0f172a;
-  --c-text-muted: #475569;
-  --c-border: #64748b;
-  --c-primary: #1d4ed8;
-  --c-primary-hover: #1e40af;
-  --c-primary-text: #ffffff;
-  --c-error: #b91c1c;
-  --c-error-bg: #fee2e2;
-  --c-focus-ring: rgba(29, 78, 216, 0.3);
-  --c-weak: #d55e00;
-  --c-medium: #e69f00;
-  --c-strong: #0072b2;
-  --c-weak-text: #a64600;
-  --c-medium-text: #8a5a00;
-  --c-strong-text: #00598a;
   display: block;
-}
-
-.registro-container {
-  min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(160deg, var(--c-bg-start) 0%, var(--c-bg-end) 100%);
-  padding: 40px 16px;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-}
-
-.registro-card {
-  background: var(--c-surface);
-  border-radius: 12px;
-  box-shadow: 0 20px 50px rgba(2, 6, 23, 0.35);
-  width: 100%;
-  max-width: 460px;
-  padding: 40px;
-}
-
-.logo-section {
-  text-align: center;
-  margin-bottom: 28px;
-}
-
-.logo-section .app-title {
-  font-size: 32px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: var(--c-bg-end);
-  margin: 0 0 6px;
-}
-
-.logo-section .app-subtitle {
-  font-size: 15px;
-  color: var(--c-text-muted);
-  margin: 0;
 }
 
 .registro-form-simple {
@@ -64,281 +11,110 @@
   gap: 20px;
 }
 
-.registro-form-simple > h2.form-title {
-  text-align: center;
-  margin: 0 0 4px;
-  font-size: 22px;
-  font-weight: 600;
-  color: var(--c-text);
-}
-
-.form-group {
+/* Icono "!" de los mensajes de error (detalle que sz-sistema no cubre). */
+.sz-campo--error > .sz-campo__ayuda > span {
   display: flex;
-  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  font-weight: 500;
+
+  &::before {
+    content: '!';
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    margin-top: 1px;
+    border-radius: 50%;
+    background: var(--sz-error);
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+  }
 }
 
-.form-label {
-  display: block;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--c-text);
-  margin-bottom: 6px;
-}
-
-.form-input {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 12px 14px;
-  border: 1.5px solid var(--c-border);
-  border-radius: 8px;
-  font-size: 16px;
-  color: var(--c-text);
-  background: var(--c-surface);
-  transition: border-color 0.2s, box-shadow 0.2s;
-}
-
-.form-input::placeholder {
-  color: #64748b;
-}
-
-.form-input:focus {
-  outline: none;
-  border-color: var(--c-primary);
-  box-shadow: 0 0 0 3px var(--c-focus-ring);
-}
-
-.form-input.input-error {
-  border-color: var(--c-error);
-  border-width: 2px;
-  background: var(--c-error-bg);
-}
-
-.form-input.has-toggle {
-  padding-right: 92px;
-}
-
+/* Toggle de contraseña (mostrar/ocultar), posicionado dentro del campo. */
 .password-wrapper {
   position: relative;
+
+  /* Se repite el selector con :focus porque .sz-campo__input:focus reinicia el padding. */
+  .has-toggle,
+  .has-toggle:focus {
+    padding-right: 92px;
+  }
 }
 
 .password-toggle {
   position: absolute;
-  right: 8px;
   top: 50%;
+  right: 8px;
   transform: translateY(-50%);
-  background: none;
+  min-height: 36px;
+  padding: 0 12px;
   border: none;
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 13px;
+  border-radius: var(--sz-radio-sm);
+  background: transparent;
+  color: var(--sz-primario);
+  font-size: 14px;
   font-weight: 600;
-  color: var(--c-primary);
-  padding: 6px 10px;
-  min-height: 32px;
+  cursor: pointer;
+
+  &:hover { background: var(--sz-primario-suave); }
+  &:focus-visible { outline: 3px solid var(--sz-primario-suave); outline-offset: 2px; }
 }
 
-.password-toggle:hover {
-  text-decoration: underline;
-}
-
-.password-toggle:focus-visible {
-  outline: 3px solid var(--c-primary);
-  outline-offset: 1px;
-}
-
-.help-text {
-  font-size: 13px;
-  color: var(--c-text-muted);
-  margin: 6px 0 0;
-}
-
-.error-message {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin-top: 6px;
-}
-
-.error-message span {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  color: var(--c-error);
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.error-message span::before {
-  content: '!';
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  margin-top: 1px;
-  border-radius: 50%;
-  background: var(--c-error);
-  color: #ffffff;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1;
-}
-
+/* Indicador de fortaleza de contraseña.
+   Los tres colores son una paleta accesible para daltonismo y no tienen token en sz-sistema. */
 .password-strength {
   margin-top: 10px;
   font-size: 14px;
 }
 
-.password-strength .strength-bar {
-  width: 100%;
-  background-color: #e2e8f0;
-  border: 1px solid #94a3b8;
-  height: 8px;
-  border-radius: 4px;
-  overflow: hidden;
+.strength-bar {
   margin-bottom: 6px;
+  border: 1px solid #94a3b8;
   box-sizing: border-box;
 }
 
-.password-strength .strength-fill {
-  height: 100%;
-  width: 0;
-  transition: width 0.3s ease, background-color 0.3s ease;
+.strength-fill {
+  &.weak { background: #d55e00; }
+  &.medium { background: #e69f00; }
+  &.strong { background: #0072b2; }
 }
 
-.password-strength .strength-fill.weak {
-  background-color: var(--c-weak);
-}
-
-.password-strength .strength-fill.medium {
-  background-color: var(--c-medium);
-}
-
-.password-strength .strength-fill.strong {
-  background-color: var(--c-strong);
-}
-
-.password-strength .strength-text {
-  font-weight: 600;
-  color: var(--c-text);
+.strength-text {
   margin: 0;
-}
-
-.password-strength .strength-debil {
-  color: var(--c-weak-text);
-}
-
-.password-strength .strength-medio {
-  color: var(--c-medium-text);
-}
-
-.password-strength .strength-fuerte {
-  color: var(--c-strong-text);
-}
-
-.btn-primary {
-  width: 100%;
-  padding: 14px;
-  background: var(--c-primary);
-  color: var(--c-primary-text);
-  border: none;
-  border-radius: 8px;
-  font-size: 16px;
   font-weight: 600;
-  cursor: pointer;
-  transition: background-color 0.2s;
-  margin-top: 8px;
+  color: var(--sz-texto);
 }
 
-.btn-primary:hover:not(:disabled) {
-  background: var(--c-primary-hover);
-}
+.strength-debil { color: #a64600; }
+.strength-medio { color: #8a5a00; }
+.strength-fuerte { color: #00598a; }
 
-.btn-primary:focus-visible {
-  outline: 3px solid var(--c-primary);
-  outline-offset: 3px;
-}
-
-.btn-primary:disabled {
-  background: #94a3b8;
-  color: #0f172a;
-  cursor: not-allowed;
-}
-
+/* Spinner del botón mientras se registra. */
 .loading-spinner {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
+  gap: 10px;
 }
 
-.loading-spinner .spinner {
-  width: 16px;
-  height: 16px;
+.spinner {
+  width: 18px;
+  height: 18px;
   border: 2px solid rgba(255, 255, 255, 0.4);
   border-top-color: #ffffff;
   border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+  animation: sz-giro 0.8s linear infinite;
 }
 
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.login-section {
-  text-align: center;
-  margin-top: 12px;
-}
-
-.login-text {
-  color: var(--c-text-muted);
-  font-size: 14px;
-  margin: 0;
-}
-
-.link-text {
-  background: none;
-  border: none;
-  padding: 2px 0;
-  font: inherit;
-  font-size: 14px;
-  color: var(--c-primary);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-
-.link-text:hover {
-  color: var(--c-primary-hover);
-}
-
-.link-text:focus-visible {
-  outline: 3px solid var(--c-primary);
-  outline-offset: 2px;
-  border-radius: 3px;
-}
-
-.link-text.link-bold {
-  font-weight: 600;
-}
-
-@media (max-width: 768px) {
-  .registro-card {
-    padding: 32px 20px;
-  }
+@keyframes sz-giro {
+  to { transform: rotate(360deg); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .loading-spinner .spinner {
-    animation-duration: 2s;
-  }
-
-  .form-input,
-  .btn-primary,
-  .password-strength .strength-fill {
-    transition: none;
-  }
+  .spinner { animation: none; }
 }

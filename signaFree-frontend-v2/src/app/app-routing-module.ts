@@ -35,6 +35,7 @@ import { DetalleExamenComponent } from './paginas/admin/detalle-examen/detalle-e
 import { GestionCategoriasComponent } from './paginas/admin/gestion-categorias/gestion-categorias.component';
 import { CapturaUnificadaComponent } from './paginas/admin/captura-unificada/captura-unificada.component';
 import { GestionRolesComponent } from './paginas/admin/gestion-roles/gestion-roles.component';
+import { LayoutAdminComponent } from './paginas/admin/layout-admin/layout-admin.component';
 import { GestionMenuComponent } from './paginas/admin/gestion-menu/gestion-menu.component';
 
 
@@ -128,6 +129,7 @@ const routes: Routes = [
   {
     path: 'admin',
     canActivate: [AuthGuard],
+    component: LayoutAdminComponent,
     children: [
       { path: '', redirectTo: 'panel', pathMatch: 'full' },
 

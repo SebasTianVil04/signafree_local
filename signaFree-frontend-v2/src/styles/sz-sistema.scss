@@ -154,7 +154,7 @@
   transition: border-color 0.15s, box-shadow 0.15s;
 
   &::placeholder { color: var(--sz-texto-3); }
-  &:focus { outline: none; border: 2px solid var(--sz-primario); padding: 0 15px; }
+  &:focus { outline: none; border-color: var(--sz-primario); box-shadow: 0 0 0 1px var(--sz-primario); }
 }
 .sz-campo__ayuda { font-size: 13px; line-height: 18px; color: var(--sz-texto-3); }
 .sz-campo--error .sz-campo__input { border: 2px solid var(--sz-error); }
@@ -200,7 +200,7 @@
   align-items: center;
   justify-content: center;
   padding: 48px 16px;
-  background: linear-gradient(160deg, var(--sz-tinta) 0%, #1e3a8a 100%);
+  background: linear-gradient(160deg, #eef2ff 0%, #e0e7ff 100%);
 }
 .sz-acceso__tarjeta {
   width: 100%;

@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { environment } from '../../environments/environment';
+import type { RespuestaPaginada } from '../modelos/paginacion.model';
 import {
   ContactoPublicoIn,
   FiltrosTicketsAdmin,
@@ -72,14 +73,14 @@ export class TicketServicio {
     return this.http.post(`${API}/tickets/mis/${id}/confirmar-cierre`, {});
   }
 
-  listarAdmin(filtros: FiltrosTicketsAdmin): Observable<TicketResumen[]> {
+  listarAdmin(filtros: FiltrosTicketsAdmin): Observable<RespuestaPaginada<TicketResumen>> {
     let params = new HttpParams();
     for (const [clave, valor] of Object.entries(filtros)) {
       if (valor) {
         params = params.set(clave, valor);
       }
     }
-    return this.http.get<TicketResumen[]>(`${API}/admin/tickets`, { params });
+    return this.http.get<RespuestaPaginada<TicketResumen>>(`${API}/admin/tickets`, { params });
   }
 
   detalleAdmin(id: number): Observable<TicketDetalle> {

@@ -1,5 +1,5 @@
-<main class="pagina">
-  <header class="encabezado">
+<main class="sz-pagina sz-contenido">
+  <header class="sz-encabezado-pagina">
     <h1>
       <i class="bi bi-film" aria-hidden="true"></i>
       <span>Gestión completa de videos del dataset</span>
@@ -7,7 +7,7 @@
     <p>Administra todos los videos: aprobados, pendientes y rechazados</p>
   </header>
 
-  <div *ngIf="error" class="aviso aviso--error" role="alert">
+  <div *ngIf="error" class="sz-alerta sz-alerta--error" role="alert">
     <i class="bi bi-exclamation-triangle-fill aviso-icono" aria-hidden="true"></i>
     <div class="aviso-cuerpo"><strong>Error:</strong> {{ error }}</div>
     <button type="button" class="aviso-cerrar" aria-label="Cerrar alerta" (click)="error = null">
@@ -15,7 +15,7 @@
     </button>
   </div>
 
-  <div *ngIf="mensaje" class="aviso aviso--ok" role="status">
+  <div *ngIf="mensaje" class="sz-alerta sz-alerta--ok" role="status">
     <i class="bi bi-check-circle-fill aviso-icono" aria-hidden="true"></i>
     <div class="aviso-cuerpo">{{ mensaje }}</div>
     <button type="button" class="aviso-cerrar" aria-label="Cerrar mensaje" (click)="mensaje = null">
@@ -31,18 +31,18 @@
           <span>Filtros</span>
         </h2>
 
-        <div class="campo-grupo">
-          <label class="etiqueta" for="filtroEstado">Estado del video</label>
-          <select id="filtroEstado" class="campo" [(ngModel)]="estadoFiltro" (ngModelChange)="onEstadoChange()">
+        <div class="sz-campo">
+          <label class="sz-campo__etiqueta" for="filtroEstado">Estado del video</label>
+          <select id="filtroEstado" class="sz-campo__input" [(ngModel)]="estadoFiltro" (ngModelChange)="onEstadoChange()">
             <option *ngFor="let opcion of opcionesEstado" [ngValue]="opcion.valor">
               {{ opcion.etiqueta }}
             </option>
           </select>
         </div>
 
-        <div class="campo-grupo">
-          <label class="etiqueta" for="filtroCategoria">Categoría</label>
-          <select id="filtroCategoria" class="campo" [(ngModel)]="categoriaFiltro"
+        <div class="sz-campo">
+          <label class="sz-campo__etiqueta" for="filtroCategoria">Categoría</label>
+          <select id="filtroCategoria" class="sz-campo__input" [(ngModel)]="categoriaFiltro"
             (ngModelChange)="onCategoriaChange()">
             <option [ngValue]="null">Todas las categorías</option>
             <option *ngFor="let categoria of categorias" [ngValue]="categoria.id">
@@ -51,9 +51,9 @@
           </select>
         </div>
 
-        <div class="campo-grupo">
-          <label class="etiqueta" for="filtroSena">Seña</label>
-          <select id="filtroSena" class="campo" [(ngModel)]="senaFiltro" (ngModelChange)="onSenaChange()">
+        <div class="sz-campo">
+          <label class="sz-campo__etiqueta" for="filtroSena">Seña</label>
+          <select id="filtroSena" class="sz-campo__input" [(ngModel)]="senaFiltro" (ngModelChange)="onSenaChange()">
             <option [ngValue]="null">Todas las señas ({{ senasDisponibles.length }})</option>
             <option *ngFor="let opcion of senasDisponibles" [ngValue]="opcion.sena">
               {{ opcion.sena }} ({{ opcion.total }})
@@ -62,11 +62,11 @@
         </div>
 
         <div class="acciones-filtro">
-          <button type="button" class="boton boton--secundario boton--pequeno" (click)="cargarTodosLosVideos()"
+          <button type="button" class="sz-btn sz-btn--secundario sz-btn--pequeno" (click)="cargarTodosLosVideos()"
             [disabled]="cargando">
             <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Recargar
           </button>
-          <button type="button" class="boton boton--secundario boton--pequeno" (click)="limpiarFiltros()">
+          <button type="button" class="sz-btn sz-btn--secundario sz-btn--pequeno" (click)="limpiarFiltros()">
             <i class="bi bi-x-circle" aria-hidden="true"></i> Limpiar filtros
           </button>
         </div>
@@ -112,7 +112,7 @@
     <p>Cargando videos...</p>
   </div>
 
-  <div *ngIf="!cargando && videosFiltrados.length === 0" class="aviso aviso--info" role="status">
+  <div *ngIf="!cargando && videosFiltrados.length === 0" class="sz-alerta" role="status">
     <i class="bi bi-inbox aviso-icono" aria-hidden="true"></i>
     <div class="aviso-cuerpo">No hay videos que coincidan con los filtros seleccionados.</div>
   </div>
@@ -132,7 +132,7 @@
         </div>
 
         <div class="grupo-masivo">
-          <button type="button" class="boton boton--secundario boton--pequeno" (click)="descargarSena()"
+          <button type="button" class="sz-btn sz-btn--secundario sz-btn--pequeno" (click)="descargarSena()"
             [disabled]="senaFiltro === null || descargandoSena || descargandoZip || procesandoMasivo"
             [title]="senaFiltro === null
               ? 'Selecciona una seña en los filtros para descargar solo sus videos'
@@ -141,20 +141,20 @@
             <i *ngIf="!descargandoSena" class="bi bi-download" aria-hidden="true"></i>
             <span>{{ descargandoSena ? 'Generando ZIP...' : 'Descargar seña' }}</span>
           </button>
-          <button type="button" class="boton boton--secundario boton--pequeno" (click)="descargarZip()"
+          <button type="button" class="sz-btn sz-btn--secundario sz-btn--pequeno" (click)="descargarZip()"
             [disabled]="descargandoZip || descargandoSena || procesandoMasivo"
             title="Descargar en un ZIP los videos aprobados de la categoría seleccionada, con manifiesto y hashes">
             <span *ngIf="descargandoZip" class="spinner spinner--mini" aria-hidden="true"></span>
             <i *ngIf="!descargandoZip" class="bi bi-file-earmark-zip-fill" aria-hidden="true"></i>
             <span>{{ descargandoZip ? 'Generando ZIP...' : 'Descargar ZIP' }}</span>
           </button>
-          <button type="button" class="boton boton--primario boton--pequeno" (click)="aprobarTodos()"
+          <button type="button" class="sz-btn sz-btn--primario sz-btn--pequeno" (click)="aprobarTodos()"
             [disabled]="videosFiltrados.length === 0 || procesandoMasivo || descargandoZip || descargandoSena"
             title="Aprobar todos los videos visibles">
             <i class="bi bi-check-all" aria-hidden="true"></i>
             <span>Aprobar visibles</span>
           </button>
-          <button type="button" class="boton boton--peligro boton--pequeno" (click)="eliminarTodos()"
+          <button type="button" class="sz-btn sz-btn--peligro sz-btn--pequeno" (click)="eliminarTodos()"
             [disabled]="videosFiltrados.length === 0 || procesandoMasivo || descargandoZip || descargandoSena"
             title="Eliminar permanentemente todos los videos visibles">
             <i class="bi bi-trash-fill" aria-hidden="true"></i>
@@ -200,17 +200,17 @@
             </td>
             <td class="col-acciones texto-derecha">
               <div class="grupo-acciones">
-                <button *ngIf="!video.aprobado" type="button" class="boton boton--primario boton--pequeno"
+                <button *ngIf="!video.aprobado" type="button" class="sz-btn sz-btn--primario sz-btn--pequeno"
                   (click)="aprobarVideo(video)" title="Aprobar video" aria-label="Aprobar video">
                   <i class="bi bi-check-lg" aria-hidden="true"></i>
                   <span class="txt-accion">Aprobar</span>
                 </button>
-                <button *ngIf="!video.rechazado" type="button" class="boton boton--secundario boton--pequeno"
+                <button *ngIf="!video.rechazado" type="button" class="sz-btn sz-btn--secundario sz-btn--pequeno"
                   (click)="rechazarVideo(video)" title="Rechazar video" aria-label="Rechazar video">
                   <i class="bi bi-x-lg" aria-hidden="true"></i>
                   <span class="txt-accion">Rechazar</span>
                 </button>
-                <button type="button" class="boton boton--peligro boton--pequeno" (click)="eliminarVideo(video)"
+                <button type="button" class="sz-btn sz-btn--peligro sz-btn--pequeno" (click)="eliminarVideo(video)"
                   title="Eliminar permanentemente" aria-label="Eliminar permanentemente">
                   <i class="bi bi-trash-fill" aria-hidden="true"></i>
                   <span class="txt-accion">Eliminar</span>
@@ -300,18 +300,18 @@
       </div>
 
       <footer class="modal-pie">
-        <button *ngIf="!videoSeleccionado.aprobado" type="button" class="boton boton--primario"
+        <button *ngIf="!videoSeleccionado.aprobado" type="button" class="sz-btn sz-btn--primario"
           (click)="aprobarVideo(videoSeleccionado)">
           <i class="bi bi-check-lg" aria-hidden="true"></i> Aprobar
         </button>
-        <button *ngIf="!videoSeleccionado.rechazado" type="button" class="boton boton--secundario"
+        <button *ngIf="!videoSeleccionado.rechazado" type="button" class="sz-btn sz-btn--secundario"
           (click)="rechazarVideo(videoSeleccionado)">
           <i class="bi bi-x-lg" aria-hidden="true"></i> Rechazar
         </button>
-        <button type="button" class="boton boton--peligro" (click)="eliminarVideo(videoSeleccionado)">
+        <button type="button" class="sz-btn sz-btn--peligro" (click)="eliminarVideo(videoSeleccionado)">
           <i class="bi bi-trash-fill" aria-hidden="true"></i> Eliminar
         </button>
-        <button type="button" class="boton boton--secundario" (click)="cerrarModal()">
+        <button type="button" class="sz-btn sz-btn--secundario" (click)="cerrarModal()">
           Cerrar
         </button>
       </footer>
