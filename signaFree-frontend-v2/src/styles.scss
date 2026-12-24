@@ -25,7 +25,7 @@ body {
     font-family: Roboto, "Helvetica Neue", sans-serif;
 }
 
-$primary-color: #667eea;
+$primary-color: #1d4ed8;
 $secondary-color: #764ba2;
 $success-color: #48bb78;
 $danger-color: #f56565;
@@ -273,4 +273,54 @@ $desktop: 1200px;
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
     gap: 1rem;
+}
+/* ===== SeñaYa · SweetAlert2 (diseño v2, ver página "SeñaYa · Alertas SweetAlert2") ===== */
+.sz-popup {
+    border-radius: 16px;
+    padding: 32px;
+    width: 480px;
+    max-width: calc(100vw - 32px);
+    box-shadow: 0 20px 40px -12px rgba(15, 23, 42, 0.18);
+    font-family: Roboto, "Helvetica Neue", sans-serif;
+}
+
+.sz-title {
+    font-size: 22px;
+    font-weight: 600;
+    line-height: 30px;
+    color: #0f172a;
+    margin: 12px 0 0;
+}
+
+.sz-html {
+    font-size: 16px;
+    line-height: 24px;
+    color: #475569;
+    margin: 8px 0 0;
+}
+
+.sz-confirm,
+.sz-cancel {
+    min-width: 160px;
+    height: 48px;
+    padding: 0 24px;
+    border-radius: 12px;
+    font-size: 16px;
+    font-weight: 600;
+    box-shadow: none;
+}
+
+.sz-cancel {
+    background: #ffffff !important;
+    color: #475569 !important;
+    border: 1px solid #cbd5e1 !important;
+}
+
+.sz-toast {
+    border-radius: 12px;
+    box-shadow: 0 10px 25px -8px rgba(15, 23, 42, 0.2);
+}
+
+.swal2-timer-progress-bar {
+    background: #1d4ed8;
 }
