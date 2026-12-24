@@ -128,12 +128,13 @@
     align-items: center;
     gap: 20px;
     padding: 28px;
-    background: var(--c-navy);
+    background: var(--sz-primario-suave);
     border-radius: 12px;
-    color: #ffffff;
+    color: var(--sz-tinta);
 
     > i {
       font-size: 2.8rem;
+      color: var(--sz-acento);
     }
 
     h1 {
@@ -146,6 +147,7 @@
     p {
       margin: 6px 0 0;
       font-size: 1.05rem;
+      color: var(--sz-texto-2);
     }
   }
 }
