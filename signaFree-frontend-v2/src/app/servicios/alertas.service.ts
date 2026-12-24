@@ -37,12 +37,23 @@ export class AlertasService {
     position: 'top-end',
     showConfirmButton: false,
     timerProgressBar: true,
-    timer: 3000
+    timer: 3000,
+    customClass: { popup: 'sz-toast' }
   });
 
-  private readonly colorPrimario = '#2563eb';
-  private readonly colorPeligro = '#dc2626';
-  private readonly colorCancelar = '#6b7280';
+  // Colores del diseño SeñaYa v2 (alineados con las clases sz-* de styles.scss)
+  private readonly colorPrimario = '#1d4ed8';
+  private readonly colorPeligro = '#b91c1c';
+  private readonly colorCancelar = '#64748b';
+
+  /** Clases CSS de SweetAlert2 con el estilo SeñaYa (definidas en styles.scss). */
+  private readonly clases = {
+    popup: 'sz-popup',
+    title: 'sz-title',
+    htmlContainer: 'sz-html',
+    confirmButton: 'sz-confirm',
+    cancelButton: 'sz-cancel'
+  };
 
   // ---------- Toasts (mensajes breves que se cierran solos) ----------
 
@@ -71,7 +82,8 @@ export class AlertasService {
       text: texto,
       icon: icono,
       confirmButtonText: 'Aceptar',
-      confirmButtonColor: this.colorPrimario
+      confirmButtonColor: this.colorPrimario,
+      customClass: this.clases
     });
   }
 
@@ -86,7 +98,8 @@ export class AlertasService {
       confirmButtonText: opciones.textoConfirmar ?? 'Confirmar',
       cancelButtonText: opciones.textoCancelar ?? 'Cancelar',
       confirmButtonColor: opciones.peligro ? this.colorPeligro : this.colorPrimario,
-      cancelButtonColor: this.colorCancelar
+      cancelButtonColor: this.colorCancelar,
+      customClass: this.clases
     });
     return resultado.isConfirmed;
   }
@@ -104,7 +117,8 @@ export class AlertasService {
       cancelButtonText: opciones.textoCancelar ?? 'Cancelar',
       confirmButtonColor: this.colorPrimario,
       cancelButtonColor: this.colorCancelar,
-      inputValidator: (valor: string) => opciones.validar?.(valor) ?? null
+      inputValidator: (valor: string) => opciones.validar?.(valor) ?? null,
+      customClass: this.clases
     });
     return resultado.isConfirmed ? String(resultado.value ?? '') : null;
   }

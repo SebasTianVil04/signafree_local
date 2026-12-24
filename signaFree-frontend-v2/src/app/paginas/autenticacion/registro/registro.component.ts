@@ -134,7 +134,7 @@ export class RegistroComponent implements OnInit {
 
     this.autenticacionService.registro(datosRegistro).subscribe({
       next: (respuesta) => {
-        this.notificaciones.mostrarExito('Registro exitoso. Bienvenido a SignaFree');
+        this.notificaciones.mostrarExito('Registro exitoso. Bienvenido a SeñaYa');
         this.cargando = false;
         this.router.navigate(['/inicio']);
       },
