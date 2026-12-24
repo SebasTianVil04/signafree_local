@@ -40,6 +40,16 @@
           </a>
         </li>
 
+        <li *appTienePermiso="'captura.gestionar'">
+          <a class="admin-nav__enlace" routerLink="/admin/captura-unificada" routerLinkActive="activo" ariaCurrentWhenActive="page" (click)="cerrarMenu()">
+            <i class="bi bi-camera-video-fill" aria-hidden="true"></i><span>Capturar Datos</span>
+          </a>
+        </li>
+        <li *appTienePermiso="'dataset.videos.gestionar'">
+          <a class="admin-nav__enlace" routerLink="/admin/imagenes" routerLinkActive="activo" ariaCurrentWhenActive="page" (click)="cerrarMenu()">
+            <i class="bi bi-collection-fill" aria-hidden="true"></i><span>Dataset de videos</span>
+          </a>
+        </li>
         <li class="admin-nav__grupo">
           <details class="admin-nav__desplegable" [open]="enSeccion(['/admin/lecciones', '/admin/categorias', '/admin/examenes'])">
             <summary class="admin-nav__grupo-titulo"><i class="bi bi-journal-richtext" aria-hidden="true"></i><span>Gestión de Contenido</span><i class="bi bi-chevron-down admin-nav__flecha" aria-hidden="true"></i></summary>
@@ -66,7 +76,17 @@
           <details class="admin-nav__desplegable" open>
             <summary class="admin-nav__grupo-titulo"><i class="bi bi-gear-fill" aria-hidden="true"></i><span>Sistema</span><i class="bi bi-chevron-down admin-nav__flecha" aria-hidden="true"></i></summary>
             <ul class="admin-nav__sublista">
-                    <li *appTienePermiso="'traductor.usar'">
+                    <li *appTienePermiso="'modelos.gestionar'">
+                  <a class="admin-nav__enlace" routerLink="/admin/entrenamiento" routerLinkActive="activo" ariaCurrentWhenActive="page" (click)="cerrarMenu()">
+                    <i class="bi bi-cpu-fill" aria-hidden="true"></i><span>Entrenamiento del modelo</span>
+                  </a>
+                </li>
+                <li *appTienePermiso="'admin.reportes.ver'">
+                  <a class="admin-nav__enlace" routerLink="/admin/estadisticas" routerLinkActive="activo" ariaCurrentWhenActive="page" (click)="cerrarMenu()">
+                    <i class="bi bi-bar-chart-fill" aria-hidden="true"></i><span>Estadísticas</span>
+                  </a>
+                </li>
+                <li *appTienePermiso="'traductor.usar'">
               <a class="admin-nav__enlace" routerLink="/admin/traductor" routerLinkActive="activo" ariaCurrentWhenActive="page" (click)="cerrarMenu()">
                 <i class="bi bi-translate" aria-hidden="true"></i><span>Traductor</span>
               </a>
