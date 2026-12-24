@@ -1,7 +1,7 @@
-<main class="pagina">
-  <header class="encabezado">
+<main class="sz-pagina sz-contenido">
+  <header class="sz-encabezado-pagina">
     <div class="encabezado-info">
-      <button type="button" class="boton boton--secundario boton--pequeno" (click)="volver()">
+      <button type="button" class="sz-btn sz-btn--secundario sz-btn--pequeno" (click)="volver()">
         <i class="bi bi-arrow-left" aria-hidden="true"></i>
         <span>Volver</span>
       </button>
@@ -19,13 +19,13 @@
         </div>
       </div>
     </div>
-    <button type="button" class="boton boton--primario" (click)="abrirModalNueva()">
+    <button type="button" class="sz-btn sz-btn--primario" (click)="abrirModalNueva()">
       <i class="bi bi-plus-circle-fill" aria-hidden="true"></i>
       <span>Nueva clase</span>
     </button>
   </header>
 
-  <div *ngIf="error" class="aviso aviso--error" role="alert">
+  <div *ngIf="error" class="sz-alerta sz-alerta--error" role="alert">
     <i class="bi bi-exclamation-circle-fill aviso-icono" aria-hidden="true"></i>
     <div class="aviso-cuerpo">{{ error }}</div>
   </div>
@@ -38,30 +38,30 @@
       </h2>
 
       <div class="rejilla-filtros">
-        <div class="campo-grupo">
-          <label class="etiqueta" for="filtro-busqueda">
+        <div class="sz-campo">
+          <label class="sz-campo__etiqueta" for="filtro-busqueda">
             <i class="bi bi-search" aria-hidden="true"></i>
             Buscar
           </label>
-          <input id="filtro-busqueda" type="search" class="campo" [(ngModel)]="filtros.busqueda"
+          <input id="filtro-busqueda" type="search" class="sz-campo__input" [(ngModel)]="filtros.busqueda"
             (ngModelChange)="aplicarFiltros()" placeholder="Título, descripción, seña...">
         </div>
 
-        <div class="campo-grupo">
-          <label class="etiqueta" for="filtro-estado">
+        <div class="sz-campo">
+          <label class="sz-campo__etiqueta" for="filtro-estado">
             <i class="bi bi-funnel" aria-hidden="true"></i>
             Estado
           </label>
-          <select id="filtro-estado" class="campo" [(ngModel)]="filtros.activa" (change)="aplicarFiltros()">
+          <select id="filtro-estado" class="sz-campo__input" [(ngModel)]="filtros.activa" (change)="aplicarFiltros()">
             <option [ngValue]="undefined">Todas las clases</option>
             <option [ngValue]="true">Solo activas</option>
             <option [ngValue]="false">Solo inactivas</option>
           </select>
         </div>
 
-        <div class="campo-grupo campo-grupo--boton">
+        <div class="sz-campo campo-grupo--boton">
           <span class="sr-only">Acciones de filtro</span>
-          <button type="button" class="boton boton--secundario" (click)="limpiarFiltros()">
+          <button type="button" class="sz-btn sz-btn--secundario" (click)="limpiarFiltros()">
             <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
             <span>Limpiar</span>
           </button>
@@ -238,7 +238,7 @@
       </header>
 
       <div class="modal-cuerpo">
-        <div *ngIf="error" class="aviso aviso--error aviso--sin-margen" role="alert">
+        <div *ngIf="error" class="sz-alerta sz-alerta--error" role="alert">
           <i class="bi bi-exclamation-circle-fill aviso-icono" aria-hidden="true"></i>
           <div class="aviso-cuerpo">{{ error }}</div>
         </div>
@@ -249,21 +249,21 @@
             <span>Información básica</span>
           </legend>
 
-          <div class="campo-grupo">
-            <label class="etiqueta" for="clase-titulo">
+          <div class="sz-campo">
+            <label class="sz-campo__etiqueta" for="clase-titulo">
               Título <span class="requerido" aria-hidden="true">*</span>
             </label>
             <input id="clase-titulo" type="text" [(ngModel)]="formulario.titulo" name="titulo"
-              placeholder="Ej: Aprende la letra A" class="campo">
+              placeholder="Ej: Aprende la letra A" class="sz-campo__input">
           </div>
 
           <div class="rejilla-doble">
-            <div class="campo-grupo">
-              <label class="etiqueta" for="clase-sena">
+            <div class="sz-campo">
+              <label class="sz-campo__etiqueta" for="clase-sena">
                 Seña <span class="requerido" *ngIf="formulario.requiere_practica" aria-hidden="true">*</span>
               </label>
               <input id="clase-sena" type="text" [(ngModel)]="formulario.sena" name="sena"
-                placeholder="Ej: A, Ayúdame" maxlength="50" class="campo campo--mayusculas"
+                placeholder="Ej: A, Ayúdame" maxlength="50" class="sz-campo__input campo--mayusculas"
                 [class.campo--aviso]="formulario.requiere_practica && (!formulario.sena || formulario.sena.trim().length === 0)">
               <small class="ayuda-texto">
                 <i class="bi bi-info-circle" aria-hidden="true"></i>
@@ -271,11 +271,11 @@
               </small>
             </div>
 
-            <div class="campo-grupo">
-              <label class="etiqueta" for="clase-orden">
+            <div class="sz-campo">
+              <label class="sz-campo__etiqueta" for="clase-orden">
                 Orden <span class="requerido" aria-hidden="true">*</span>
               </label>
-              <input id="clase-orden" type="number" [(ngModel)]="formulario.orden" name="orden" min="1" class="campo">
+              <input id="clase-orden" type="number" [(ngModel)]="formulario.orden" name="orden" min="1" class="sz-campo__input">
               <small class="ayuda-texto">
                 <i class="bi bi-sort-numeric-down" aria-hidden="true"></i>
                 Posición en la lección
@@ -283,22 +283,22 @@
             </div>
           </div>
 
-          <div class="campo-grupo">
-            <label class="etiqueta" for="clase-descripcion">Descripción</label>
+          <div class="sz-campo">
+            <label class="sz-campo__etiqueta" for="clase-descripcion">Descripción</label>
             <textarea id="clase-descripcion" [(ngModel)]="formulario.descripcion" name="descripcion"
-              placeholder="Descripción breve de la clase..." rows="3" class="campo"></textarea>
+              placeholder="Descripción breve de la clase..." rows="3" class="sz-campo__input"></textarea>
           </div>
 
-          <div class="campo-grupo">
-            <label class="etiqueta" for="clase-contenido">Contenido de texto</label>
+          <div class="sz-campo">
+            <label class="sz-campo__etiqueta" for="clase-contenido">Contenido de texto</label>
             <textarea id="clase-contenido" [(ngModel)]="formulario.contenido_texto" name="contenido_texto"
-              placeholder="Contenido educativo completo de la clase..." rows="4" class="campo"></textarea>
+              placeholder="Contenido educativo completo de la clase..." rows="4" class="sz-campo__input"></textarea>
           </div>
 
-          <div class="campo-grupo">
-            <label class="etiqueta" for="clase-duracion">Duración estimada (minutos)</label>
+          <div class="sz-campo">
+            <label class="sz-campo__etiqueta" for="clase-duracion">Duración estimada (minutos)</label>
             <input id="clase-duracion" type="number" [(ngModel)]="formulario.duracion_estimada"
-              name="duracion_estimada" min="1" placeholder="10" class="campo">
+              name="duracion_estimada" min="1" placeholder="10" class="sz-campo__input">
           </div>
         </fieldset>
 
@@ -308,10 +308,10 @@
             <span>Video de la clase</span>
           </legend>
 
-          <div class="campo-grupo">
-            <label class="etiqueta" for="clase-video-file">Subir video propio</label>
+          <div class="sz-campo">
+            <label class="sz-campo__etiqueta" for="clase-video-file">Subir video propio</label>
             <input #inputVideo id="clase-video-file" type="file" accept=".mp4,.webm,video/mp4,video/webm"
-              class="campo" (change)="seleccionarVideo($event)" [disabled]="subiendoVideo || guardando">
+              class="sz-campo__input" (change)="seleccionarVideo($event)" [disabled]="subiendoVideo || guardando">
             <small class="ayuda-texto">
               <i class="bi bi-info-circle" aria-hidden="true"></i>
               MP4 o WebM, máximo 300 MB. Tiene prioridad sobre el video externo.
@@ -337,7 +337,7 @@
             <div class="video-actual" *ngIf="modoEdicion && tieneVideoLocal(claseSeleccionada)">
               <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
               <span>Esta clase ya tiene un video subido. Si subes otro, lo reemplazará.</span>
-              <button type="button" class="boton boton--peligro boton--pequeno"
+              <button type="button" class="sz-btn sz-btn--peligro sz-btn--pequeno"
                 (click)="eliminarVideoLocal()" [disabled]="eliminandoVideo || subiendoVideo">
                 <i class="bi bi-trash3" aria-hidden="true"></i>
                 <span>Eliminar video subido</span>
@@ -345,19 +345,19 @@
             </div>
           </div>
 
-          <div class="campo-grupo">
-            <label class="etiqueta" for="clase-tipo-video">Tipo de video externo</label>
-            <select id="clase-tipo-video" [(ngModel)]="formulario.tipo_video" name="tipo_video" class="campo">
+          <div class="sz-campo">
+            <label class="sz-campo__etiqueta" for="clase-tipo-video">Tipo de video externo</label>
+            <select id="clase-tipo-video" [(ngModel)]="formulario.tipo_video" name="tipo_video" class="sz-campo__input">
               <option *ngFor="let tipo of tiposVideo" [value]="tipo.valor">{{ tipo.etiqueta }}</option>
             </select>
           </div>
 
-          <div class="campo-grupo">
-            <label class="etiqueta" for="clase-video-url">URL del video externo</label>
+          <div class="sz-campo">
+            <label class="sz-campo__etiqueta" for="clase-video-url">URL del video externo</label>
             <div class="campo-con-boton">
               <input id="clase-video-url" type="text" [(ngModel)]="formulario.video_url" name="video_url"
-                placeholder="https://youtube.com/watch?v=..." class="campo">
-              <button type="button" class="boton boton--secundario boton--pequeno"
+                placeholder="https://youtube.com/watch?v=..." class="sz-campo__input">
+              <button type="button" class="sz-btn sz-btn--secundario sz-btn--pequeno"
                 (click)="extraerVideoId()" title="Extraer ID del video">
                 <i class="bi bi-magic" aria-hidden="true"></i>
                 <span>Extraer</span>
@@ -369,10 +369,10 @@
             </small>
           </div>
 
-          <div class="campo-grupo">
-            <label class="etiqueta" for="clase-video-id">ID del video</label>
+          <div class="sz-campo">
+            <label class="sz-campo__etiqueta" for="clase-video-id">ID del video</label>
             <input id="clase-video-id" type="text" [(ngModel)]="formulario.video_id" name="video_id"
-              placeholder="ID extraído automáticamente" class="campo">
+              placeholder="ID extraído automáticamente" class="sz-campo__input">
             <small class="ayuda-texto">
               <i class="bi bi-code-slash" aria-hidden="true"></i>
               Se extrae automáticamente de la URL
@@ -386,16 +386,16 @@
             <span>Recursos adicionales</span>
           </legend>
 
-          <div class="campo-grupo">
-            <label class="etiqueta" for="clase-imagen">URL imagen de referencia</label>
+          <div class="sz-campo">
+            <label class="sz-campo__etiqueta" for="clase-imagen">URL imagen de referencia</label>
             <input id="clase-imagen" type="text" [(ngModel)]="formulario.imagen_referencia"
-              name="imagen_referencia" placeholder="https://..." class="campo">
+              name="imagen_referencia" placeholder="https://..." class="sz-campo__input">
           </div>
 
-          <div class="campo-grupo">
-            <label class="etiqueta" for="clase-gif">URL GIF de demostración</label>
+          <div class="sz-campo">
+            <label class="sz-campo__etiqueta" for="clase-gif">URL GIF de demostración</label>
             <input id="clase-gif" type="text" [(ngModel)]="formulario.gif_demostracion"
-              name="gif_demostracion" placeholder="https://..." class="campo">
+              name="gif_demostracion" placeholder="https://..." class="sz-campo__input">
           </div>
         </fieldset>
 
@@ -405,18 +405,18 @@
             <span>Tips y consejos</span>
           </legend>
 
-          <div class="campo-grupo">
-            <label class="etiqueta" for="clase-tips">Tips</label>
+          <div class="sz-campo">
+            <label class="sz-campo__etiqueta" for="clase-tips">Tips</label>
             <textarea id="clase-tips" [(ngModel)]="formulario.tips" name="tips"
               placeholder="Consejos útiles para realizar la seña correctamente..."
-              rows="3" class="campo"></textarea>
+              rows="3" class="sz-campo__input"></textarea>
           </div>
 
-          <div class="campo-grupo">
-            <label class="etiqueta" for="clase-errores">Errores comunes</label>
+          <div class="sz-campo">
+            <label class="sz-campo__etiqueta" for="clase-errores">Errores comunes</label>
             <textarea id="clase-errores" [(ngModel)]="formulario.errores_comunes" name="errores_comunes"
               placeholder="Errores frecuentes que cometen los estudiantes..."
-              rows="3" class="campo"></textarea>
+              rows="3" class="sz-campo__input"></textarea>
           </div>
         </fieldset>
 
@@ -426,7 +426,7 @@
             <span>Configuración de práctica</span>
           </legend>
 
-          <div class="campo-grupo">
+          <div class="sz-campo">
             <label class="casilla-label" for="clase-requiere-practica">
               <input id="clase-requiere-practica" type="checkbox" class="casilla"
                 [(ngModel)]="formulario.requiere_practica" name="requiere_practica">
@@ -443,26 +443,26 @@
 
           <div *ngIf="formulario.requiere_practica" class="practica-config">
             <div class="rejilla-tres">
-              <div class="campo-grupo">
-                <label class="etiqueta" for="clase-intentos-min">Intentos mínimos</label>
+              <div class="sz-campo">
+                <label class="sz-campo__etiqueta" for="clase-intentos-min">Intentos mínimos</label>
                 <input id="clase-intentos-min" type="number" [(ngModel)]="formulario.intentos_minimos"
-                  name="intentos_minimos" min="1" class="campo">
+                  name="intentos_minimos" min="1" class="sz-campo__input">
                 <small class="ayuda-texto">
                   <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
                   Número mínimo de intentos
                 </small>
               </div>
-              <div class="campo-grupo">
-                <label class="etiqueta" for="clase-precision-min">Precisión mínima</label>
+              <div class="sz-campo">
+                <label class="sz-campo__etiqueta" for="clase-precision-min">Precisión mínima</label>
                 <input id="clase-precision-min" type="number" [(ngModel)]="formulario.precision_minima"
-                  name="precision_minima" min="0" max="1" step="0.05" class="campo">
+                  name="precision_minima" min="0" max="1" step="0.05" class="sz-campo__input">
                 <small class="ayuda-texto">
                   <i class="bi bi-percent" aria-hidden="true"></i>
                   Valor entre 0 y 1 (ej: 0.7 = 70%)
                 </small>
               </div>
-              <div class="campo-grupo">
-                <span class="etiqueta">Equivale a</span>
+              <div class="sz-campo">
+                <span class="sz-campo__etiqueta">Equivale a</span>
                 <div class="porcentaje-display" aria-hidden="true">
                   <span class="porcentaje-numero">{{ (formulario.precision_minima * 100).toFixed(0) }}</span>
                   <span class="porcentaje-simbolo">%</span>
@@ -478,7 +478,7 @@
             <span>Estado</span>
           </legend>
 
-          <div class="campo-grupo">
+          <div class="sz-campo">
             <label class="casilla-label" for="clase-activa">
               <input id="clase-activa" type="checkbox" class="casilla"
                 [(ngModel)]="formulario.activa" name="activa">
@@ -496,10 +496,10 @@
       </div>
 
       <footer class="modal-pie">
-        <button type="button" class="boton boton--secundario" (click)="cerrarModal()" [disabled]="subiendoVideo">
+        <button type="button" class="sz-btn sz-btn--secundario" (click)="cerrarModal()" [disabled]="subiendoVideo">
           <i class="bi bi-x-circle" aria-hidden="true"></i> Cancelar
         </button>
-        <button type="button" class="boton boton--primario" (click)="guardarClase()"
+        <button type="button" class="sz-btn sz-btn--primario" (click)="guardarClase()"
           [disabled]="guardando || subiendoVideo">
           <span *ngIf="!guardando && !subiendoVideo" class="boton-contenido">
             <i class="bi bi-check-circle-fill" aria-hidden="true"></i>

@@ -1,6 +1,6 @@
-<main class="pagina">
+<main class="sz-pagina sz-contenido">
 
-  <header class="encabezado">
+  <header class="sz-encabezado-pagina">
     <h1>
       <i class="bi bi-brain" aria-hidden="true"></i>
       <span>Entrenamiento del modelo IA (video LSTM)</span>
@@ -8,7 +8,7 @@
     <p>Gestiona el dataset de videos, selecciona categorías y entrena modelos de reconocimiento de señas</p>
   </header>
 
-  <div *ngIf="error" class="aviso aviso--error" role="alert">
+  <div *ngIf="error" class="sz-alerta sz-alerta--error" role="alert">
     <i class="bi bi-exclamation-circle aviso-icono" aria-hidden="true"></i>
     <div class="aviso-cuerpo"><strong>Error:</strong> {{ error }}</div>
     <button type="button" class="aviso-cerrar" aria-label="Cerrar alerta" (click)="error = null">
@@ -16,7 +16,7 @@
     </button>
   </div>
 
-  <div *ngIf="mensaje && !entrenando" class="aviso aviso--ok" role="status">
+  <div *ngIf="mensaje && !entrenando" class="sz-alerta sz-alerta--ok" role="status">
     <i class="bi bi-check-circle aviso-icono" aria-hidden="true"></i>
     <div class="aviso-cuerpo">
       <strong>Éxito:</strong>
@@ -118,7 +118,7 @@
         </div>
       </div>
 
-      <div class="aviso aviso--info aviso--sin-margen" role="status">
+      <div class="sz-alerta" role="status">
         <span class="spinner" aria-hidden="true"></span>
         <div class="aviso-cuerpo">
           <span class="sr-only">Procesando...</span>
@@ -248,21 +248,21 @@
             </h3>
 
             <div class="acciones acciones--izquierda bloque-separado">
-              <button type="button" class="boton boton--pequeno" [class.boton--primario]="modoSubida === 'carpeta'"
-                [class.boton--secundario]="modoSubida !== 'carpeta'" (click)="modoSubida = 'carpeta'">
+              <button type="button" class="sz-btn sz-btn--pequeno" [class.sz-btn--primario]="modoSubida === 'carpeta'"
+                [class.sz-btn--secundario]="modoSubida !== 'carpeta'" (click)="modoSubida = 'carpeta'">
                 <i class="bi bi-folder2-open" aria-hidden="true"></i> Subir carpeta
               </button>
-              <button type="button" class="boton boton--pequeno" [class.boton--primario]="modoSubida === 'individual'"
-                [class.boton--secundario]="modoSubida !== 'individual'" (click)="modoSubida = 'individual'">
+              <button type="button" class="sz-btn sz-btn--pequeno" [class.sz-btn--primario]="modoSubida === 'individual'"
+                [class.sz-btn--secundario]="modoSubida !== 'individual'" (click)="modoSubida = 'individual'">
                 <i class="bi bi-file-earmark-play" aria-hidden="true"></i> Subir una seña
               </button>
             </div>
 
             <div *ngIf="modoSubida === 'carpeta'" class="rejilla-campos">
 
-              <div class="campo-grupo">
-                <label class="etiqueta" for="campo-categoria-carpeta">Categoría (opcional)</label>
-                <select id="campo-categoria-carpeta" class="campo" [ngModel]="categoriaSeleccionada"
+              <div class="sz-campo">
+                <label class="sz-campo__etiqueta" for="campo-categoria-carpeta">Categoría (opcional)</label>
+                <select id="campo-categoria-carpeta" class="sz-campo__input" [ngModel]="categoriaSeleccionada"
                   (ngModelChange)="cambiarCategoriaCarpeta($event)" [disabled]="subiendoCarpeta"
                   aria-describedby="ayuda-categoria-carpeta">
                   <option [ngValue]="null">Automática según carpeta</option>
@@ -275,11 +275,11 @@
                 </small>
               </div>
 
-              <div class="campo-grupo" (dragover)="onDragOver($event)" (dragleave)="onDragLeave($event)"
+              <div class="sz-campo" (dragover)="onDragOver($event)" (dragleave)="onDragLeave($event)"
                 (drop)="onDrop($event)" [style.outline]="arrastrando ? '2px dashed #2563eb' : 'none'"
                 [style.outline-offset.px]="4">
-                <label class="etiqueta" for="carpetaVideos">Carpetas de videos</label>
-                <input id="carpetaVideos" type="file" class="campo" webkitdirectory directory multiple
+                <label class="sz-campo__etiqueta" for="carpetaVideos">Carpetas de videos</label>
+                <input id="carpetaVideos" type="file" class="sz-campo__input" webkitdirectory directory multiple
                   [disabled]="subiendoCarpeta" (change)="onCarpetaSelect($event)">
                 <small class="ayuda-texto">
                   Estructura esperada: Categoría / Seña / video.mp4. Puedes agregar varias carpetas: vuelve a elegir
@@ -288,7 +288,7 @@
               </div>
 
               <div class="ancho-completo" *ngIf="videosCarpeta.length > 0">
-                <div class="aviso aviso--info aviso--sin-margen" role="status">
+                <div class="sz-alerta" role="status">
                   <i class="bi bi-info-circle aviso-icono" aria-hidden="true"></i>
                   <div class="aviso-cuerpo">
                     <strong>{{ videosCarpeta.length }}</strong> video(s) en <strong>{{ resumenCarpeta.length }}</strong>
@@ -320,7 +320,7 @@
               </div>
 
               <div class="ancho-completo" *ngIf="omitidosCarpeta.length > 0">
-                <div class="aviso aviso--warn aviso--sin-margen" role="status">
+                <div class="sz-alerta sz-alerta--alerta" role="status">
                   <i class="bi bi-exclamation-triangle aviso-icono" aria-hidden="true"></i>
                   <div class="aviso-cuerpo">
                     <strong>{{ omitidosCarpeta.length }}</strong> archivo(s) omitido(s) por no coincidir con ninguna
@@ -354,7 +354,7 @@
               </div>
 
               <div class="ancho-completo" *ngIf="erroresCarpeta.length > 0">
-                <div class="aviso aviso--error aviso--sin-margen" role="alert">
+                <div class="sz-alerta sz-alerta--error" role="alert">
                   <i class="bi bi-exclamation-circle aviso-icono" aria-hidden="true"></i>
                   <div class="aviso-cuerpo">
                     <strong>Errores:</strong>
@@ -367,11 +367,11 @@
               </div>
 
               <div class="ancho-completo acciones">
-                <button type="button" class="boton boton--secundario" (click)="limpiarCarpeta()"
+                <button type="button" class="sz-btn sz-btn--secundario" (click)="limpiarCarpeta()"
                   [disabled]="subiendoCarpeta || (videosCarpeta.length === 0 && omitidosCarpeta.length === 0)">
                   <i class="bi bi-x-circle" aria-hidden="true"></i> Limpiar
                 </button>
-                <button type="button" class="boton boton--primario" (click)="subirCarpeta()"
+                <button type="button" class="sz-btn sz-btn--primario" (click)="subirCarpeta()"
                   [disabled]="subiendoCarpeta || videosCarpeta.length === 0">
                   <span *ngIf="!subiendoCarpeta" class="boton-contenido">
                     <i class="bi bi-cloud-arrow-up" aria-hidden="true"></i> Subir {{ videosCarpeta.length }} videos
@@ -386,9 +386,9 @@
 
             <div *ngIf="modoSubida === 'individual'" class="rejilla-campos">
 
-              <div class="campo-grupo">
-                <label class="etiqueta" for="campo-categoria-subida">Categoría</label>
-                <select id="campo-categoria-subida" class="campo" [(ngModel)]="categoriaSeleccionada" required>
+              <div class="sz-campo">
+                <label class="sz-campo__etiqueta" for="campo-categoria-subida">Categoría</label>
+                <select id="campo-categoria-subida" class="sz-campo__input" [(ngModel)]="categoriaSeleccionada" required>
                   <option [ngValue]="null" disabled>Selecciona una categoría</option>
                   <option *ngFor="let categoria of categorias" [ngValue]="categoria.id">
                     {{ categoria.nombre | titlecase }}
@@ -397,20 +397,20 @@
                 </select>
               </div>
 
-              <div class="campo-grupo">
-                <label class="etiqueta" for="campo-sena-subida">Seña / letra / número</label>
-                <input id="campo-sena-subida" type="text" class="campo campo--mayusculas" [(ngModel)]="senaSeleccionada"
+              <div class="sz-campo">
+                <label class="sz-campo__etiqueta" for="campo-sena-subida">Seña / letra / número</label>
+                <input id="campo-sena-subida" type="text" class="sz-campo__input campo--mayusculas" [(ngModel)]="senaSeleccionada"
                   placeholder="Ej: A, HOLA, 1" maxlength="50" autocomplete="off">
               </div>
 
-              <div class="campo-grupo">
-                <label class="etiqueta" for="campo-videos-subida">Seleccionar videos</label>
-                <input id="campo-videos-subida" type="file" class="campo" (change)="onFileSelect($event)"
+              <div class="sz-campo">
+                <label class="sz-campo__etiqueta" for="campo-videos-subida">Seleccionar videos</label>
+                <input id="campo-videos-subida" type="file" class="sz-campo__input" (change)="onFileSelect($event)"
                   accept="video/mp4,video/webm,video/avi" multiple>
               </div>
 
               <div class="ancho-completo" *ngIf="archivosSeleccionados.length > 0">
-                <div class="aviso aviso--info aviso--sin-margen" role="status">
+                <div class="sz-alerta" role="status">
                   <i class="bi bi-info-circle aviso-icono" aria-hidden="true"></i>
                   <div class="aviso-cuerpo">
                     <strong>{{ archivosSeleccionados.length }}</strong> video(s) seleccionado(s)
@@ -419,7 +419,7 @@
               </div>
 
               <div class="ancho-completo">
-                <button type="button" class="boton boton--primario boton--bloque" (click)="subirVideos()"
+                <button type="button" class="sz-btn sz-btn--primario sz-bloque" (click)="subirVideos()"
                   [disabled]="!categoriaSeleccionada || !senaSeleccionada || archivosSeleccionados.length === 0 || cargando">
                   <span *ngIf="!cargando" class="boton-contenido">
                     <i class="bi bi-cloud-arrow-up" aria-hidden="true"></i> Subir videos
@@ -517,30 +517,30 @@
           <div class="tarjeta-cuerpo">
             <div class="rejilla-campos">
 
-              <div class="campo-grupo ancho-completo">
-                <label class="etiqueta" for="archivoModelo">Archivo del modelo (.pth o .pt)</label>
-                <input type="file" class="campo" id="archivoModelo" (change)="onModeloFileSelect($event)"
+              <div class="sz-campo ancho-completo">
+                <label class="sz-campo__etiqueta" for="archivoModelo">Archivo del modelo (.pth o .pt)</label>
+                <input type="file" class="sz-campo__input" id="archivoModelo" (change)="onModeloFileSelect($event)"
                   accept=".pth,.pt" aria-describedby="ayuda-archivo-modelo">
                 <small id="ayuda-archivo-modelo" class="ayuda-texto">
                   Selecciona un archivo de modelo PyTorch entrenado
                 </small>
               </div>
 
-              <div class="campo-grupo">
-                <label class="etiqueta" for="campo-nombre-modelo-carga">Nombre del modelo</label>
-                <input id="campo-nombre-modelo-carga" type="text" class="campo" [(ngModel)]="nombreModeloCarga"
+              <div class="sz-campo">
+                <label class="sz-campo__etiqueta" for="campo-nombre-modelo-carga">Nombre del modelo</label>
+                <input id="campo-nombre-modelo-carga" type="text" class="sz-campo__input" [(ngModel)]="nombreModeloCarga"
                   placeholder="modelo_senas_v1" autocomplete="off" [disabled]="!archivoModeloSeleccionado">
               </div>
 
-              <div class="campo-grupo">
-                <label class="etiqueta" for="campo-descripcion-modelo-carga">Descripción (opcional)</label>
-                <input id="campo-descripcion-modelo-carga" type="text" class="campo"
+              <div class="sz-campo">
+                <label class="sz-campo__etiqueta" for="campo-descripcion-modelo-carga">Descripción (opcional)</label>
+                <input id="campo-descripcion-modelo-carga" type="text" class="sz-campo__input"
                   [(ngModel)]="descripcionModeloCarga" placeholder="Modelo entrenado externamente" autocomplete="off"
                   [disabled]="!archivoModeloSeleccionado">
               </div>
 
               <div class="ancho-completo" *ngIf="tieneClasesDetectadas">
-                <div class="aviso aviso--warn aviso--sin-margen" role="status">
+                <div class="sz-alerta sz-alerta--alerta" role="status">
                   <i class="bi bi-lightbulb aviso-icono" aria-hidden="true"></i>
                   <div class="aviso-cuerpo aviso-cuerpo--fila">
                     <div class="aviso-texto">
@@ -548,7 +548,7 @@
                       <p><strong>Clases encontradas:</strong> {{ textoClasesDetectadas }}</p>
                       <small>Total: {{ clasesDetectadas.length }} clases detectadas</small>
                     </div>
-                    <button type="button" class="boton boton--secundario boton--pequeno"
+                    <button type="button" class="sz-btn sz-btn--secundario sz-btn--pequeno"
                       (click)="usarClasesDetectadas()">
                       <i class="bi bi-check-lg" aria-hidden="true"></i> Usar clases detectadas
                     </button>
@@ -556,9 +556,9 @@
                 </div>
               </div>
 
-              <div class="campo-grupo ancho-completo">
-                <label class="etiqueta" for="campo-clases-modelo-carga">Clases (JSON array)</label>
-                <textarea id="campo-clases-modelo-carga" class="campo campo--mono" rows="4"
+              <div class="sz-campo ancho-completo">
+                <label class="sz-campo__etiqueta" for="campo-clases-modelo-carga">Clases (JSON array)</label>
+                <textarea id="campo-clases-modelo-carga" class="sz-campo__input campo--mono" rows="4"
                   [(ngModel)]="clasesModeloCarga" (blur)="formatearClases()"
                   placeholder='["hola", "gracias", "adios", "por_favor", "ayuda"]'
                   aria-describedby="ayuda-clases-modelo-carga" [disabled]="!archivoModeloSeleccionado"></textarea>
@@ -575,7 +575,7 @@
               </div>
 
               <div class="ancho-completo acciones">
-                <button type="button" class="boton boton--secundario" (click)="validarModelo()"
+                <button type="button" class="sz-btn sz-btn--secundario" (click)="validarModelo()"
                   [disabled]="!archivoModeloSeleccionado || validandoModelo">
                   <span *ngIf="!validandoModelo" class="boton-contenido">
                     <i class="bi bi-check-circle" aria-hidden="true"></i> Validar modelo
@@ -586,12 +586,12 @@
                   </span>
                 </button>
 
-                <button type="button" class="boton boton--secundario" (click)="formatearClases()"
+                <button type="button" class="sz-btn sz-btn--secundario" (click)="formatearClases()"
                   [disabled]="!clasesModeloCarga">
                   <i class="bi bi-code-slash" aria-hidden="true"></i> Formatear JSON
                 </button>
 
-                <button type="button" class="boton boton--primario" (click)="cargarModelo()"
+                <button type="button" class="sz-btn sz-btn--primario" (click)="cargarModelo()"
                   [disabled]="!archivoModeloSeleccionado || !nombreModeloCarga || !clasesModeloCarga || cargandoModelo">
                   <span *ngIf="!cargandoModelo" class="boton-contenido">
                     <i class="bi bi-upload" aria-hidden="true"></i> Cargar modelo
@@ -604,8 +604,8 @@
               </div>
 
               <div class="ancho-completo" *ngIf="resultadoValidacion">
-                <div class="aviso aviso--sin-margen" [class.aviso--ok]="resultadoValidacion.valido"
-                  [class.aviso--error]="!resultadoValidacion.valido"
+                <div class="sz-alerta" [class.sz-alerta--ok]="resultadoValidacion.valido"
+                  [class.sz-alerta--error]="!resultadoValidacion.valido"
                   [attr.role]="resultadoValidacion.valido ? 'status' : 'alert'">
                   <i class="bi aviso-icono" aria-hidden="true" [class.bi-check-circle-fill]="resultadoValidacion.valido"
                     [class.bi-x-circle-fill]="!resultadoValidacion.valido"></i>
@@ -657,35 +657,35 @@
             </h3>
 
             <div class="rejilla-campos bloque-separado">
-              <div class="campo-grupo">
-                <label class="etiqueta" for="campo-nombre-modelo">Nombre del modelo (obligatorio)</label>
-                <input id="campo-nombre-modelo" type="text" class="campo" [(ngModel)]="configuracion.nombre_modelo"
+              <div class="sz-campo">
+                <label class="sz-campo__etiqueta" for="campo-nombre-modelo">Nombre del modelo (obligatorio)</label>
+                <input id="campo-nombre-modelo" type="text" class="sz-campo__input" [(ngModel)]="configuracion.nombre_modelo"
                   placeholder="modelo_video_custom" autocomplete="off">
               </div>
 
-              <div class="campo-grupo">
-                <label class="etiqueta" for="campo-epocas">Épocas de entrenamiento</label>
-                <input id="campo-epocas" type="number" class="campo" [(ngModel)]="configuracion.epochs" min="10"
+              <div class="sz-campo">
+                <label class="sz-campo__etiqueta" for="campo-epocas">Épocas de entrenamiento</label>
+                <input id="campo-epocas" type="number" class="sz-campo__input" [(ngModel)]="configuracion.epochs" min="10"
                   max="200" aria-describedby="ayuda-epocas">
                 <small id="ayuda-epocas" class="ayuda-texto">Recomendado: 50-100 épocas</small>
               </div>
             </div>
 
             <div class="bloque-separado">
-              <p class="etiqueta" id="etiqueta-categorias-entrenar">Seleccionar categorías para entrenar</p>
+              <p class="sz-campo__etiqueta" id="etiqueta-categorias-entrenar">Seleccionar categorías para entrenar</p>
 
               <div class="acciones acciones--izquierda">
-                <button type="button" class="boton boton--secundario boton--pequeno"
+                <button type="button" class="sz-btn sz-btn--secundario sz-btn--pequeno"
                   (click)="seleccionarTodasCategorias()">
                   <i class="bi bi-check-all" aria-hidden="true"></i> Seleccionar todas
                 </button>
-                <button type="button" class="boton boton--secundario boton--pequeno"
+                <button type="button" class="sz-btn sz-btn--secundario sz-btn--pequeno"
                   (click)="deseleccionarTodasCategorias()">
                   <i class="bi bi-x-circle" aria-hidden="true"></i> Deseleccionar todas
                 </button>
               </div>
 
-              <div *ngIf="categorias.length === 0" class="aviso aviso--warn" role="status">
+              <div *ngIf="categorias.length === 0" class="sz-alerta sz-alerta--alerta" role="status">
                 <i class="bi bi-exclamation-triangle aviso-icono" aria-hidden="true"></i>
                 <div class="aviso-cuerpo">No hay categorías disponibles</div>
               </div>
@@ -709,7 +709,7 @@
                 </div>
               </div>
 
-              <div *ngIf="configuracion.categoria_ids.length > 0" class="aviso aviso--info" role="status">
+              <div *ngIf="configuracion.categoria_ids.length > 0" class="sz-alerta" role="status">
                 <i class="bi bi-info-circle aviso-icono" aria-hidden="true"></i>
                 <div class="aviso-cuerpo">
                   <strong>{{ configuracion.categoria_ids.length }}</strong> categoría(s) seleccionada(s)
@@ -718,7 +718,7 @@
             </div>
 
             <div class="bloque-accion">
-              <button type="button" class="boton boton--primario boton--bloque" (click)="iniciarEntrenamiento()"
+              <button type="button" class="sz-btn sz-btn--primario sz-bloque" (click)="iniciarEntrenamiento()"
                 [disabled]="entrenando || configuracion.categoria_ids.length === 0 || totalVideosAprobados < 5">
                 <i class="bi bi-play-circle" aria-hidden="true"></i> Iniciar entrenamiento
               </button>
@@ -744,7 +744,7 @@
                   Asigna modelos específicos a cada categoría para mejorar la precisión del reconocimiento
                 </p>
               </div>
-              <button type="button" class="boton boton--primario" (click)="abrirModalAsignacion()">
+              <button type="button" class="sz-btn sz-btn--primario" (click)="abrirModalAsignacion()">
                 <i class="bi bi-gear" aria-hidden="true"></i> Configurar asignaciones
               </button>
             </div>
@@ -823,7 +823,7 @@
               </h3>
 
               <div class="acciones acciones--izquierda">
-                <button type="button" class="boton boton--secundario boton--pequeno"
+                <button type="button" class="sz-btn sz-btn--secundario sz-btn--pequeno"
                   (click)="verCatalogosConfusiones()">
                   <i class="bi bi-diagram-3" aria-hidden="true"></i> Ver catálogos de confusiones
                 </button>
@@ -831,7 +831,7 @@
                 <div class="interruptor-grupo">
                   <input class="interruptor" type="checkbox" role="switch" id="modoEnsemble" [checked]="modoEnsemble"
                     (click)="toggleModoEnsemble()">
-                  <label class="etiqueta etiqueta--en-linea" for="modoEnsemble">
+                  <label class="sz-campo__etiqueta etiqueta--en-linea" for="modoEnsemble">
                     <i class="bi bi-diagram-3" aria-hidden="true"></i> Modo ensemble
                   </label>
                 </div>
@@ -869,9 +869,9 @@
                         <span class="insignia insignia--neutra">{{ modelo.num_clases }} clases</span>
                       </div>
 
-                      <div *ngIf="estaModeloSeleccionadoEnsemble(modelo.nombre)" class="campo-grupo">
-                        <label class="etiqueta etiqueta--pequena" [for]="'peso-' + modelo.nombre">Peso:</label>
-                        <input [id]="'peso-' + modelo.nombre" type="number" class="campo" min="0.1" max="10" step="0.1"
+                      <div *ngIf="estaModeloSeleccionadoEnsemble(modelo.nombre)" class="sz-campo">
+                        <label class="sz-campo__etiqueta etiqueta--pequena" [for]="'peso-' + modelo.nombre">Peso:</label>
+                        <input [id]="'peso-' + modelo.nombre" type="number" class="sz-campo__input" min="0.1" max="10" step="0.1"
                           [(ngModel)]="pesosEnsemble[modelo.nombre]"
                           (change)="actualizarPesoEnsemble(modelo.nombre, $event)" placeholder="1.0">
                       </div>
@@ -879,13 +879,13 @@
                   </div>
                 </div>
 
-                <div *ngIf="modelos.length === 0" class="aviso aviso--info" role="status">
+                <div *ngIf="modelos.length === 0" class="sz-alerta" role="status">
                   <i class="bi bi-info-circle aviso-icono" aria-hidden="true"></i>
                   <div class="aviso-cuerpo">No hay modelos disponibles para ensemble</div>
                 </div>
 
                 <div *ngIf="modelosSeleccionadosEnsemble.length > 0">
-                  <div class="aviso aviso--info" role="status">
+                  <div class="sz-alerta" role="status">
                     <i class="bi bi-list-check aviso-icono" aria-hidden="true"></i>
                     <div class="aviso-cuerpo">
                       <h4 class="aviso-titulo">Resumen del ensemble</h4>
@@ -902,7 +902,7 @@
                   </div>
 
                   <div class="acciones acciones--izquierda">
-                    <button type="button" class="boton boton--primario" (click)="aplicarEnsemble()"
+                    <button type="button" class="sz-btn sz-btn--primario" (click)="aplicarEnsemble()"
                       [disabled]="modelosSeleccionadosEnsemble.length < 2 || configurandoEnsemble">
                       <span *ngIf="!configurandoEnsemble" class="boton-contenido">
                         <i class="bi bi-check-lg" aria-hidden="true"></i> Aplicar ensemble
@@ -913,17 +913,17 @@
                       </span>
                     </button>
 
-                    <button type="button" class="boton boton--secundario" (click)="limpiarSeleccionEnsemble()">
+                    <button type="button" class="sz-btn sz-btn--secundario" (click)="limpiarSeleccionEnsemble()">
                       <i class="bi bi-x-circle" aria-hidden="true"></i> Limpiar
                     </button>
 
-                    <button type="button" class="boton boton--peligro" (click)="desactivarTodosModelos()">
+                    <button type="button" class="sz-btn sz-btn--peligro" (click)="desactivarTodosModelos()">
                       <i class="bi bi-power" aria-hidden="true"></i> Desactivar todos
                     </button>
                   </div>
                 </div>
 
-                <div *ngIf="modelosSeleccionadosEnsemble.length === 0 && modoEnsemble" class="aviso aviso--warn"
+                <div *ngIf="modelosSeleccionadosEnsemble.length === 0 && modoEnsemble" class="sz-alerta sz-alerta--alerta"
                   role="status">
                   <i class="bi bi-exclamation-triangle aviso-icono" aria-hidden="true"></i>
                   <div class="aviso-cuerpo">Selecciona al menos 2 modelos para crear un ensemble</div>
@@ -984,7 +984,7 @@
                     </td>
                     <td>
                       <div class="acciones acciones--modelo" *ngIf="modelo.nombre">
-                        <button type="button" class="boton boton--pequeno boton--primario"
+                        <button type="button" class="sz-btn sz-btn--pequeno sz-btn--primario"
                           (click)="descargarModelo(modelo)" [disabled]="descargandoModelo === modelo.nombre">
                           <span *ngIf="descargandoModelo !== modelo.nombre">
                             <i class="bi bi-download" aria-hidden="true"></i> Descargar .pth
@@ -994,19 +994,19 @@
                           </span>
                         </button>
 
-                        <button type="button" class="boton boton--pequeno boton--secundario"
+                        <button type="button" class="sz-btn sz-btn--pequeno sz-btn--secundario"
                           (click)="verConfusionesModelo(modelo)">
                           <i class="bi bi-eye" aria-hidden="true"></i> Ver metadatos
                         </button>
 
-                        <button type="button" class="boton boton--pequeno boton--secundario"
+                        <button type="button" class="sz-btn sz-btn--pequeno sz-btn--secundario"
                           (click)="descargarMetadatosModelo(modelo)">
                           <i class="bi bi-file-earmark-arrow-down" aria-hidden="true"></i> .meta.json
                         </button>
                       </div>
 
                       <div class="acciones-modelo">
-                        <button type="button" class="boton boton--secundario boton--pequeno"
+                        <button type="button" class="sz-btn sz-btn--secundario sz-btn--pequeno"
                           (click)="alternarEstado(modelo)" [disabled]="modoEnsemble"
                           [attr.aria-label]="modelo.activo ? 'Desactivar' : 'Activar'"
                           [title]="modelo.activo ? 'Desactivar' : 'Activar'">
@@ -1015,7 +1015,7 @@
                           <span class="texto-xl">{{ modelo.activo ? 'Desactivar' : 'Activar' }}</span>
                         </button>
 
-                        <button type="button" class="boton boton--peligro boton--pequeno"
+                        <button type="button" class="sz-btn sz-btn--peligro sz-btn--pequeno"
                           (click)="eliminarModelo(modelo, false)"
                           [disabled]="modoEnsemble && estaModeloSeleccionadoEnsemble(modelo.nombre)"
                           aria-label="Eliminar" title="Eliminar">
@@ -1030,7 +1030,7 @@
             </div>
 
             <div *ngIf="ensembleActivo.length > 1" class="bloque-superior">
-              <div class="aviso aviso--info aviso--sin-margen" role="status">
+              <div class="sz-alerta" role="status">
                 <i class="bi bi-diagram-3 aviso-icono" aria-hidden="true"></i>
                 <div class="aviso-cuerpo">
                   <h4 class="aviso-titulo">Ensemble activo</h4>
@@ -1070,7 +1070,7 @@
 
       <div class="modal-cuerpo">
 
-        <div class="aviso aviso--info">
+        <div class="sz-alerta">
           <i class="bi bi-info-circle aviso-icono" aria-hidden="true"></i>
           <div class="aviso-cuerpo">
             <h3 class="aviso-titulo">¿Por qué asignar modelos específicos?</h3>
@@ -1133,7 +1133,7 @@
                     <label class="sr-only" [for]="'modelo-categoria-' + categoria.id">
                       Nuevo modelo para {{ categoria.nombre }}
                     </label>
-                    <select class="campo" [id]="'modelo-categoria-' + categoria.id"
+                    <select class="sz-campo__input" [id]="'modelo-categoria-' + categoria.id"
                       [value]="obtenerModeloSeleccionado(categoria.id) || ''"
                       (change)="seleccionarModeloParaCategoria(categoria.id, $any($event.target).value)">
                       <option value="">Sin cambios</option>
@@ -1147,7 +1147,7 @@
                   </td>
 
                   <td class="texto-derecha">
-                    <button type="button" class="boton boton--peligro boton--pequeno boton--icono"
+                    <button type="button" class="sz-btn sz-btn--peligro sz-btn--pequeno btn-icono"
                       *ngIf="categoria.tiene_modelo" (click)="desasignarModeloDeCategoria(categoria.id)"
                       title="Desasignar modelo actual" aria-label="Desasignar modelo actual">
                       <i class="bi bi-x-lg" aria-hidden="true"></i>
@@ -1158,7 +1158,7 @@
             </table>
           </div>
 
-          <div class="aviso aviso--warn bloque-superior" *ngIf="asignacionesModelo.size > 0" role="status">
+          <div class="sz-alerta sz-alerta--alerta bloque-superior" *ngIf="asignacionesModelo.size > 0" role="status">
             <i class="bi bi-exclamation-triangle aviso-icono" aria-hidden="true"></i>
             <div class="aviso-cuerpo">
               <strong>{{ asignacionesModelo.size }}</strong> cambio(s) pendiente(s)
@@ -1168,11 +1168,11 @@
       </div>
 
       <footer class="modal-pie">
-        <button type="button" class="boton boton--secundario" (click)="cerrarModalAsignacion()">
+        <button type="button" class="sz-btn sz-btn--secundario" (click)="cerrarModalAsignacion()">
           Cancelar
         </button>
 
-        <button type="button" class="boton boton--primario" (click)="aplicarAsignacionesModelos()"
+        <button type="button" class="sz-btn sz-btn--primario" (click)="aplicarAsignacionesModelos()"
           [disabled]="asignacionesModelo.size === 0 || cargando">
           <i class="bi bi-check-lg" aria-hidden="true"></i>
           Aplicar cambios ({{ asignacionesModelo.size }})

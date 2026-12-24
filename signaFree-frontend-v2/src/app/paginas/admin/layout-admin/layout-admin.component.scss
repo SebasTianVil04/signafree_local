@@ -1,0 +1,166 @@
+/* Layout de administración: barra lateral clara a la izquierda (≥900px)
+   y barra superior colapsable (<900px). Colores desde src/styles/sz-sistema.scss. */
+
+:host {
+  display: block;
+}
+
+.admin-layout {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  min-height: 100%;
+}
+
+/* ---------- Barra lateral ---------- */
+.admin-sidebar {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 24px 16px;
+  overflow-y: auto;
+  background: #eef2ff;
+  border-right: 1px solid var(--sz-borde);
+}
+
+.admin-sidebar__cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.admin-marca {
+  justify-content: flex-start;
+  padding: 0 8px;
+}
+
+.admin-marca__nombre {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--sz-tinta);
+  white-space: nowrap;
+}
+
+.admin-menu-toggle {
+  display: none;
+  width: 44px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--sz-borde-fuerte);
+  border-radius: var(--sz-radio-md);
+  background: var(--sz-superficie);
+  color: var(--sz-tinta);
+  font-size: 20px;
+  cursor: pointer;
+
+  &:hover { background: var(--sz-primario-suave); }
+  &:focus-visible { outline: 3px solid var(--sz-primario-suave); outline-offset: 2px; }
+}
+
+/* ---------- Navegación ---------- */
+.admin-nav__lista,
+.admin-nav__sublista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.admin-nav__sublista {
+  padding-left: 12px;
+  margin-top: 4px;
+}
+
+.admin-nav__grupo {
+  margin-top: 12px;
+}
+
+.admin-nav__grupo-titulo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px 4px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--sz-texto-2);
+}
+
+.admin-nav__enlace {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: var(--sz-radio-md);
+  color: var(--sz-tinta);
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 0.15s, color 0.15s;
+
+  i { font-size: 18px; flex: 0 0 auto; }
+
+  &:hover { background: var(--sz-primario-suave); color: var(--sz-tinta); }
+  &:focus-visible { outline: 3px solid var(--sz-primario-suave); outline-offset: 2px; }
+
+  &.activo {
+    background: var(--sz-primario);
+    color: #ffffff;
+    font-weight: 600;
+  }
+}
+
+.admin-contenido {
+  min-width: 0;
+}
+
+/* ---------- Responsive: barra superior colapsable ---------- */
+@media (max-width: 899.98px) {
+  .admin-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-sidebar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    height: auto;
+    max-height: 100vh;
+    gap: 0;
+    padding: 12px 16px;
+    border-right: none;
+    border-bottom: 1px solid var(--sz-borde);
+  }
+
+  .admin-sidebar__cabecera {
+    min-height: 44px;
+  }
+
+  .admin-menu-toggle {
+    display: inline-flex;
+  }
+
+  .admin-nav {
+    display: none;
+    margin-top: 12px;
+    max-height: calc(100vh - 80px);
+    overflow-y: auto;
+  }
+
+  .admin-sidebar.abierto .admin-nav {
+    display: block;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-nav__enlace { transition: none; }
+}

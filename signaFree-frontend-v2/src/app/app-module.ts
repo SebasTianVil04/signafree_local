@@ -78,6 +78,7 @@ import { LeccionesService } from './servicios/lecciones.service';
 import { NotificacionesService } from './servicios/notificaciones.service';
 import { BrowserModule } from '@angular/platform-browser';
 import { GestionMenuComponent } from './paginas/admin/gestion-menu/gestion-menu.component';
+import { LayoutAdminComponent } from './paginas/admin/layout-admin/layout-admin.component';
 
 @NgModule({
   declarations: [
@@ -126,6 +127,7 @@ import { GestionMenuComponent } from './paginas/admin/gestion-menu/gestion-menu.
     CamaraReconocimientoExamenComponent,
     GestionRolesComponent,
     GestionMenuComponent,
+    LayoutAdminComponent,
     TienePermisoDirective
   ],
   imports: [

@@ -1,16 +1,16 @@
-<main class="pagina">
-  <header class="encabezado">
+<main class="sz-pagina sz-contenido">
+  <header class="sz-encabezado-pagina">
     <div class="encabezado-texto">
       <h1>Gestión de lecciones</h1>
       <p>Administra las lecciones del sistema de aprendizaje</p>
     </div>
-    <button type="button" class="boton boton--primario" (click)="abrirModalNuevo()">
+    <button type="button" class="sz-btn sz-btn--primario" (click)="abrirModalNuevo()">
       <i class="bi bi-plus-circle-fill" aria-hidden="true"></i>
       <span>Nueva lección</span>
     </button>
   </header>
 
-  <div *ngIf="error && !mostrarModal" class="aviso aviso--error" role="alert">
+  <div *ngIf="error && !mostrarModal" class="sz-alerta sz-alerta--error" role="alert">
     <i class="bi bi-exclamation-triangle-fill aviso-icono" aria-hidden="true"></i>
     <div class="aviso-cuerpo"><strong>Error:</strong> {{ error }}</div>
     <button type="button" class="aviso-cerrar" aria-label="Cerrar alerta" (click)="error = null">
@@ -26,30 +26,30 @@
       </h2>
 
       <div class="rejilla-filtros">
-        <div class="campo-grupo">
-          <label class="etiqueta" for="filtroBusqueda">
+        <div class="sz-campo">
+          <label class="sz-campo__etiqueta" for="filtroBusqueda">
             <i class="bi bi-search" aria-hidden="true"></i> Buscar
           </label>
-          <input id="filtroBusqueda" type="text" class="campo" [(ngModel)]="filtros.busqueda"
+          <input id="filtroBusqueda" type="text" class="sz-campo__input" [(ngModel)]="filtros.busqueda"
             (ngModelChange)="aplicarFiltros()" placeholder="Título, seña o descripción...">
         </div>
 
-        <div class="campo-grupo">
-          <label class="etiqueta" for="filtroCategoria">
+        <div class="sz-campo">
+          <label class="sz-campo__etiqueta" for="filtroCategoria">
             <i class="bi bi-folder-fill" aria-hidden="true"></i> Categoría
           </label>
-          <select id="filtroCategoria" class="campo" [(ngModel)]="filtros.categoria_id"
+          <select id="filtroCategoria" class="sz-campo__input" [(ngModel)]="filtros.categoria_id"
             (ngModelChange)="aplicarFiltros()">
             <option [ngValue]="undefined">Todas las categorías</option>
             <option *ngFor="let cat of categorias" [ngValue]="cat.id">{{ cat.nombre }}</option>
           </select>
         </div>
 
-        <div class="campo-grupo">
-          <label class="etiqueta" for="filtroNivel">
+        <div class="sz-campo">
+          <label class="sz-campo__etiqueta" for="filtroNivel">
             <i class="bi bi-bar-chart-fill" aria-hidden="true"></i> Nivel
           </label>
-          <select id="filtroNivel" class="campo" [(ngModel)]="filtros.nivel" (ngModelChange)="aplicarFiltros()">
+          <select id="filtroNivel" class="sz-campo__input" [(ngModel)]="filtros.nivel" (ngModelChange)="aplicarFiltros()">
             <option [ngValue]="undefined">Todos los niveles</option>
             <option [ngValue]="1">Principiante</option>
             <option [ngValue]="2">Intermedio</option>
@@ -59,7 +59,7 @@
       </div>
 
       <div class="fila-filtros">
-        <button type="button" class="boton boton--secundario boton--pequeno" (click)="limpiarFiltros()">
+        <button type="button" class="sz-btn sz-btn--secundario sz-btn--pequeno" (click)="limpiarFiltros()">
           <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Limpiar filtros
         </button>
         <p class="info-resultados" role="status">
@@ -191,74 +191,74 @@
       </header>
 
       <div class="modal-cuerpo">
-        <div *ngIf="error" class="aviso aviso--error aviso--sin-margen" role="alert">
+        <div *ngIf="error" class="sz-alerta sz-alerta--error" role="alert">
           <i class="bi bi-exclamation-triangle-fill aviso-icono" aria-hidden="true"></i>
           <div class="aviso-cuerpo">{{ error }}</div>
         </div>
 
         <form novalidate>
-          <div class="campo-grupo">
-            <label class="etiqueta" for="leccion-categoria">
+          <div class="sz-campo">
+            <label class="sz-campo__etiqueta" for="leccion-categoria">
               <i class="bi bi-folder-fill" aria-hidden="true"></i> Categoría *
             </label>
-            <select id="leccion-categoria" class="campo" [(ngModel)]="formulario.categoria_id"
+            <select id="leccion-categoria" class="sz-campo__input" [(ngModel)]="formulario.categoria_id"
               name="categoria_id" required>
               <option [ngValue]="null" disabled>Seleccionar categoría</option>
               <option *ngFor="let cat of categorias" [ngValue]="cat.id">{{ cat.nombre }}</option>
             </select>
           </div>
 
-          <div class="campo-grupo">
-            <label class="etiqueta" for="leccion-titulo">
+          <div class="sz-campo">
+            <label class="sz-campo__etiqueta" for="leccion-titulo">
               <i class="bi bi-card-heading" aria-hidden="true"></i> Título *
             </label>
-            <input id="leccion-titulo" type="text" class="campo" [(ngModel)]="formulario.titulo"
+            <input id="leccion-titulo" type="text" class="sz-campo__input" [(ngModel)]="formulario.titulo"
               name="titulo" placeholder="Ej: Aprende la letra A" maxlength="255" required>
           </div>
 
-          <div class="campo-grupo">
-            <label class="etiqueta" for="leccion-descripcion">
+          <div class="sz-campo">
+            <label class="sz-campo__etiqueta" for="leccion-descripcion">
               <i class="bi bi-text-paragraph" aria-hidden="true"></i> Descripción
             </label>
-            <textarea id="leccion-descripcion" class="campo" rows="3"
+            <textarea id="leccion-descripcion" class="sz-campo__input" rows="3"
               [(ngModel)]="formulario.descripcion" name="descripcion"
               placeholder="Descripción detallada"></textarea>
           </div>
 
-          <div class="campo-grupo">
-            <label class="etiqueta" for="leccion-sena">
+          <div class="sz-campo">
+            <label class="sz-campo__etiqueta" for="leccion-sena">
               <i class="bi bi-hand-index-fill" aria-hidden="true"></i> Seña *
             </label>
-            <input id="leccion-sena" type="text" class="campo campo--mayusculas"
+            <input id="leccion-sena" type="text" class="sz-campo__input campo--mayusculas"
               [(ngModel)]="formulario.sena" name="sena" placeholder="Ej: A, HOLA, 1" maxlength="100" required>
           </div>
 
           <div class="rejilla-doble">
-            <div class="campo-grupo">
-              <label class="etiqueta" for="leccion-nivel">
+            <div class="sz-campo">
+              <label class="sz-campo__etiqueta" for="leccion-nivel">
                 <i class="bi bi-bar-chart-steps" aria-hidden="true"></i> Nivel de dificultad *
               </label>
-              <select id="leccion-nivel" class="campo" [(ngModel)]="formulario.nivel_dificultad"
+              <select id="leccion-nivel" class="sz-campo__input" [(ngModel)]="formulario.nivel_dificultad"
                 name="nivel" required>
                 <option [ngValue]="1">Principiante (Nivel 1)</option>
                 <option [ngValue]="2">Intermedio (Nivel 2)</option>
                 <option [ngValue]="3">Avanzado (Nivel 3)</option>
               </select>
             </div>
-            <div class="campo-grupo">
-              <label class="etiqueta" for="leccion-orden">
+            <div class="sz-campo">
+              <label class="sz-campo__etiqueta" for="leccion-orden">
                 <i class="bi bi-sort-numeric-down" aria-hidden="true"></i> Orden *
               </label>
-              <input id="leccion-orden" type="number" class="campo" [(ngModel)]="formulario.orden"
+              <input id="leccion-orden" type="number" class="sz-campo__input" [(ngModel)]="formulario.orden"
                 name="orden" min="1" placeholder="1" required>
             </div>
           </div>
 
-          <div class="campo-grupo">
-            <label class="etiqueta" for="leccion-previa">
+          <div class="sz-campo">
+            <label class="sz-campo__etiqueta" for="leccion-previa">
               <i class="bi bi-arrow-left-circle" aria-hidden="true"></i> Lección previa (opcional)
             </label>
-            <select id="leccion-previa" class="campo" [(ngModel)]="formulario.leccion_previa_id"
+            <select id="leccion-previa" class="sz-campo__input" [(ngModel)]="formulario.leccion_previa_id"
               name="leccion_previa">
               <option [ngValue]="null">Sin lección previa</option>
               <option *ngFor="let lec of leccionesParaSelect" [ngValue]="lec.id">
@@ -268,24 +268,24 @@
           </div>
 
           <div class="rejilla-doble">
-            <div class="campo-grupo">
-              <label class="etiqueta" for="leccion-puntos-base">
+            <div class="sz-campo">
+              <label class="sz-campo__etiqueta" for="leccion-puntos-base">
                 <i class="bi bi-coin" aria-hidden="true"></i> Puntos base *
               </label>
-              <input id="leccion-puntos-base" type="number" class="campo"
+              <input id="leccion-puntos-base" type="number" class="sz-campo__input"
                 [(ngModel)]="formulario.puntos_base" name="puntos_base" min="1" placeholder="10" required>
             </div>
-            <div class="campo-grupo">
-              <label class="etiqueta" for="leccion-puntos-perfecto">
+            <div class="sz-campo">
+              <label class="sz-campo__etiqueta" for="leccion-puntos-perfecto">
                 <i class="bi bi-trophy-fill" aria-hidden="true"></i> Puntos perfectos *
               </label>
-              <input id="leccion-puntos-perfecto" type="number" class="campo"
+              <input id="leccion-puntos-perfecto" type="number" class="sz-campo__input"
                 [(ngModel)]="formulario.puntos_perfecto" name="puntos_perfecto" min="1" placeholder="50" required>
             </div>
           </div>
 
-          <div class="campo-grupo">
-            <p class="etiqueta etiqueta--grupo">
+          <div class="sz-campo">
+            <p class="sz-campo__etiqueta etiqueta--grupo">
               <i class="bi bi-toggles" aria-hidden="true"></i> Estados
             </p>
 
@@ -309,10 +309,10 @@
       </div>
 
       <footer class="modal-pie">
-        <button type="button" class="boton boton--secundario" (click)="cerrarModal()">
+        <button type="button" class="sz-btn sz-btn--secundario" (click)="cerrarModal()">
           <i class="bi bi-x-circle" aria-hidden="true"></i> Cancelar
         </button>
-        <button type="button" class="boton boton--primario" (click)="guardarLeccion()" [disabled]="cargando">
+        <button type="button" class="sz-btn sz-btn--primario" (click)="guardarLeccion()" [disabled]="cargando">
           <span *ngIf="!cargando" class="boton-contenido">
             <i class="bi" aria-hidden="true" [class.bi-save]="!modoEdicion" [class.bi-arrow-repeat]="modoEdicion"></i>
             <span>{{ modoEdicion ? 'Actualizar' : 'Crear' }} lección</span>

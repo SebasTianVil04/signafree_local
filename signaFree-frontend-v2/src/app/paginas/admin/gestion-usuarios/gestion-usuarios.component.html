@@ -1,15 +1,15 @@
-<main class="pagina">
-  <header class="encabezado">
+<main class="sz-pagina sz-contenido">
+  <header class="sz-encabezado-pagina">
     <h1>
       <i class="bi bi-people-fill" aria-hidden="true"></i>
       <span>Gestión de usuarios</span>
     </h1>
     <div class="acciones-exportar">
-      <button type="button" class="boton boton--secundario" (click)="exportarExcel()">
+      <button type="button" class="sz-btn sz-btn--secundario" (click)="exportarExcel()">
         <i class="bi bi-file-earmark-excel" aria-hidden="true"></i>
         <span>Exportar Excel</span>
       </button>
-      <button type="button" class="boton boton--secundario" (click)="exportarPDF()">
+      <button type="button" class="sz-btn sz-btn--secundario" (click)="exportarPDF()">
         <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>
         <span>Exportar PDF</span>
       </button>
@@ -23,28 +23,28 @@
         <span>Filtros</span>
       </h2>
       <div class="rejilla-filtros">
-        <div class="campo-grupo campo-grupo--amplio">
-          <label class="etiqueta sr-only" for="usuario-busqueda">Buscar usuario</label>
+        <div class="sz-campo campo-grupo--amplio">
+          <label class="sz-campo__etiqueta sr-only" for="usuario-busqueda">Buscar usuario</label>
           <div class="campo-con-icono">
             <i class="bi bi-search" aria-hidden="true"></i>
-            <input id="usuario-busqueda" type="search" class="campo"
+            <input id="usuario-busqueda" type="search" class="sz-campo__input"
               placeholder="Buscar por nombre de usuario o email"
               [(ngModel)]="filtroTexto" (ngModelChange)="aplicarFiltros()">
           </div>
         </div>
 
-        <div class="campo-grupo">
-          <label class="etiqueta" for="usuario-estado">Estado</label>
-          <select id="usuario-estado" class="campo" [(ngModel)]="filtroEstado" (ngModelChange)="aplicarFiltros()">
+        <div class="sz-campo">
+          <label class="sz-campo__etiqueta" for="usuario-estado">Estado</label>
+          <select id="usuario-estado" class="sz-campo__input" [(ngModel)]="filtroEstado" (ngModelChange)="aplicarFiltros()">
             <option value="todos">Todos</option>
             <option value="activos">Activos</option>
             <option value="inactivos">Inactivos</option>
           </select>
         </div>
 
-        <div class="campo-grupo campo-grupo--boton">
+        <div class="sz-campo campo-grupo--boton">
           <span class="sr-only">Acciones de filtro</span>
-          <button type="button" class="boton boton--secundario" (click)="limpiarFiltros()">
+          <button type="button" class="sz-btn sz-btn--secundario" (click)="limpiarFiltros()">
             <i class="bi bi-x-circle" aria-hidden="true"></i>
             <span>Limpiar</span>
           </button>
@@ -58,7 +58,7 @@
     <p>Cargando usuarios...</p>
   </div>
 
-  <div *ngIf="error" class="aviso aviso--error" role="alert">
+  <div *ngIf="error" class="sz-alerta sz-alerta--error" role="alert">
     <i class="bi bi-exclamation-triangle aviso-icono" aria-hidden="true"></i>
     <div class="aviso-cuerpo">{{ error }}</div>
   </div>
@@ -183,16 +183,16 @@
 
       <div class="modal-cuerpo">
         <form *ngIf="usuarioEditando" (ngSubmit)="guardarEdicion()" novalidate>
-          <div class="campo-grupo">
-            <label class="etiqueta" for="edicion-nombre-usuario">Nombre de usuario</label>
-            <input id="edicion-nombre-usuario" type="text" class="campo"
+          <div class="sz-campo">
+            <label class="sz-campo__etiqueta" for="edicion-nombre-usuario">Nombre de usuario</label>
+            <input id="edicion-nombre-usuario" type="text" class="sz-campo__input"
               [(ngModel)]="formEdicion.nombre_usuario" name="nombre_usuario"
               [disabled]="guardandoEdicion()">
           </div>
 
-          <div class="campo-grupo">
-            <label class="etiqueta" for="edicion-email">Email</label>
-            <input id="edicion-email" type="email" class="campo campo--lectura"
+          <div class="sz-campo">
+            <label class="sz-campo__etiqueta" for="edicion-email">Email</label>
+            <input id="edicion-email" type="email" class="sz-campo__input campo--lectura"
               [value]="usuarioEditando.email" name="email" disabled readonly>
             <small class="ayuda-texto">
               <i class="bi bi-lock" aria-hidden="true"></i>
@@ -200,7 +200,7 @@
             </small>
           </div>
 
-          <div class="aviso aviso--info aviso--sin-margen" role="status">
+          <div class="sz-alerta" role="status">
             <i class="bi bi-info-circle aviso-icono" aria-hidden="true"></i>
             <div class="aviso-cuerpo">
               <strong>Nota:</strong> Solo el nombre de usuario puede modificarse desde este panel.
@@ -210,11 +210,11 @@
       </div>
 
       <footer class="modal-pie">
-        <button type="button" class="boton boton--secundario"
+        <button type="button" class="sz-btn sz-btn--secundario"
           (click)="cerrarModalEdicion()" [disabled]="guardandoEdicion()">
           Cancelar
         </button>
-        <button type="button" class="boton boton--primario" (click)="guardarEdicion()"
+        <button type="button" class="sz-btn sz-btn--primario" (click)="guardarEdicion()"
           [disabled]="guardandoEdicion()">
           <span *ngIf="!guardandoEdicion()" class="boton-contenido">
             <i class="bi bi-check-lg" aria-hidden="true"></i>
@@ -254,16 +254,16 @@
           </div>
         </div>
 
-        <div class="campo-grupo">
-          <label class="etiqueta" for="rol-select">Seleccionar rol</label>
-          <select id="rol-select" class="campo" [(ngModel)]="rolIdSeleccionado" [disabled]="guardandoRol()">
+        <div class="sz-campo">
+          <label class="sz-campo__etiqueta" for="rol-select">Seleccionar rol</label>
+          <select id="rol-select" class="sz-campo__input" [(ngModel)]="rolIdSeleccionado" [disabled]="guardandoRol()">
             <option [ngValue]="null" disabled>Selecciona un rol</option>
             <option *ngFor="let rol of roles" [ngValue]="rol.id">{{ rol.nombre }}</option>
           </select>
         </div>
 
         <div class="acciones acciones--izquierda">
-          <button type="button" class="boton boton--secundario boton--pequeno"
+          <button type="button" class="sz-btn sz-btn--secundario sz-btn--pequeno"
             [disabled]="rolIdSeleccionado === null || guardandoRol()"
             (click)="abrirModalPermisosRol()">
             <i class="bi bi-key" aria-hidden="true"></i>
@@ -271,7 +271,7 @@
           </button>
         </div>
 
-        <div class="aviso aviso--warn aviso--sin-margen" role="status">
+        <div class="sz-alerta sz-alerta--alerta" role="status">
           <i class="bi bi-exclamation-triangle aviso-icono" aria-hidden="true"></i>
           <div class="aviso-cuerpo">
             <strong>Advertencia:</strong> Cambiar el rol modifica de inmediato los permisos del usuario.
@@ -280,9 +280,9 @@
       </div>
 
       <footer class="modal-pie">
-        <button type="button" class="boton boton--secundario"
+        <button type="button" class="sz-btn sz-btn--secundario"
           (click)="cerrarModalRol()" [disabled]="guardandoRol()">Cancelar</button>
-        <button type="button" class="boton boton--primario"
+        <button type="button" class="sz-btn sz-btn--primario"
           (click)="guardarRol()"
           [disabled]="rolIdSeleccionado === null || guardandoRol()">
           <span *ngIf="!guardandoRol()" class="boton-contenido">
@@ -321,7 +321,7 @@
         </div>
 
         <div *ngIf="!cargandoPermisosCatalogo()">
-          <div class="aviso aviso--info aviso--sin-margen" role="status">
+          <div class="sz-alerta" role="status">
             <i class="bi bi-info-circle aviso-icono" aria-hidden="true"></i>
             <div class="aviso-cuerpo">
               Estos cambios afectan a <strong>todos</strong> los usuarios que tengan asignado el rol
@@ -348,9 +348,9 @@
       </div>
 
       <footer class="modal-pie">
-        <button type="button" class="boton boton--secundario"
+        <button type="button" class="sz-btn sz-btn--secundario"
           (click)="cerrarModalPermisosRol()" [disabled]="guardandoPermisos()">Cancelar</button>
-        <button type="button" class="boton boton--primario"
+        <button type="button" class="sz-btn sz-btn--primario"
           (click)="guardarPermisosRol()" [disabled]="guardandoPermisos()">
           <span *ngIf="!guardandoPermisos()" class="boton-contenido">
             <i class="bi bi-check-lg" aria-hidden="true"></i>
@@ -392,20 +392,20 @@
           <div class="tarjeta-cuerpo">
             <h3 class="tarjeta-subtitulo">Filtros de fecha</h3>
             <div class="rejilla-doble">
-              <div class="campo-grupo">
-                <label class="etiqueta" for="fecha-inicio-modal">Fecha inicio</label>
-                <input id="fecha-inicio-modal" type="date" class="campo" [(ngModel)]="fechaInicioModal">
+              <div class="sz-campo">
+                <label class="sz-campo__etiqueta" for="fecha-inicio-modal">Fecha inicio</label>
+                <input id="fecha-inicio-modal" type="date" class="sz-campo__input" [(ngModel)]="fechaInicioModal">
               </div>
-              <div class="campo-grupo">
-                <label class="etiqueta" for="fecha-fin-modal">Fecha fin</label>
-                <input id="fecha-fin-modal" type="date" class="campo" [(ngModel)]="fechaFinModal">
+              <div class="sz-campo">
+                <label class="sz-campo__etiqueta" for="fecha-fin-modal">Fecha fin</label>
+                <input id="fecha-fin-modal" type="date" class="sz-campo__input" [(ngModel)]="fechaFinModal">
               </div>
             </div>
             <div class="acciones acciones--izquierda">
-              <button type="button" class="boton boton--primario boton--pequeno" (click)="aplicarFiltrosEstadisticas()">
+              <button type="button" class="sz-btn sz-btn--primario sz-btn--pequeno" (click)="aplicarFiltrosEstadisticas()">
                 Aplicar filtros
               </button>
-              <button type="button" class="boton boton--secundario boton--pequeno" (click)="limpiarFiltrosEstadisticas()">
+              <button type="button" class="sz-btn sz-btn--secundario sz-btn--pequeno" (click)="limpiarFiltrosEstadisticas()">
                 Limpiar
               </button>
             </div>

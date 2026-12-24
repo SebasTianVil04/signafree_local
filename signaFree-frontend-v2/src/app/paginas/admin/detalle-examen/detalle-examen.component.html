@@ -1,6 +1,6 @@
-<main class="pagina">
-  <header class="encabezado">
-    <button type="button" class="boton boton--secundario boton--pequeno" (click)="volverALista()">
+<main class="sz-pagina sz-contenido">
+  <header class="sz-encabezado-pagina">
+    <button type="button" class="sz-btn sz-btn--secundario sz-btn--pequeno" (click)="volverALista()">
       <i class="bi bi-arrow-left" aria-hidden="true"></i>
       <span>Volver a autoevaluaciones</span>
     </button>
@@ -14,11 +14,11 @@
     </div>
 
     <div class="acciones-header" *ngIf="examen">
-      <button type="button" class="boton boton--secundario" (click)="editarExamen()">
+      <button type="button" class="sz-btn sz-btn--secundario" (click)="editarExamen()">
         <i class="bi bi-pencil" aria-hidden="true"></i>
         <span>Editar</span>
       </button>
-      <button type="button" class="boton boton--primario" (click)="gestionarPreguntas()">
+      <button type="button" class="sz-btn sz-btn--primario" (click)="gestionarPreguntas()">
         <i class="bi bi-list-check" aria-hidden="true"></i>
         <span>Gestionar preguntas</span>
       </button>
@@ -49,17 +49,17 @@
       <div class="tarjeta-cuerpo">
         <dl class="info-grid">
           <div class="info-item info-item--full">
-            <dt class="etiqueta">Título</dt>
+            <dt class="sz-campo__etiqueta">Título</dt>
             <dd class="valor">{{ examen.titulo }}</dd>
           </div>
 
           <div class="info-item info-item--full" *ngIf="examen.descripcion">
-            <dt class="etiqueta">Descripción</dt>
+            <dt class="sz-campo__etiqueta">Descripción</dt>
             <dd class="valor">{{ examen.descripcion }}</dd>
           </div>
 
           <div class="info-item">
-            <dt class="etiqueta">Tipo</dt>
+            <dt class="sz-campo__etiqueta">Tipo</dt>
             <dd>
               <span class="insignia" [class.insignia--primaria]="examen.tipo === 'nivel'"
                 [class.insignia--neutra]="examen.tipo === 'final'">
@@ -72,7 +72,7 @@
           </div>
 
           <div class="info-item" *ngIf="examen.nivel">
-            <dt class="etiqueta">Nivel</dt>
+            <dt class="sz-campo__etiqueta">Nivel</dt>
             <dd>
               <span class="insignia insignia--warn">
                 <i class="bi bi-layers" aria-hidden="true"></i>
@@ -82,47 +82,47 @@
           </div>
 
           <div class="info-item">
-            <dt class="etiqueta">Lección</dt>
+            <dt class="sz-campo__etiqueta">Lección</dt>
             <dd class="valor">ID: {{ examen.leccion_id }}</dd>
           </div>
 
           <div class="info-item">
-            <dt class="etiqueta">Orden</dt>
+            <dt class="sz-campo__etiqueta">Orden</dt>
             <dd class="valor">{{ examen.orden }}</dd>
           </div>
 
           <div class="info-item">
-            <dt class="etiqueta">Puntuación mínima</dt>
+            <dt class="sz-campo__etiqueta">Puntuación mínima</dt>
             <dd class="valor">{{ examen.puntuacion_minima }}%</dd>
           </div>
 
           <div class="info-item">
-            <dt class="etiqueta">Tiempo límite</dt>
+            <dt class="sz-campo__etiqueta">Tiempo límite</dt>
             <dd class="valor">{{ examen.tiempo_limite ? examen.tiempo_limite + ' minutos' : 'Sin límite' }}</dd>
           </div>
 
           <div class="info-item">
-            <dt class="etiqueta">Total preguntas</dt>
+            <dt class="sz-campo__etiqueta">Total preguntas</dt>
             <dd class="valor">{{ examen.total_preguntas || 0 }}</dd>
           </div>
 
           <div class="info-item">
-            <dt class="etiqueta">Puntos totales</dt>
+            <dt class="sz-campo__etiqueta">Puntos totales</dt>
             <dd class="valor">{{ examen.puntos_totales || 0 }}</dd>
           </div>
 
           <div class="info-item">
-            <dt class="etiqueta">Clases requeridas</dt>
+            <dt class="sz-campo__etiqueta">Clases requeridas</dt>
             <dd class="valor">{{ examen.clases_requeridas }}</dd>
           </div>
 
           <div class="info-item">
-            <dt class="etiqueta">Requiere todas las clases</dt>
+            <dt class="sz-campo__etiqueta">Requiere todas las clases</dt>
             <dd class="valor">{{ examen.requiere_todas_clases ? 'Sí' : 'No' }}</dd>
           </div>
 
           <div class="info-item">
-            <dt class="etiqueta">Fecha de creación</dt>
+            <dt class="sz-campo__etiqueta">Fecha de creación</dt>
             <dd class="valor">{{ examen.fecha_creacion | date:'dd/MM/yyyy HH:mm' }}</dd>
           </div>
         </dl>
@@ -298,20 +298,20 @@
 
       <div class="tarjeta-cuerpo">
         <div class="acciones-grid">
-          <button type="button" class="boton boton--secundario" (click)="editarExamen()">
+          <button type="button" class="sz-btn sz-btn--secundario" (click)="editarExamen()">
             <i class="bi bi-pencil" aria-hidden="true"></i>
             <span>Editar autoevaluación</span>
           </button>
 
-          <button type="button" class="boton boton--secundario" (click)="gestionarPreguntas()">
+          <button type="button" class="sz-btn sz-btn--secundario" (click)="gestionarPreguntas()">
             <i class="bi bi-list-check" aria-hidden="true"></i>
             <span>Gestionar preguntas</span>
             <small class="texto-suave" *ngIf="examen.total_preguntas > 0">({{ examen.total_preguntas }})</small>
           </button>
 
-          <button type="button" class="boton"
-            [class.boton--primario]="!examen.activo"
-            [class.boton--secundario]="examen.activo"
+          <button type="button" class="sz-btn"
+            [class.sz-btn--primario]="!examen.activo"
+            [class.sz-btn--secundario]="examen.activo"
             (click)="toggleActivo()">
             <i class="bi" aria-hidden="true"
               [class.bi-toggle-on]="examen.activo"
@@ -319,7 +319,7 @@
             <span>{{ examen.activo ? 'Desactivar' : 'Activar' }} autoevaluación</span>
           </button>
 
-          <button type="button" class="boton boton--secundario" (click)="cargarEstadisticas(examen.id!)">
+          <button type="button" class="sz-btn sz-btn--secundario" (click)="cargarEstadisticas(examen.id!)">
             <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
             <span>Actualizar estadísticas</span>
           </button>
@@ -332,7 +332,7 @@
     <i class="bi bi-clipboard-x" aria-hidden="true"></i>
     <h3>No se encontró la autoevaluación</h3>
     <p>La autoevaluación que buscas no existe o no tienes permisos para verla</p>
-    <button type="button" class="boton boton--primario" (click)="volverALista()">
+    <button type="button" class="sz-btn sz-btn--primario" (click)="volverALista()">
       <i class="bi bi-arrow-left" aria-hidden="true"></i>
       <span>Volver a autoevaluaciones</span>
     </button>

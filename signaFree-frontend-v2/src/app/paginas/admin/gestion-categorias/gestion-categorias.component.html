@@ -1,5 +1,5 @@
-<main class="pagina">
-  <div *ngIf="mensaje" class="aviso aviso--ok" role="status">
+<main class="sz-pagina sz-contenido">
+  <div *ngIf="mensaje" class="sz-alerta sz-alerta--ok" role="status">
     <i class="bi bi-check-circle-fill aviso-icono" aria-hidden="true"></i>
     <div class="aviso-cuerpo">{{ mensaje }}</div>
     <button type="button" class="aviso-cerrar" aria-label="Cerrar mensaje" (click)="mensaje = null">
@@ -7,7 +7,7 @@
     </button>
   </div>
 
-  <div *ngIf="error" class="aviso aviso--error" role="alert">
+  <div *ngIf="error" class="sz-alerta sz-alerta--error" role="alert">
     <i class="bi bi-exclamation-circle-fill aviso-icono" aria-hidden="true"></i>
     <div class="aviso-cuerpo">{{ error }}</div>
     <button type="button" class="aviso-cerrar" aria-label="Cerrar alerta" (click)="error = null">
@@ -15,7 +15,7 @@
     </button>
   </div>
 
-  <header class="encabezado">
+  <header class="sz-encabezado-pagina">
     <div class="encabezado-texto">
       <h1>
         <i class="bi bi-folder-fill" aria-hidden="true"></i>
@@ -25,15 +25,15 @@
     </div>
 
     <div class="acciones-header">
-      <button type="button" class="boton boton--secundario" (click)="sincronizarConDataset()">
+      <button type="button" class="sz-btn sz-btn--secundario" (click)="sincronizarConDataset()">
         <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
         <span>Sincronizar dataset</span>
       </button>
-      <button type="button" class="boton boton--secundario" (click)="abrirModalTipos()">
+      <button type="button" class="sz-btn sz-btn--secundario" (click)="abrirModalTipos()">
         <i class="bi bi-gear-fill" aria-hidden="true"></i>
         <span>Gestionar tipos</span>
       </button>
-      <button type="button" class="boton boton--primario" (click)="abrirModalCrear()">
+      <button type="button" class="sz-btn sz-btn--primario" (click)="abrirModalCrear()">
         <i class="bi bi-plus-circle" aria-hidden="true"></i>
         <span>Nueva categoría</span>
       </button>
@@ -92,14 +92,14 @@
 
     <div class="filtros-grupo">
       <label for="filtro-tipo" class="sr-only">Filtrar por tipo</label>
-      <select id="filtro-tipo" class="campo campo--filtro" [(ngModel)]="tipoFiltro" (change)="onCambiarFiltroTipo()">
+      <select id="filtro-tipo" class="sz-campo__input campo--filtro" [(ngModel)]="tipoFiltro" (change)="onCambiarFiltroTipo()">
         <option value="">Todos los tipos</option>
         <option *ngFor="let tipo of tiposCategoria" [value]="tipo.id">
           {{ tipo.etiqueta }}
         </option>
       </select>
 
-      <button type="button" class="boton boton--secundario boton--pequeno"
+      <button type="button" class="sz-btn sz-btn--secundario sz-btn--pequeno"
         [class.boton--activo]="mostrarInactivas" (click)="toggleMostrarInactivas()">
         <i class="bi" aria-hidden="true" [class.bi-eye]="!mostrarInactivas" [class.bi-eye-slash]="mostrarInactivas"></i>
         <span>{{ mostrarInactivas ? 'Todas' : 'Solo activas' }}</span>
@@ -169,7 +169,7 @@
       <i class="bi bi-inbox" aria-hidden="true"></i>
       <h3>No se encontraron categorías</h3>
       <p>{{ textoBusqueda ? 'Intenta con otros términos de búsqueda' : 'Crea tu primera categoría' }}</p>
-      <button type="button" class="boton boton--primario" (click)="abrirModalCrear()" *ngIf="!textoBusqueda">
+      <button type="button" class="sz-btn sz-btn--primario" (click)="abrirModalCrear()" *ngIf="!textoBusqueda">
         <i class="bi bi-plus-circle" aria-hidden="true"></i>
         <span>Crear categoría</span>
       </button>
@@ -193,9 +193,9 @@
 
     <form [formGroup]="categoriaForm" (ngSubmit)="guardarCategoria()" novalidate class="modal-form">
       <div class="modal-cuerpo">
-        <div class="campo-grupo">
+        <div class="sz-campo">
           <div class="label-fila">
-            <span class="etiqueta">Tipo de categoría *</span>
+            <span class="sz-campo__etiqueta">Tipo de categoría *</span>
             <button type="button" class="boton-inline" *ngIf="!mostrarFormTipoInline" (click)="abrirFormTipoInline()">
               <i class="bi bi-plus-circle" aria-hidden="true"></i>
               <span>Nuevo tipo</span>
@@ -216,7 +216,7 @@
             <i class="bi bi-info-circle" aria-hidden="true"></i>
             <div>
               <p>Aún no hay tipos de categoría.</p>
-              <button type="button" class="boton boton--primario boton--pequeno" (click)="abrirFormTipoInline()">
+              <button type="button" class="sz-btn sz-btn--primario sz-btn--pequeno" (click)="abrirFormTipoInline()">
                 <i class="bi bi-plus-circle" aria-hidden="true"></i>
                 <span>Crear el primero</span>
               </button>
@@ -235,9 +235,9 @@
             </div>
 
             <div class="rejilla-doble">
-              <div class="campo-grupo">
-                <label class="etiqueta" for="tipo-valor">Identificador *</label>
-                <input id="tipo-valor" type="text" class="campo" formControlName="valor" placeholder="ej: animales"
+              <div class="sz-campo">
+                <label class="sz-campo__etiqueta" for="tipo-valor">Identificador *</label>
+                <input id="tipo-valor" type="text" class="sz-campo__input" formControlName="valor" placeholder="ej: animales"
                   [class.is-invalid]="ft['valor'].touched && ft['valor'].invalid">
                 <small class="ayuda-texto">Solo minúsculas y guión bajo</small>
                 <small class="error" *ngIf="ft['valor'].touched && ft['valor'].errors">
@@ -246,9 +246,9 @@
                 </small>
               </div>
 
-              <div class="campo-grupo">
-                <label class="etiqueta" for="tipo-etiqueta">Nombre para mostrar *</label>
-                <input id="tipo-etiqueta" type="text" class="campo" formControlName="etiqueta" placeholder="ej: Animales"
+              <div class="sz-campo">
+                <label class="sz-campo__etiqueta" for="tipo-etiqueta">Nombre para mostrar *</label>
+                <input id="tipo-etiqueta" type="text" class="sz-campo__input" formControlName="etiqueta" placeholder="ej: Animales"
                   [class.is-invalid]="ft['etiqueta'].touched && ft['etiqueta'].invalid">
                 <small class="error" *ngIf="ft['etiqueta'].touched && ft['etiqueta'].errors">Requerido</small>
               </div>
@@ -256,8 +256,8 @@
 
             <div class="rejilla-doble">
 
-              <div class="campo-grupo">
-                <label class="etiqueta" for="tipo-color">Color *</label>
+              <div class="sz-campo">
+                <label class="sz-campo__etiqueta" for="tipo-color">Color *</label>
                 <div class="color-picker">
                   <input id="tipo-color" type="color" class="color-input" formControlName="color">
                   <span class="color-valor">{{ ft['color'].value }}</span>
@@ -266,10 +266,10 @@
             </div>
 
             <div class="acciones acciones--derecha">
-              <button type="button" class="boton boton--secundario boton--pequeno" (click)="cancelarFormTipoInline()">
+              <button type="button" class="sz-btn sz-btn--secundario sz-btn--pequeno" (click)="cancelarFormTipoInline()">
                 Cancelar
               </button>
-              <button type="button" class="boton boton--primario boton--pequeno"
+              <button type="button" class="sz-btn sz-btn--primario sz-btn--pequeno"
                 (click)="guardarTipoInline()" [disabled]="tipoForm.invalid">
                 <i class="bi bi-check-circle" aria-hidden="true"></i>
                 <span>Crear y seleccionar</span>
@@ -283,9 +283,9 @@
           </small>
         </div>
 
-        <div class="campo-grupo">
-          <label class="etiqueta" for="cat-nombre">Nombre *</label>
-          <input id="cat-nombre" type="text" class="campo" formControlName="nombre"
+        <div class="sz-campo">
+          <label class="sz-campo__etiqueta" for="cat-nombre">Nombre *</label>
+          <input id="cat-nombre" type="text" class="sz-campo__input" formControlName="nombre"
             placeholder="Ej: Saludos básicos"
             [class.is-invalid]="f['nombre'].touched && f['nombre'].invalid">
           <small class="error" *ngIf="f['nombre'].touched && f['nombre'].errors">
@@ -294,16 +294,16 @@
           </small>
         </div>
 
-        <div class="campo-grupo">
-          <label class="etiqueta" for="cat-descripcion">Descripción</label>
-          <textarea id="cat-descripcion" class="campo" formControlName="descripcion" rows="3"
+        <div class="sz-campo">
+          <label class="sz-campo__etiqueta" for="cat-descripcion">Descripción</label>
+          <textarea id="cat-descripcion" class="sz-campo__input" formControlName="descripcion" rows="3"
             placeholder="Describe brevemente esta categoría..."></textarea>
           <small class="contador">{{ f['descripcion'].value?.length || 0 }} / 500</small>
         </div>
 
         <div class="rejilla-doble">
-          <div class="campo-grupo">
-            <label class="etiqueta" for="cat-color">Color</label>
+          <div class="sz-campo">
+            <label class="sz-campo__etiqueta" for="cat-color">Color</label>
             <div class="color-picker">
               <input id="cat-color" type="color" class="color-input" formControlName="color">
               <span class="color-valor">{{ f['color'].value }}</span>
@@ -312,22 +312,22 @@
         </div>
 
         <div class="rejilla-doble">
-          <div class="campo-grupo">
-            <label class="etiqueta" for="cat-orden">Orden *</label>
-            <input id="cat-orden" type="number" class="campo" formControlName="orden" min="1"
+          <div class="sz-campo">
+            <label class="sz-campo__etiqueta" for="cat-orden">Orden *</label>
+            <input id="cat-orden" type="number" class="sz-campo__input" formControlName="orden" min="1"
               [class.is-invalid]="f['orden'].touched && f['orden'].invalid">
             <small class="error" *ngIf="f['orden'].touched && f['orden'].errors">Mínimo 1</small>
           </div>
 
-          <div class="campo-grupo">
-            <label class="etiqueta" for="cat-nivel">Nivel requerido *</label>
-            <input id="cat-nivel" type="number" class="campo" formControlName="nivel_requerido"
+          <div class="sz-campo">
+            <label class="sz-campo__etiqueta" for="cat-nivel">Nivel requerido *</label>
+            <input id="cat-nivel" type="number" class="sz-campo__input" formControlName="nivel_requerido"
               min="1" max="10" [class.is-invalid]="f['nivel_requerido'].touched && f['nivel_requerido'].invalid">
             <small class="error" *ngIf="f['nivel_requerido'].touched && f['nivel_requerido'].errors">Entre 1 y 10</small>
           </div>
         </div>
 
-        <div class="campo-grupo" *ngIf="modoEdicion">
+        <div class="sz-campo" *ngIf="modoEdicion">
           <label class="switch-label" for="cat-activa">
             <input type="checkbox" id="cat-activa" class="interruptor" formControlName="activa">
             <span class="interruptor-texto">
@@ -338,8 +338,8 @@
       </div>
 
       <footer class="modal-pie">
-        <button type="button" class="boton boton--secundario" (click)="cerrarModal()">Cancelar</button>
-        <button type="submit" class="boton boton--primario" [disabled]="categoriaForm.invalid || cargando">
+        <button type="button" class="sz-btn sz-btn--secundario" (click)="cerrarModal()">Cancelar</button>
+        <button type="submit" class="sz-btn sz-btn--primario" [disabled]="categoriaForm.invalid || cargando">
           <span *ngIf="cargando" class="spinner spinner--mini" aria-hidden="true"></span>
           <i *ngIf="!cargando" class="bi" aria-hidden="true"
             [ngClass]="modoEdicion ? 'bi-check-circle' : 'bi-plus-circle'"></i>
@@ -369,9 +369,9 @@
         <h3 class="form-tipo-titulo">{{ modoEdicionTipo ? 'Editar tipo' : 'Nuevo tipo de categoría' }}</h3>
 
         <div class="rejilla-doble">
-          <div class="campo-grupo">
-            <label class="etiqueta" for="tipo-valor-modal">Identificador *</label>
-            <input id="tipo-valor-modal" type="text" class="campo" formControlName="valor"
+          <div class="sz-campo">
+            <label class="sz-campo__etiqueta" for="tipo-valor-modal">Identificador *</label>
+            <input id="tipo-valor-modal" type="text" class="sz-campo__input" formControlName="valor"
               placeholder="ej: animales"
               [class.is-invalid]="ft['valor'].touched && ft['valor'].invalid"
               [disabled]="modoEdicionTipo">
@@ -382,9 +382,9 @@
             </small>
           </div>
 
-          <div class="campo-grupo">
-            <label class="etiqueta" for="tipo-etiqueta-modal">Nombre para mostrar *</label>
-            <input id="tipo-etiqueta-modal" type="text" class="campo" formControlName="etiqueta"
+          <div class="sz-campo">
+            <label class="sz-campo__etiqueta" for="tipo-etiqueta-modal">Nombre para mostrar *</label>
+            <input id="tipo-etiqueta-modal" type="text" class="sz-campo__input" formControlName="etiqueta"
               placeholder="ej: Animales"
               [class.is-invalid]="ft['etiqueta'].touched && ft['etiqueta'].invalid">
             <small class="error" *ngIf="ft['etiqueta'].touched && ft['etiqueta'].errors">Requerido</small>
@@ -393,8 +393,8 @@
 
         <div class="rejilla-doble">
 
-          <div class="campo-grupo">
-            <label class="etiqueta" for="tipo-color-modal">Color *</label>
+          <div class="sz-campo">
+            <label class="sz-campo__etiqueta" for="tipo-color-modal">Color *</label>
             <div class="color-picker">
               <input id="tipo-color-modal" type="color" class="color-input" formControlName="color">
               <span class="color-valor">{{ ft['color'].value }}</span>
@@ -403,9 +403,9 @@
         </div>
 
         <div class="acciones acciones--derecha">
-          <button type="button" class="boton boton--secundario boton--pequeno"
+          <button type="button" class="sz-btn sz-btn--secundario sz-btn--pequeno"
             *ngIf="modoEdicionTipo" (click)="cancelarEdicionTipo()">Cancelar</button>
-          <button type="submit" class="boton boton--primario boton--pequeno" [disabled]="tipoForm.invalid">
+          <button type="submit" class="sz-btn sz-btn--primario sz-btn--pequeno" [disabled]="tipoForm.invalid">
             <i class="bi" aria-hidden="true"
               [ngClass]="modoEdicionTipo ? 'bi-check-circle' : 'bi-plus-circle'"></i>
             <span>{{ modoEdicionTipo ? 'Actualizar' : 'Agregar' }}</span>

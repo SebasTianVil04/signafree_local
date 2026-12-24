@@ -1,6 +1,6 @@
-<main class="pagina">
-  <header class="encabezado">
-    <button type="button" class="boton boton--secundario boton--pequeno" (click)="volver()">
+<main class="sz-pagina sz-contenido">
+  <header class="sz-encabezado-pagina">
+    <button type="button" class="sz-btn sz-btn--secundario sz-btn--pequeno" (click)="volver()">
       <i class="bi bi-arrow-left" aria-hidden="true"></i>
       <span>Volver</span>
     </button>
@@ -13,7 +13,7 @@
       <p *ngIf="examen">{{ examen.titulo }}</p>
     </div>
 
-    <button type="button" class="boton boton--primario" (click)="abrirModalCrear()">
+    <button type="button" class="sz-btn sz-btn--primario" (click)="abrirModalCrear()">
       <i class="bi bi-plus-lg" aria-hidden="true"></i>
       <span>Nueva pregunta</span>
     </button>
@@ -144,7 +144,7 @@
     <i class="bi bi-question-circle" aria-hidden="true"></i>
     <h3>No hay preguntas</h3>
     <p>Agrega preguntas para esta autoevaluación</p>
-    <button type="button" class="boton boton--primario" (click)="abrirModalCrear()">
+    <button type="button" class="sz-btn sz-btn--primario" (click)="abrirModalCrear()">
       <i class="bi bi-plus-lg" aria-hidden="true"></i>
       <span>Crear primera pregunta</span>
     </button>
@@ -168,9 +168,9 @@
       <div class="modal-cuerpo">
         <form [formGroup]="formularioPregunta" novalidate>
           <div class="rejilla-2-1">
-            <div class="campo-grupo">
-              <label class="etiqueta" for="pregunta-enunciado">Enunciado de la pregunta *</label>
-              <textarea id="pregunta-enunciado" class="campo" formControlName="pregunta" rows="3"
+            <div class="sz-campo">
+              <label class="sz-campo__etiqueta" for="pregunta-enunciado">Enunciado de la pregunta *</label>
+              <textarea id="pregunta-enunciado" class="sz-campo__input" formControlName="pregunta" rows="3"
                 placeholder="Ej: Realiza la seña de la letra A"></textarea>
               <small class="error"
                 *ngIf="formularioPregunta.get('pregunta')?.touched && formularioPregunta.get('pregunta')?.invalid">
@@ -178,9 +178,9 @@
               </small>
             </div>
 
-            <div class="campo-grupo">
-              <label class="etiqueta" for="pregunta-tipo">Tipo de pregunta *</label>
-              <select id="pregunta-tipo" class="campo" formControlName="tipo_pregunta">
+            <div class="sz-campo">
+              <label class="sz-campo__etiqueta" for="pregunta-tipo">Tipo de pregunta *</label>
+              <select id="pregunta-tipo" class="sz-campo__input" formControlName="tipo_pregunta">
                 <option value="reconocimiento">Reconocimiento de seña</option>
                 <option value="multiple">Opción múltiple</option>
                 <option value="verdadero_falso">Verdadero / falso</option>
@@ -189,9 +189,9 @@
           </div>
 
           <div *ngIf="formularioPregunta.get('tipo_pregunta')?.value === 'reconocimiento'">
-            <div class="campo-grupo">
-              <label class="etiqueta" for="pregunta-sena">Seña esperada *</label>
-              <input id="pregunta-sena" type="text" class="campo" formControlName="sena_esperada"
+            <div class="sz-campo">
+              <label class="sz-campo__etiqueta" for="pregunta-sena">Seña esperada *</label>
+              <input id="pregunta-sena" type="text" class="sz-campo__input" formControlName="sena_esperada"
                 placeholder="Ej: A, B, C...">
               <small class="error"
                 *ngIf="formularioPregunta.get('sena_esperada')?.touched && formularioPregunta.get('sena_esperada')?.invalid">
@@ -207,16 +207,16 @@
                 <span>Opciones de respuesta</span>
               </legend>
 
-              <div class="campo-grupo" *ngFor="let key of ['a', 'b', 'c', 'd']">
-                <label class="etiqueta" [for]="'pregunta-opcion-' + key">Opción {{ key.toUpperCase() }}</label>
-                <input [id]="'pregunta-opcion-' + key" type="text" class="campo"
+              <div class="sz-campo" *ngFor="let key of ['a', 'b', 'c', 'd']">
+                <label class="sz-campo__etiqueta" [for]="'pregunta-opcion-' + key">Opción {{ key.toUpperCase() }}</label>
+                <input [id]="'pregunta-opcion-' + key" type="text" class="sz-campo__input"
                   [(ngModel)]="opcionesMultiple[key]" [ngModelOptions]="{standalone: true}"
                   [placeholder]="'Texto de la opción ' + key.toUpperCase()">
               </div>
 
-              <div class="campo-grupo">
-                <label class="etiqueta" for="pregunta-respuesta-multiple">Respuesta correcta *</label>
-                <select id="pregunta-respuesta-multiple" class="campo" formControlName="respuesta_correcta">
+              <div class="sz-campo">
+                <label class="sz-campo__etiqueta" for="pregunta-respuesta-multiple">Respuesta correcta *</label>
+                <select id="pregunta-respuesta-multiple" class="sz-campo__input" formControlName="respuesta_correcta">
                   <option value="">Seleccionar...</option>
                   <option value="a">A</option>
                   <option value="b">B</option>
@@ -229,9 +229,9 @@
                 </small>
               </div>
 
-              <div class="campo-grupo">
-                <label class="etiqueta" for="pregunta-imagen-multiple">URL de imagen (opcional)</label>
-                <input id="pregunta-imagen-multiple" type="text" class="campo" formControlName="imagen_sena"
+              <div class="sz-campo">
+                <label class="sz-campo__etiqueta" for="pregunta-imagen-multiple">URL de imagen (opcional)</label>
+                <input id="pregunta-imagen-multiple" type="text" class="sz-campo__input" formControlName="imagen_sena"
                   placeholder="/assets/imagenes/pregunta.png">
                 <small class="ayuda-texto">
                   <i class="bi bi-info-circle" aria-hidden="true"></i>
@@ -242,9 +242,9 @@
           </div>
 
           <div *ngIf="formularioPregunta.get('tipo_pregunta')?.value === 'verdadero_falso'">
-            <div class="campo-grupo">
-              <label class="etiqueta" for="pregunta-respuesta-vf">Respuesta correcta *</label>
-              <select id="pregunta-respuesta-vf" class="campo" formControlName="respuesta_correcta">
+            <div class="sz-campo">
+              <label class="sz-campo__etiqueta" for="pregunta-respuesta-vf">Respuesta correcta *</label>
+              <select id="pregunta-respuesta-vf" class="sz-campo__input" formControlName="respuesta_correcta">
                 <option value="">Seleccionar...</option>
                 <option value="verdadero">Verdadero</option>
                 <option value="falso">Falso</option>
@@ -255,9 +255,9 @@
               </small>
             </div>
 
-            <div class="campo-grupo">
-              <label class="etiqueta" for="pregunta-imagen-vf">URL de imagen (opcional)</label>
-              <input id="pregunta-imagen-vf" type="text" class="campo" formControlName="imagen_sena"
+            <div class="sz-campo">
+              <label class="sz-campo__etiqueta" for="pregunta-imagen-vf">URL de imagen (opcional)</label>
+              <input id="pregunta-imagen-vf" type="text" class="sz-campo__input" formControlName="imagen_sena"
                 placeholder="/assets/imagenes/pregunta.png">
               <small class="ayuda-texto">
                 <i class="bi bi-info-circle" aria-hidden="true"></i>
@@ -267,18 +267,18 @@
           </div>
 
           <div class="rejilla-doble">
-            <div class="campo-grupo">
-              <label class="etiqueta" for="pregunta-puntos">Puntos *</label>
-              <input id="pregunta-puntos" type="number" class="campo" formControlName="puntos" min="1" placeholder="10">
+            <div class="sz-campo">
+              <label class="sz-campo__etiqueta" for="pregunta-puntos">Puntos *</label>
+              <input id="pregunta-puntos" type="number" class="sz-campo__input" formControlName="puntos" min="1" placeholder="10">
               <small class="error"
                 *ngIf="formularioPregunta.get('puntos')?.touched && formularioPregunta.get('puntos')?.invalid">
                 Los puntos son obligatorios y deben ser mayor a 0
               </small>
             </div>
 
-            <div class="campo-grupo">
-              <label class="etiqueta" for="pregunta-orden">Orden *</label>
-              <input id="pregunta-orden" type="number" class="campo" formControlName="orden" min="1"
+            <div class="sz-campo">
+              <label class="sz-campo__etiqueta" for="pregunta-orden">Orden *</label>
+              <input id="pregunta-orden" type="number" class="sz-campo__input" formControlName="orden" min="1"
                 [placeholder]="preguntas.length + 1">
               <small class="error"
                 *ngIf="formularioPregunta.get('orden')?.touched && formularioPregunta.get('orden')?.invalid">
@@ -290,10 +290,10 @@
       </div>
 
       <footer class="modal-pie">
-        <button type="button" class="boton boton--secundario" (click)="cerrarModal()">
+        <button type="button" class="sz-btn sz-btn--secundario" (click)="cerrarModal()">
           <i class="bi bi-x-lg" aria-hidden="true"></i> Cancelar
         </button>
-        <button type="button" class="boton boton--primario" (click)="guardarPregunta()"
+        <button type="button" class="sz-btn sz-btn--primario" (click)="guardarPregunta()"
           [disabled]="formularioPregunta.invalid || guardando">
           <i class="bi" aria-hidden="true"
             [class.bi-arrow-repeat]="guardando"
