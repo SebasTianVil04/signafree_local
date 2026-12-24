@@ -98,8 +98,8 @@
     gap: 10px 16px;
     margin: 0 -24px 24px;
     padding: 14px 24px;
-    background: var(--sz-tinta);
-    color: #ffffff;
+    background: var(--sz-primario-suave);
+    color: var(--sz-tinta);
 
     .btn-volver {
         grid-area: volver;
@@ -118,19 +118,19 @@
             justify-content: center;
             gap: 10px;
             margin: 0 0 2px;
-            color: #ffffff;
+            color: var(--sz-tinta);
             font-size: clamp(1.1rem, 3vw, 1.6rem);
             font-weight: 800;
             line-height: 1.2;
 
             i {
-                color: #ffffff;
+                color: var(--sz-acento);
             }
         }
 
         p {
             margin: 0;
-            color: rgba(255, 255, 255, 0.88);
+            color: var(--sz-texto-2);
             font-size: clamp(0.8rem, 2vw, 0.95rem);
         }
     }
@@ -139,7 +139,7 @@
         grid-area: nombre;
         justify-self: end;
         margin: 0;
-        color: #ffffff;
+        color: var(--sz-tinta);
         font-size: clamp(1rem, 2.8vw, 1.2rem);
         font-weight: 800;
         letter-spacing: 0.02em;
@@ -186,7 +186,7 @@
 
     &.actual {
         background: var(--sz-superficie);
-        border: 3px solid var(--sz-tinta);
+        border: 3px solid var(--sz-primario);
         box-shadow: 0 0 0 4px var(--sz-primario-suave);
         transform: translateY(-4px);
 
@@ -195,7 +195,7 @@
         }
 
         .letra-texto {
-            color: var(--sz-tinta);
+            color: var(--sz-primario);
         }
     }
 
@@ -252,9 +252,9 @@
         justify-content: center;
         width: 96px;
         height: 96px;
-        background: var(--sz-tinta);
+        background: var(--sz-primario-suave);
         border-radius: var(--sz-radio-lg);
-        color: #ffffff;
+        color: var(--sz-primario);
         font-size: 3.5rem;
         font-weight: 800;
         line-height: 1;
@@ -284,7 +284,7 @@
             min-width: 36px;
             margin-left: 6px;
             padding: 2px 10px;
-            background: var(--sz-tinta);
+            background: var(--sz-primario);
             border-radius: var(--sz-radio-sm);
             color: #ffffff;
             font-size: 1.2em;
