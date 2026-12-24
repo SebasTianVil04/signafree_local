@@ -1,11 +1,18 @@
-<main class="restablecer-container">
-  <section class="restablecer-card">
-    <div *ngIf="verificandoToken" class="loading-state" role="status" aria-live="polite">
-      <div class="spinner" aria-hidden="true"></div>
-      <p>Verificando enlace de recuperación...</p>
+<main class="sz-pagina sz-acceso">
+  <section class="sz-acceso__tarjeta restablecer-card">
+    <div class="sz-marca-bloque">
+      <div class="sz-marca">
+        <span class="sz-marca__icono" aria-hidden="true">S</span>
+        <span class="sz-marca__nombre">SeñaYa</span>
+      </div>
     </div>
 
-    <div *ngIf="!verificandoToken && !tokenValido" class="error-state">
+    <div *ngIf="verificandoToken" class="loading-state" role="status" aria-live="polite">
+      <div class="spinner" aria-hidden="true"></div>
+      <p class="sz-tarjeta__texto">Verificando enlace de recuperación...</p>
+    </div>
+
+    <div *ngIf="!verificandoToken && !tokenValido" class="error-state sz-centrado">
       <div class="error-icon">
         <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
           aria-hidden="true" focusable="false">
@@ -14,15 +21,15 @@
           <line x1="9" y1="9" x2="15" y2="15"></line>
         </svg>
       </div>
-      <h1>Enlace no válido</h1>
-      <p class="error-message" role="alert">{{ error }}</p>
+      <h1 class="sz-titulo-seccion">Enlace no válido</h1>
+      <p class="error-message sz-alerta sz-alerta--error" role="alert">{{ error }}</p>
       <div class="actions">
-        <button type="button" class="btn-primary" (click)="solicitarNuevoToken()">Solicitar nuevo enlace</button>
-        <button type="button" class="btn-secondary" (click)="volverAlLogin()">Volver al login</button>
+        <button type="button" class="sz-btn sz-btn--primario sz-bloque" (click)="solicitarNuevoToken()">Solicitar nuevo enlace</button>
+        <button type="button" class="sz-btn sz-btn--secundario sz-bloque" (click)="volverAlLogin()">Volver al login</button>
       </div>
     </div>
 
-    <div *ngIf="completado" class="success-state" role="status">
+    <div *ngIf="completado" class="success-state sz-centrado" role="status">
       <div class="success-icon">
         <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
           aria-hidden="true" focusable="false">
@@ -30,45 +37,43 @@
           <path d="M9 12l2 2 4-4"></path>
         </svg>
       </div>
-      <h1>Contraseña restablecida</h1>
-      <p>Tu contraseña ha sido actualizada exitosamente.</p>
-      <p class="redirect-message">Serás redirigido al login en unos segundos...</p>
+      <h1 class="sz-titulo-seccion">Contraseña restablecida</h1>
+      <p class="sz-tarjeta__texto">Tu contraseña ha sido actualizada exitosamente.</p>
+      <p class="sz-tarjeta__texto redirect-message">Serás redirigido al login en unos segundos...</p>
     </div>
 
     <div *ngIf="!verificandoToken && tokenValido && !completado" class="form-state">
-      <div class="header">
-        <h1>Restablecer contraseña</h1>
-        <p class="subtitle">Ingresa tu nueva contraseña para <strong class="email-display">{{ emailAsociado }}</strong></p>
+      <div class="header sz-centrado">
+        <h1 class="sz-titulo-seccion">Restablecer contraseña</h1>
+        <p class="sz-tarjeta__texto subtitle">Ingresa tu nueva contraseña para <strong class="email-display">{{ emailAsociado }}</strong></p>
       </div>
 
-      <div *ngIf="mostrarAlertaError && error" class="alert alert-error" role="alert">
-        <div class="alert-content">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-            class="alert-icon" aria-hidden="true" focusable="false">
-            <circle cx="12" cy="12" r="10"></circle>
-            <line x1="12" y1="8" x2="12" y2="12"></line>
-            <line x1="12" y1="16" x2="12.01" y2="16"></line>
-          </svg>
-          <div class="alert-text">
-            <strong>Error:</strong>
-            <span class="error-message-text">{{ error }}</span>
-          </div>
-          <button type="button" class="alert-close" (click)="cerrarAlerta()" aria-label="Cerrar alerta">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-              aria-hidden="true" focusable="false">
-              <line x1="18" y1="6" x2="6" y2="18"></line>
-              <line x1="6" y1="6" x2="18" y2="18"></line>
-            </svg>
-          </button>
+      <div *ngIf="mostrarAlertaError && error" class="sz-alerta sz-alerta--error alert-error" role="alert">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          class="alert-icon" aria-hidden="true" focusable="false">
+          <circle cx="12" cy="12" r="10"></circle>
+          <line x1="12" y1="8" x2="12" y2="12"></line>
+          <line x1="12" y1="16" x2="12.01" y2="16"></line>
+        </svg>
+        <div class="alert-text">
+          <strong>Error:</strong>
+          <span class="error-message-text">{{ error }}</span>
         </div>
+        <button type="button" class="alert-close" (click)="cerrarAlerta()" aria-label="Cerrar alerta">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            aria-hidden="true" focusable="false">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
       </div>
 
       <form [formGroup]="formularioRestablecer" (ngSubmit)="onSubmit()" novalidate>
-        <div class="form-group">
-          <label for="password_nueva">Nueva contraseña <span class="required">*</span></label>
+        <div class="sz-campo" [class.sz-campo--error]="tieneErrorCampo('password_nueva')">
+          <label for="password_nueva" class="sz-campo__etiqueta">Nueva contraseña <span class="required">*</span></label>
           <div class="password-input">
             <input [type]="mostrarPassword ? 'text' : 'password'" id="password_nueva"
-              formControlName="password_nueva" placeholder="Ingresa tu nueva contraseña"
+              formControlName="password_nueva" class="sz-campo__input" placeholder="Ingresa tu nueva contraseña"
               [class.invalid]="tieneErrorCampo('password_nueva')"
               [class.valid]="passwordNueva?.valid && passwordNueva?.dirty"
               [attr.aria-invalid]="tieneErrorCampo('password_nueva') ? 'true' : null"
@@ -91,7 +96,7 @@
               </svg>
             </button>
           </div>
-          <div id="nueva-error" *ngIf="tieneErrorCampo('password_nueva')" class="error-text" role="alert">
+          <div id="nueva-error" *ngIf="tieneErrorCampo('password_nueva')" class="sz-campo__ayuda error-text" role="alert">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
               aria-hidden="true" focusable="false">
               <circle cx="12" cy="12" r="10"></circle>
@@ -102,8 +107,8 @@
           </div>
 
           <div *ngIf="passwordNueva?.value" class="password-strength" aria-live="polite">
-            <div class="strength-bar" aria-hidden="true">
-              <div class="strength-fill" [class.weak]="obtenerFortalezaPassword() === 'debil'"
+            <div class="sz-progreso strength-bar" aria-hidden="true">
+              <div class="sz-progreso__barra strength-fill" [class.weak]="obtenerFortalezaPassword() === 'debil'"
                 [class.medium]="obtenerFortalezaPassword() === 'medio'"
                 [class.strong]="obtenerFortalezaPassword() === 'fuerte'" [style.width.%]="obtenerProgresoFortaleza()">
               </div>
@@ -117,7 +122,7 @@
             </p>
           </div>
 
-          <div *ngIf="passwordNueva?.value && obtenerSugerenciasPassword().length > 0" class="requirements">
+          <div *ngIf="passwordNueva?.value && obtenerSugerenciasPassword().length > 0" class="sz-alerta sz-alerta--alerta requirements">
             <p class="requirements-title">Requisitos faltantes:</p>
             <ul>
               <li *ngFor="let sugerencia of obtenerSugerenciasPassword()">
@@ -132,11 +137,11 @@
           </div>
         </div>
 
-        <div class="form-group">
-          <label for="confirmar_password">Confirmar contraseña <span class="required">*</span></label>
+        <div class="sz-campo" [class.sz-campo--error]="tieneErrorCampo('confirmar_password')">
+          <label for="confirmar_password" class="sz-campo__etiqueta">Confirmar contraseña <span class="required">*</span></label>
           <div class="password-input">
             <input [type]="mostrarConfirmarPassword ? 'text' : 'password'" id="confirmar_password"
-              formControlName="confirmar_password" placeholder="Confirma tu nueva contraseña"
+              formControlName="confirmar_password" class="sz-campo__input" placeholder="Confirma tu nueva contraseña"
               [class.invalid]="tieneErrorCampo('confirmar_password')"
               [class.valid]="confirmarPassword?.valid && confirmarPassword?.dirty"
               [attr.aria-invalid]="tieneErrorCampo('confirmar_password') ? 'true' : null"
@@ -159,7 +164,7 @@
               </svg>
             </button>
           </div>
-          <div id="confirmar-error" *ngIf="tieneErrorCampo('confirmar_password')" class="error-text" role="alert">
+          <div id="confirmar-error" *ngIf="tieneErrorCampo('confirmar_password')" class="sz-campo__ayuda error-text" role="alert">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
               aria-hidden="true" focusable="false">
               <circle cx="12" cy="12" r="10"></circle>
@@ -170,7 +175,7 @@
           </div>
         </div>
 
-        <button type="submit" class="btn-submit" [disabled]="!puedeEnviar()" [class.loading]="cargando"
+        <button type="submit" class="sz-btn sz-btn--primario sz-bloque btn-submit" [disabled]="!puedeEnviar()" [class.loading]="cargando"
           [attr.aria-busy]="cargando">
           <span *ngIf="!cargando">Restablecer contraseña</span>
           <span *ngIf="cargando" class="loading-inline">
@@ -180,8 +185,8 @@
         </button>
       </form>
 
-      <div class="footer">
-        <button type="button" class="link-back" (click)="volverAlLogin()">
+      <div class="sz-centrado">
+        <button type="button" class="sz-btn sz-btn--fantasma sz-btn--pequeno link-back" (click)="volverAlLogin()">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
             aria-hidden="true" focusable="false">
             <line x1="19" y1="12" x2="5" y2="12"></line>

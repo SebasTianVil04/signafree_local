@@ -154,7 +154,7 @@
   transition: border-color 0.15s, box-shadow 0.15s;
 
   &::placeholder { color: var(--sz-texto-3); }
-  &:focus { outline: none; border: 2px solid var(--sz-primario); padding: 0 15px; }
+  &:focus { outline: none; border-color: var(--sz-primario); box-shadow: 0 0 0 1px var(--sz-primario); }
 }
 .sz-campo__ayuda { font-size: 13px; line-height: 18px; color: var(--sz-texto-3); }
 .sz-campo--error .sz-campo__input { border: 2px solid var(--sz-error); }
