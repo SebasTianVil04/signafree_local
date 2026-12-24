@@ -139,7 +139,7 @@
   text-decoration: none;
   transition: background-color 0.15s, color 0.15s;
 
-  i { font-size: 18px; flex: 0 0 auto; }
+  i { font-size: 18px; flex: 0 0 auto; color: var(--sz-acento); }
 
   &:hover { background: var(--sz-primario-suave); color: var(--sz-tinta); }
   &:focus-visible { outline: 3px solid var(--sz-primario-suave); outline-offset: 2px; }
@@ -148,6 +148,8 @@
     background: var(--sz-primario);
     color: #ffffff;
     font-weight: 600;
+
+    i { color: #ffffff; }
   }
 }
 
