@@ -71,8 +71,12 @@
 }
 
 .selector-vista .btn-vista.activo {
-  background: var(--sz-tinta);
+  background: var(--sz-primario);
   color: #ffffff;
+}
+
+h1 > i.bi-book-fill {
+  color: var(--sz-acento);
 }
 
 /* ---------- Estados: carga y error ---------- */
