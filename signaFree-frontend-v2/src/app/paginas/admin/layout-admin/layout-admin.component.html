@@ -54,19 +54,9 @@
                 <i class="bi bi-folder-fill" aria-hidden="true"></i><span>Categorías</span>
               </a>
             </li>
-            <li *appTienePermiso="'admin.lecciones.gestionar'">
-              <a class="admin-nav__enlace" routerLink="/admin/lecciones" routerLinkActive="activo" ariaCurrentWhenActive="page" (click)="cerrarMenu()">
-                <i class="bi bi-collection-play-fill" aria-hidden="true"></i><span>Clases</span>
-              </a>
-            </li>
             <li *appTienePermiso="'admin.examenes.gestionar'">
               <a class="admin-nav__enlace" routerLink="/admin/examenes" routerLinkActive="activo" ariaCurrentWhenActive="page" (click)="cerrarMenu()">
                 <i class="bi bi-clipboard-check-fill" aria-hidden="true"></i><span>Autoevaluaciones</span>
-              </a>
-            </li>
-            <li *appTienePermiso="'admin.examenes.gestionar'">
-              <a class="admin-nav__enlace" routerLink="/admin/examenes" routerLinkActive="activo" ariaCurrentWhenActive="page" (click)="cerrarMenu()">
-                <i class="bi bi-question-circle-fill" aria-hidden="true"></i><span>Preguntas</span>
               </a>
             </li>
             </ul>
