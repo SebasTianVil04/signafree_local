@@ -209,6 +209,10 @@ export class EncabezadoComponent implements OnInit, OnDestroy {
     return !!this.usuario?.es_admin;
   }
 
+  get enRutaAdmin(): boolean {
+    return this.router.url.split('?')[0].startsWith('/admin');
+  }
+
   get esUser(): boolean {
     if (!this.usuario || this.usuario.es_admin) return false;
     return (this.usuario.permisos?.length || 0) === 0;

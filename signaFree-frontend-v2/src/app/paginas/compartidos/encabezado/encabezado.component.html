@@ -1,7 +1,7 @@
 <nav class="navbar" *ngIf="usuario" aria-label="Navegación principal">
   <div class="navbar-top">
     <div class="navbar-top-container">
-      <button type="button" class="logo" (click)="navegarA($event, '/inicio')" aria-label="SeñaYa, ir al inicio">
+      <button type="button" class="logo" (click)="navegarA($event, esAdmin ? '/admin/panel' : '/inicio')" [attr.aria-label]="esAdmin ? 'SeñaYa, ir al panel' : 'SeñaYa, ir al inicio'">
         <span class="logo-mark" aria-hidden="true">SF</span>
         <span class="logo-text">SeñaYa</span>
       </button>
@@ -43,7 +43,7 @@
         </div>
       </div>
 
-      <button type="button" class="navbar-toggle" (click)="toggleMenu()" aria-controls="menu-principal"
+      <button *ngIf="!enRutaAdmin" type="button" class="navbar-toggle" (click)="toggleMenu()" aria-controls="menu-principal"
         [attr.aria-expanded]="menuAbierto" [attr.aria-label]="menuAbierto ? 'Cerrar menú' : 'Abrir menú'">
         <span class="toggle-icon" [class.active]="menuAbierto" aria-hidden="true">
           <span></span><span></span><span></span>
@@ -52,7 +52,7 @@
     </div>
   </div>
 
-  <div id="menu-principal" class="navbar-menu" [class.active]="menuAbierto">
+  <div *ngIf="!enRutaAdmin" id="menu-principal" class="navbar-menu" [class.active]="menuAbierto">
     <div class="mobile-user-section">
       <div class="user-avatar-large" [class.admin]="esAdmin" [class.user]="esUser" aria-hidden="true">{{ iniciales }}</div>
       <div class="user-details">

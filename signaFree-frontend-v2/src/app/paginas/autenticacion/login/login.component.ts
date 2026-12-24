@@ -36,11 +36,15 @@ export class LoginComponent implements OnInit {
   ngOnInit(): void {
     this.inicializarFormulario();
     this.configurarLimpiezaErroresServidor();
-    this.returnUrl = this.route.snapshot.queryParams['returnUrl'] || '/inicio';
+    this.returnUrl = this.route.snapshot.queryParams['returnUrl'] || this.destinoPorDefecto();
 
     if (this.autenticacionService.estaAutenticado()) {
       this.router.navigate([this.returnUrl]);
     }
+  }
+
+  private destinoPorDefecto(): string {
+    return this.autenticacionService.esAdmin() ? '/admin/panel' : '/inicio';
   }
 
   inicializarFormulario(): void {
@@ -113,7 +117,8 @@ export class LoginComponent implements OnInit {
       next: (respuesta) => {
         this.cargando = false;
         this.notificaciones.mostrarExito('Inicio de sesión exitoso');
-        this.router.navigate([this.returnUrl]);
+        const destino = this.route.snapshot.queryParams['returnUrl'] || this.destinoPorDefecto();
+        this.router.navigate([destino]);
       },
       error: (error) => {
         console.error('Error en login:', error);
