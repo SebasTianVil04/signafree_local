@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, HostListener, effect, inject } from '@angular/core';
+import { Component, OnInit, OnDestroy, HostListener, ChangeDetectorRef, effect, inject } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { injectQuery, injectQueryClient } from '@tanstack/angular-query-experimental';
 import { Subscription, finalize, firstValueFrom } from 'rxjs';
@@ -68,6 +68,8 @@ export class GestionImagenesDatasetComponent implements OnInit, OnDestroy {
   ];
 
   private queryClient = injectQueryClient();
+  // Las respuestas HTTP cambian campos planos; markForCheck asegura que la tabla se redibuje.
+  private cdr = inject(ChangeDetectorRef);
 
   private categoriasQuery = injectQuery(() => ({
     queryKey: QK_CATEGORIAS,
@@ -148,6 +150,7 @@ export class GestionImagenesDatasetComponent implements OnInit, OnDestroy {
       this.senasDisponibles = res.exito
         ? res.datos.map(s => ({ sena: s.sena, total: s.total_videos }))
         : [];
+      this.cdr.markForCheck();
 
       // Si la seña elegida ya no existe con estos filtros, se quita y se recarga la tabla.
       if (this.senaFiltro !== null && !this.senasDisponibles.some(s => s.sena === this.senaFiltro)) {
@@ -179,11 +182,13 @@ export class GestionImagenesDatasetComponent implements OnInit, OnDestroy {
       // Pase lo que pase (respuesta, error o cancelación), el último pedido libera la carga.
       finalize(() => {
         if (pedido === this.ultimoPedidoPagina) this.cargandoPagina = false;
+        this.cdr.markForCheck();
       })
     ).subscribe({
       next: (res) => {
         if (pedido !== this.ultimoPedidoPagina) return;
         this.cargandoPagina = false;
+        this.cdr.markForCheck();
         if (!res.exito) {
           this.error = res.mensaje || 'Error al cargar videos';
           this.vaciarPagina();
@@ -205,6 +210,7 @@ export class GestionImagenesDatasetComponent implements OnInit, OnDestroy {
       error: (err) => {
         if (pedido !== this.ultimoPedidoPagina) return;
         this.cargandoPagina = false;
+        this.cdr.markForCheck();
         this.error = 'Error al cargar videos: ' + (err?.message || 'error desconocido');
         this.vaciarPagina();
       },
