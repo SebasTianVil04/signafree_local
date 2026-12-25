@@ -1,5 +1,6 @@
 import { Component, OnInit, OnDestroy, signal } from '@angular/core';
-import { Subscription } from 'rxjs';
+import { NavigationEnd, Router } from '@angular/router';
+import { Subscription, filter } from 'rxjs';
 import { AutenticacionService } from './servicios/autenticacion.service';
 import { HandDetectionService } from './servicios/hand-detection.service';
 import { ReconocimientoService } from './servicios/reconocimiento.service';
@@ -13,14 +14,29 @@ import { ReconocimientoService } from './servicios/reconocimiento.service';
 export class App implements OnInit, OnDestroy {
   protected readonly title = signal('signaFree-frontend-v2');
   private sesionSubscription?: Subscription;
+  private navegacionSubscription?: Subscription;
+  private urlActual: string;
 
   constructor(
     private autenticacionService: AutenticacionService,
     private handDetectionService: HandDetectionService,
-    private reconocimientoService: ReconocimientoService
-  ) {}
+    private reconocimientoService: ReconocimientoService,
+    private router: Router
+  ) {
+    this.urlActual = this.router.url;
+  }
+
+  /** Barra lateral de administración: solo para administradores y fuera de /admin (que ya tiene su propio layout). */
+  get mostrarMenuAdmin(): boolean {
+    const ruta = this.urlActual.split('?')[0].split('#')[0];
+    return this.autenticacionService.esAdmin() && !ruta.startsWith('/admin');
+  }
 
   ngOnInit(): void {
+    this.navegacionSubscription = this.router.events
+      .pipe(filter((evento): evento is NavigationEnd => evento instanceof NavigationEnd))
+      .subscribe(evento => (this.urlActual = evento.urlAfterRedirects));
+
     this.sesionSubscription = this.autenticacionService.usuarioActual.subscribe(usuario => {
       if (!usuario) return;
       this.precargarReconocimiento();
@@ -29,6 +45,7 @@ export class App implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.sesionSubscription?.unsubscribe();
+    this.navegacionSubscription?.unsubscribe();
   }
 
   private precargarReconocimiento(): void {

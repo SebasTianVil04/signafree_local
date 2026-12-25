@@ -79,6 +79,7 @@ import { NotificacionesService } from './servicios/notificaciones.service';
 import { BrowserModule } from '@angular/platform-browser';
 import { GestionMenuComponent } from './paginas/admin/gestion-menu/gestion-menu.component';
 import { LayoutAdminComponent } from './paginas/admin/layout-admin/layout-admin.component';
+import { MenuAdminComponent } from './paginas/admin/menu-admin/menu-admin.component';
 import { PaginadorComponent } from './paginas/compartidos/paginador/paginador.component';
 import { GestionTickets } from './paginas/admin/gestion-tickets/gestion-tickets.component';
 
@@ -130,6 +131,7 @@ import { GestionTickets } from './paginas/admin/gestion-tickets/gestion-tickets.
     GestionRolesComponent,
     GestionMenuComponent,
     LayoutAdminComponent,
+    MenuAdminComponent,
     PaginadorComponent,
     GestionTickets,
     TienePermisoDirective

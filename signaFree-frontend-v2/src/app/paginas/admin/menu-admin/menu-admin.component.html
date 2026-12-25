@@ -1,0 +1,98 @@
+<aside class="admin-sidebar" [class.abierto]="menuAbierto" aria-label="Navegación de administración">
+  <div class="admin-sidebar__cabecera">
+    <div class="sz-marca admin-marca">
+      <span class="sz-marca__icono" aria-hidden="true">S</span>
+      <span class="admin-marca__nombre">SeñaYa Admin</span>
+    </div>
+    <button type="button" class="admin-menu-toggle" (click)="alternarMenu()"
+      [attr.aria-expanded]="menuAbierto" aria-controls="admin-nav-lista"
+      [attr.aria-label]="menuAbierto ? 'Cerrar menú de administración' : 'Abrir menú de administración'">
+      <i class="bi" [class.bi-list]="!menuAbierto" [class.bi-x-lg]="menuAbierto" aria-hidden="true"></i>
+    </button>
+  </div>
+
+  <nav class="admin-nav" aria-label="Secciones de administración">
+    <ul id="admin-nav-lista" class="admin-nav__lista">
+      <li *appTienePermiso="'admin.dashboard.ver'">
+        <a class="admin-nav__enlace" routerLink="/admin/panel" routerLinkActive="activo" ariaCurrentWhenActive="page" (click)="cerrarMenu()">
+          <i class="bi bi-speedometer2" aria-hidden="true"></i><span>Panel</span>
+        </a>
+      </li>
+      <li *appTienePermiso="'admin.usuarios.listar'">
+        <a class="admin-nav__enlace" routerLink="/admin/usuarios" routerLinkActive="activo" ariaCurrentWhenActive="page" (click)="cerrarMenu()">
+          <i class="bi bi-people-fill" aria-hidden="true"></i><span>Usuarios</span>
+        </a>
+      </li>
+      <li *appTienePermiso="'admin.roles.gestionar'">
+        <a class="admin-nav__enlace" routerLink="/admin/roles" routerLinkActive="activo" ariaCurrentWhenActive="page" (click)="cerrarMenu()">
+          <i class="bi bi-shield-lock-fill" aria-hidden="true"></i><span>Roles y Permisos</span>
+        </a>
+      </li>
+      <li *appTienePermiso="'admin.menu.gestionar'">
+        <a class="admin-nav__enlace" routerLink="/admin/menu" routerLinkActive="activo" ariaCurrentWhenActive="page" (click)="cerrarMenu()">
+          <i class="bi bi-list-ul" aria-hidden="true"></i><span>Menú</span>
+        </a>
+      </li>
+      <li *appTienePermiso="'admin.tickets.gestionar'">
+        <a class="admin-nav__enlace" routerLink="/admin/tickets" routerLinkActive="activo" ariaCurrentWhenActive="page" (click)="cerrarMenu()">
+          <i class="bi bi-ticket-perforated-fill" aria-hidden="true"></i><span>Tickets</span>
+        </a>
+      </li>
+
+      <li *appTienePermiso="'captura.gestionar'">
+        <a class="admin-nav__enlace" routerLink="/admin/captura-unificada" routerLinkActive="activo" ariaCurrentWhenActive="page" (click)="cerrarMenu()">
+          <i class="bi bi-camera-video-fill" aria-hidden="true"></i><span>Capturar Datos</span>
+        </a>
+      </li>
+      <li *appTienePermiso="'dataset.videos.gestionar'">
+        <a class="admin-nav__enlace" routerLink="/admin/imagenes" routerLinkActive="activo" ariaCurrentWhenActive="page" (click)="cerrarMenu()">
+          <i class="bi bi-collection-fill" aria-hidden="true"></i><span>Dataset de videos</span>
+        </a>
+      </li>
+      <li class="admin-nav__grupo">
+        <details class="admin-nav__desplegable" [open]="enSeccion(['/admin/lecciones', '/admin/categorias', '/admin/examenes'])">
+          <summary class="admin-nav__grupo-titulo"><i class="bi bi-journal-richtext" aria-hidden="true"></i><span>Gestión de Contenido</span><i class="bi bi-chevron-down admin-nav__flecha" aria-hidden="true"></i></summary>
+          <ul class="admin-nav__sublista">
+          <li *appTienePermiso="'admin.lecciones.gestionar'">
+            <a class="admin-nav__enlace" routerLink="/admin/lecciones" routerLinkActive="activo" ariaCurrentWhenActive="page" (click)="cerrarMenu()">
+              <i class="bi bi-book-fill" aria-hidden="true"></i><span>Lecciones</span>
+            </a>
+          </li>
+          <li *appTienePermiso="'admin.categorias.gestionar'">
+            <a class="admin-nav__enlace" routerLink="/admin/categorias" routerLinkActive="activo" ariaCurrentWhenActive="page" (click)="cerrarMenu()">
+              <i class="bi bi-folder-fill" aria-hidden="true"></i><span>Categorías</span>
+            </a>
+          </li>
+          <li *appTienePermiso="'admin.examenes.gestionar'">
+            <a class="admin-nav__enlace" routerLink="/admin/examenes" routerLinkActive="activo" ariaCurrentWhenActive="page" (click)="cerrarMenu()">
+              <i class="bi bi-clipboard-check-fill" aria-hidden="true"></i><span>Autoevaluaciones</span>
+            </a>
+          </li>
+          </ul>
+        </details>
+      </li>
+      <li class="admin-nav__grupo">
+        <details class="admin-nav__desplegable" open>
+          <summary class="admin-nav__grupo-titulo"><i class="bi bi-gear-fill" aria-hidden="true"></i><span>Sistema</span><i class="bi bi-chevron-down admin-nav__flecha" aria-hidden="true"></i></summary>
+          <ul class="admin-nav__sublista">
+                  <li *appTienePermiso="'modelos.gestionar'">
+                <a class="admin-nav__enlace" routerLink="/admin/entrenamiento" routerLinkActive="activo" ariaCurrentWhenActive="page" (click)="cerrarMenu()">
+                  <i class="bi bi-cpu-fill" aria-hidden="true"></i><span>Entrenamiento del modelo</span>
+                </a>
+              </li>
+              <li *appTienePermiso="'admin.reportes.ver'">
+                <a class="admin-nav__enlace" routerLink="/admin/estadisticas" routerLinkActive="activo" ariaCurrentWhenActive="page" (click)="cerrarMenu()">
+                  <i class="bi bi-bar-chart-fill" aria-hidden="true"></i><span>Estadísticas</span>
+                </a>
+              </li>
+              <li *appTienePermiso="'traductor.usar'">
+            <a class="admin-nav__enlace" routerLink="/admin/traductor" routerLinkActive="activo" ariaCurrentWhenActive="page" (click)="cerrarMenu()">
+              <i class="bi bi-translate" aria-hidden="true"></i><span>Traductor</span>
+            </a>
+          </li>
+          </ul>
+        </details>
+      </li>
+    </ul>
+  </nav>
+</aside>

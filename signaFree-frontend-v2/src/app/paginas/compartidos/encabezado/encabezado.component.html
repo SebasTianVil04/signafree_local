@@ -43,7 +43,7 @@
         </div>
       </div>
 
-      <button *ngIf="!enRutaAdmin" type="button" class="navbar-toggle" (click)="toggleMenu()" aria-controls="menu-principal"
+      <button *ngIf="!ocultarNavegacionHorizontal" type="button" class="navbar-toggle" (click)="toggleMenu()" aria-controls="menu-principal"
         [attr.aria-expanded]="menuAbierto" [attr.aria-label]="menuAbierto ? 'Cerrar menú' : 'Abrir menú'">
         <span class="toggle-icon" [class.active]="menuAbierto" aria-hidden="true">
           <span></span><span></span><span></span>
@@ -52,7 +52,7 @@
     </div>
   </div>
 
-  <div *ngIf="!enRutaAdmin" id="menu-principal" class="navbar-menu" [class.active]="menuAbierto">
+  <div *ngIf="!ocultarNavegacionHorizontal" id="menu-principal" class="navbar-menu" [class.active]="menuAbierto">
     <div class="mobile-user-section">
       <div class="user-avatar-large" [class.admin]="esAdmin" [class.user]="esUser" aria-hidden="true">{{ iniciales }}</div>
       <div class="user-details">

@@ -43,6 +43,8 @@ export class GestionImagenesDatasetComponent implements OnInit, OnDestroy {
   totalPaginas = 1;
   cargandoPagina = false;
   private suscripcionPagina?: Subscription;
+  /** Identifica el último pedido de página: las respuestas de pedidos anteriores se descartan. */
+  private ultimoPedidoPagina = 0;
 
   procesandoMasivo: boolean = false;
   descargandoZip: boolean = false;
@@ -95,7 +97,7 @@ export class GestionImagenesDatasetComponent implements OnInit, OnDestroy {
       } else if (res && !res.exito) {
         this.todosLosVideos = [];
       }
-      this.aplicarFiltros();
+      this.senasDisponibles = this.calcularSenas(this.filtrarPorCategoriaYEstado(this.todosLosVideos));
       this.sincronizarVideoSeleccionado();
     });
 
@@ -103,19 +105,18 @@ export class GestionImagenesDatasetComponent implements OnInit, OnDestroy {
       if (this.videosQuery.isError()) {
         const err = this.videosQuery.error() as any;
         console.error('Error completo:', err);
-        this.error = 'Error al cargar videos: ' + (err?.error?.mensaje || err?.message);
-        this.todosLosVideos = [];
-        this.videosFiltrados = [];
-        this.senasDisponibles = [];
+        this.error = 'No se pudo cargar la lista completa de videos: ' + (err?.error?.mensaje || err?.message);
       }
     });
   }
 
+  /** La tabla depende solo de su propia página; la lista completa solo alimenta señas y estadísticas. */
   get cargando(): boolean {
-    return this.categoriasQuery.isPending() || this.videosQuery.isPending();
+    return this.cargandoPagina || this.categoriasQuery.isPending();
   }
 
   ngOnInit(): void {
+    this.cargarPaginaVideos();
   }
 
   ngOnDestroy(): void {
@@ -140,9 +141,10 @@ export class GestionImagenesDatasetComponent implements OnInit, OnDestroy {
 
   /** Pide a la API solo la página visible, con los mismos filtros que la tabla. */
   private cargarPaginaVideos(): void {
-    this.suscripcionPagina?.unsubscribe();
+    const pedido = ++this.ultimoPedidoPagina;
     this.cargandoPagina = true;
 
+    this.suscripcionPagina?.unsubscribe();
     this.suscripcionPagina = this.datasetService.listarTodosLosVideos({
       categoriaId: this.categoriaFiltro ?? undefined,
       estado: this.estadoFiltro ?? undefined,
@@ -151,6 +153,7 @@ export class GestionImagenesDatasetComponent implements OnInit, OnDestroy {
       por_pagina: this.porPagina
     }).subscribe({
       next: (res) => {
+        if (pedido !== this.ultimoPedidoPagina) return;
         this.cargandoPagina = false;
         if (!res.exito) {
           this.error = res.mensaje || 'Error al cargar videos';
@@ -170,6 +173,7 @@ export class GestionImagenesDatasetComponent implements OnInit, OnDestroy {
         this.porPagina = res.por_pagina;
       },
       error: (err) => {
+        if (pedido !== this.ultimoPedidoPagina) return;
         this.cargandoPagina = false;
         this.error = 'Error al cargar videos: ' + (err?.message || 'error desconocido');
         this.vaciarPagina();
