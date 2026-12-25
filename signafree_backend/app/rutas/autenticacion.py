@@ -20,6 +20,7 @@ from ..utilidades.seguridad import (
     verificar_password_falso,
 )
 from ..utilidades.configuracion import configuracion
+from ..utilidades.limitador import limiter
 from ..modelos.usuario import Usuario
 from ..modelos.rol import Rol
 from ..modelos.token_recuperacion import TokenRecuperacion
@@ -73,6 +74,7 @@ def _enmascarar_email(email: str) -> str:
 
 
 @router.post("/registro", response_model=SesionRespuesta)
+@limiter.limit("5/minute")
 async def registrar_usuario(
     datos_usuario: UsuarioRegistro,
     request: Request,
@@ -125,6 +127,7 @@ async def registrar_usuario(
 
 
 @router.post("/login", response_model=SesionRespuesta)
+@limiter.limit("10/minute")
 async def login_usuario(
     credenciales: UsuarioLogin,
     request: Request,
@@ -235,9 +238,11 @@ async def cambiar_password(
 
 
 @router.post("/solicitar-recuperacion", response_model=RespuestaRecuperacion)
+@limiter.limit("3/minute")
 def solicitar_recuperacion_password(
     datos: SolicitudRecuperacion,
     background_tasks: BackgroundTasks,
+    request: Request,
     bd: Session = Depends(obtener_bd),
 ):
     email_normalizado = datos.email.lower().strip()
@@ -271,9 +276,11 @@ def solicitar_recuperacion_password(
 
 
 @router.post("/confirmar-recuperacion", response_model=RespuestaRecuperacion)
+@limiter.limit("10/minute")
 async def confirmar_recuperacion_password(
     datos: ConfirmarRecuperacion,
     background_tasks: BackgroundTasks,
+    request: Request,
     bd: Session = Depends(obtener_bd),
 ):
     try:
