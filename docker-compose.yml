@@ -29,7 +29,7 @@ services:
     build: ./signafree_backend
     restart: unless-stopped
     env_file: .env.backend
-    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8001 --proxy-headers --forwarded-allow-ips='*' --workers 8"
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8001 --proxy-headers --forwarded-allow-ips='*' --workers $${UVICORN_WORKERS:-8}"
     depends_on:
       db:
         condition: service_healthy
@@ -60,7 +60,8 @@ services:
     ports:
       - "127.0.0.1:8080:80"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     volumes:
       - ./Caddyfile.local:/etc/caddy/Caddyfile:ro
 
