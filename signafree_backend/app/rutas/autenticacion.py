@@ -280,6 +280,7 @@ def solicitar_recuperacion_password(
 async def confirmar_recuperacion_password(
     datos: ConfirmarRecuperacion,
     background_tasks: BackgroundTasks,
+    request: Request,
     bd: Session = Depends(obtener_bd),
 ):
     try:
