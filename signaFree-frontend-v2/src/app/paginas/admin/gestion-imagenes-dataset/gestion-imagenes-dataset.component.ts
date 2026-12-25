@@ -155,6 +155,11 @@ export class GestionImagenesDatasetComponent implements OnInit, OnDestroy {
         this.pagina = 1;
         this.cargarPaginaVideos();
       }
+    }, (err) => {
+      if (pedido !== this.ultimoPedidoSenas) return;
+      console.error('Error al cargar señas:', err);
+      this.senasDisponibles = [];
+      this.error = 'No se pudo cargar la lista de señas: ' + (err?.message || 'error desconocido');
     });
   }
 
