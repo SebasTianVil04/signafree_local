@@ -1,7 +1,7 @@
 import { Component, OnInit, OnDestroy, HostListener, effect, inject } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { injectQuery, injectQueryClient } from '@tanstack/angular-query-experimental';
-import { Subscription, firstValueFrom } from 'rxjs';
+import { Subscription, finalize, firstValueFrom } from 'rxjs';
 import { DatasetService, VideoDataset, CategoriaDataset, EstadoVideo } from '../../../servicios/dataset.service';
 import { ArchivosService } from '../../../servicios/archivos.service';
 import { CategoriaService } from '../../../servicios/categoria.service';
@@ -175,7 +175,12 @@ export class GestionImagenesDatasetComponent implements OnInit, OnDestroy {
       sena: this.senaFiltro ?? undefined,
       pagina: this.pagina,
       por_pagina: this.porPagina
-    }).subscribe({
+    }).pipe(
+      // Pase lo que pase (respuesta, error o cancelación), el último pedido libera la carga.
+      finalize(() => {
+        if (pedido === this.ultimoPedidoPagina) this.cargandoPagina = false;
+      })
+    ).subscribe({
       next: (res) => {
         if (pedido !== this.ultimoPedidoPagina) return;
         this.cargandoPagina = false;
@@ -202,7 +207,7 @@ export class GestionImagenesDatasetComponent implements OnInit, OnDestroy {
         this.cargandoPagina = false;
         this.error = 'Error al cargar videos: ' + (err?.message || 'error desconocido');
         this.vaciarPagina();
-      }
+      },
     });
   }
 
