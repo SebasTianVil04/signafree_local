@@ -321,7 +321,7 @@ async def crear_categoria_dataset(
 
 
 @router.get("/categorias", response_model=RespuestaLista)
-async def listar_categorias_dataset(
+def listar_categorias_dataset(
     db: Session = Depends(obtener_bd),
     usuario_actual: Usuario = Depends(requiere_permiso("dataset.ver"))
 ):
@@ -565,7 +565,7 @@ async def estado_generacion_copias(
 
 
 @router.get("/videos/pendientes", response_model=RespuestaLista)
-async def listar_videos_pendientes(
+def listar_videos_pendientes(
     db: Session = Depends(obtener_bd),
     usuario_actual: Usuario = Depends(requiere_permiso("dataset.videos.gestionar")),
     categoria_id: Optional[int] = None
@@ -754,7 +754,7 @@ async def eliminar_video_dataset(
 
 
 @router.get("/videos/categoria/{categoria_id}", response_model=RespuestaLista)
-async def listar_videos_categoria(
+def listar_videos_categoria(
     categoria_id: int,
     db: Session = Depends(obtener_bd),
     usuario_actual: Usuario = Depends(requiere_permiso("dataset.ver")),
@@ -800,7 +800,7 @@ async def listar_videos_categoria(
 
 
 @router.get("/videos/senas", response_model=RespuestaLista)
-async def listar_senas_dataset(
+def listar_senas_dataset(
     db: Session = Depends(obtener_bd),
     usuario_actual: Usuario = Depends(requiere_permiso("dataset.ver")),
     categoria_id: Optional[int] = None,
@@ -904,7 +904,7 @@ async def descargar_videos_dataset(
 
 
 @router.get("/videos/todos", response_model=RespuestaLista)
-async def listar_todos_los_videos(
+def listar_todos_los_videos(
     db: Session = Depends(obtener_bd),
     usuario_actual: Usuario = Depends(requiere_permiso("dataset.ver")),
     categoria_id: Optional[int] = None,
@@ -1033,7 +1033,7 @@ async def aprobar_videos_masivamente(
 
 
 @router.get("/estadisticas", response_model=RespuestaAPI)
-async def obtener_estadisticas_dataset(
+def obtener_estadisticas_dataset(
     db: Session = Depends(obtener_bd),
     usuario_actual: Usuario = Depends(requiere_permiso("dataset.ver"))
 ):
@@ -1187,7 +1187,7 @@ def obtener_progreso_entrenamiento_endpoint(
 
 
 @router.get("/modelos", response_model=RespuestaLista)
-async def listar_modelos(
+def listar_modelos(
     db: Session = Depends(obtener_bd),
     usuario_actual: Usuario = Depends(requiere_permiso("dataset.ver"))
 ):
@@ -1656,7 +1656,7 @@ async def validar_modelo_preentrenado(
 
 
 @router.get("/categorias/clases-faltantes")
-async def obtener_clases_faltantes_todas(
+def obtener_clases_faltantes_todas(
     db: Session = Depends(obtener_bd),
     usuario_actual: Usuario = Depends(requiere_permiso("dataset.ver"))
 ):
@@ -1680,7 +1680,7 @@ async def obtener_clases_faltantes_todas(
 
 
 @router.get("/categorias/{categoria_id}/clases-faltantes")
-async def obtener_clases_faltantes(
+def obtener_clases_faltantes(
     categoria_id: int,
     db: Session = Depends(obtener_bd),
     usuario_actual: Usuario = Depends(requiere_permiso("dataset.ver"))

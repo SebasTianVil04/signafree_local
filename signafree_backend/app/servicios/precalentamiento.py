@@ -22,6 +22,8 @@ PASADAS_CALENTAMIENTO = 2
 
 _lock_precalentamiento = threading.Lock()
 _ultimo_resultado: Dict[str, Any] = {}
+# Categorías (None = global) ya calentadas en ESTE proceso worker.
+_categorias_calentadas: set = set()
 
 
 def _secuencia_sintetica(num_frames: int = 20) -> List[np.ndarray]:
@@ -57,6 +59,10 @@ def calentar_reconocedor(reconocedor) -> bool:
 
 
 def precalentar_modelos_activos(db: Session, categoria_id: Optional[int] = None) -> Dict[str, Any]:
+    # Si este worker ya calentó esta categoría, no repetir la inferencia.
+    if categoria_id in _categorias_calentadas:
+        return {"estado": "ya_calentado", **_ultimo_resultado}
+
     if not _lock_precalentamiento.acquire(blocking=False):
         return {"estado": "en_curso", **_ultimo_resultado}
 
@@ -104,6 +110,8 @@ def precalentar_modelos_activos(db: Session, categoria_id: Optional[int] = None)
         }
         _ultimo_resultado.clear()
         _ultimo_resultado.update(resultado)
+        if any(d.get("calentado") for d in detalle):
+            _categorias_calentadas.add(categoria_id)
         logger.info(f"[PRECALENTAR] {len(detalle)} modelos en {resultado['ms_total']} ms")
         return resultado
     finally:
