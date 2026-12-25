@@ -1,5 +1,6 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
+import { Subscription } from 'rxjs';
 
 import {
   ESTADOS,
@@ -26,7 +27,7 @@ import { AlertasService } from '../../../servicios/alertas.service';
   templateUrl: './gestion-tickets.component.html',
   styleUrl: './gestion-tickets.component.scss',
 })
-export class GestionTickets implements OnInit {
+export class GestionTickets implements OnInit, OnDestroy {
   private readonly alertas = inject(AlertasService);
   private fb = inject(FormBuilder);
   private api = inject(TicketServicio);
@@ -47,6 +48,8 @@ export class GestionTickets implements OnInit {
   error = signal('');
   aviso = signal('');
   kpis = signal<TicketKPIs | null>(null);
+  /** Solo una petición de listado activa: al pedir otra página o filtro, la anterior se cancela. */
+  private suscripcionListado?: Subscription;
 
   get yo() {
     return this.auth.usuarioActualValor;
@@ -103,6 +106,10 @@ export class GestionTickets implements OnInit {
     this.cargarKpis();
   }
 
+  ngOnDestroy(): void {
+    this.suscripcionListado?.unsubscribe();
+  }
+
   cargarKpis(): void {
     this.api.kpisAdmin().subscribe({
       next: (datos) => this.kpis.set(datos),
@@ -119,14 +126,21 @@ export class GestionTickets implements OnInit {
   }
 
   cargar(): void {
+    this.suscripcionListado?.unsubscribe();
     this.cargando.set(true);
     this.error.set('');
-    this.api.listarAdmin({
+    this.suscripcionListado = this.api.listarAdmin({
       ...this.filtros.getRawValue(),
       pagina: this.pagina(),
       por_pagina: this.porPagina(),
     }).subscribe({
       next: (respuesta) => {
+        // Si la página quedó fuera de rango (p. ej. tras eliminar el último ticket), vuelve a la última.
+        if (respuesta.datos.length === 0 && respuesta.total > 0 && this.pagina() > 1) {
+          this.pagina.set(respuesta.total_paginas);
+          this.cargar();
+          return;
+        }
         this.tickets.set(respuesta.datos);
         this.total.set(respuesta.total);
         this.totalPaginas.set(respuesta.total_paginas);

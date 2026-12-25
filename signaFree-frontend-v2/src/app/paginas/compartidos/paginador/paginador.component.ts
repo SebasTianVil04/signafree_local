@@ -15,7 +15,7 @@ export class PaginadorComponent {
   @Input() porPagina = 10;
   @Input() total = 0;
   @Input() totalPaginas = 1;
-  @Input() opciones: number[] = [5, 10, 20, 50];
+  @Input() opciones: number[] = [5, 10, 20, 50, 100];
   @Input() deshabilitado = false;
 
   @Output() paginaCambiada = new EventEmitter<number>();

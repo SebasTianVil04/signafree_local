@@ -107,7 +107,7 @@
     </article>
   </div>
 
-  <div *ngIf="cargando" class="vacio-cargando" role="status">
+  <div *ngIf="cargando && videosFiltrados.length === 0" class="vacio-cargando" role="status">
     <span class="spinner" aria-hidden="true"></span>
     <p>Cargando videos...</p>
   </div>
@@ -117,7 +117,8 @@
     <div class="aviso-cuerpo">No hay videos que coincidan con los filtros seleccionados.</div>
   </div>
 
-  <section *ngIf="!cargando && videosFiltrados.length > 0" class="seccion-videos" aria-labelledby="titulo-videos">
+  <section *ngIf="videosFiltrados.length > 0" class="seccion-videos" aria-labelledby="titulo-videos"
+    [class.seccion-videos--cargando]="cargando" [attr.aria-busy]="cargando">
     <div class="toolbar">
       <h2 id="titulo-videos" class="toolbar-titulo">
         <i class="bi bi-collection-play" aria-hidden="true"></i>

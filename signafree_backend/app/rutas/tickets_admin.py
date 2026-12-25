@@ -1,11 +1,10 @@
 from fastapi import HTTPException
 from datetime import datetime, timedelta
-from collections import Counter
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import or_
-from sqlalchemy.orm import Session, load_only
+from sqlalchemy import and_, case, func, or_
+from sqlalchemy.orm import Session
 
 from app.esquemas.respuestas import RespuestaLista
 from app.utilidades.base_datos import obtener_bd
@@ -36,7 +35,6 @@ from app.servicios.servicio_tickets import (
     agregar_comentario,
     eliminar_ticket,
     obtener_ticket_o_404,
-    ticket_cumple_sla,
 )
 
 router = APIRouter(prefix="/admin/tickets", tags=["Tickets Admin"])
@@ -56,50 +54,56 @@ def kpis_tickets(
             status_code=400,
             detail="El parámetro 'desde' no puede ser posterior a 'hasta'.",
         )
-    # Solo las columnas que usan los cálculos: evita traer textos largos de cada ticket.
-    consulta = db.query(TicketSoporte).options(
-        load_only(
-            TicketSoporte.fecha_creacion,
-            TicketSoporte.fecha_primera_respuesta,
-            TicketSoporte.fecha_resolucion,
-            TicketSoporte.estado,
-            TicketSoporte.prioridad_p1p4,
-            TicketSoporte.categoria_incidente,
-            TicketSoporte.sla_respuesta_min,
-            TicketSoporte.sla_resolucion_min,
-        )
-    ).filter(
+    # Todo se calcula con agregados en PostgreSQL: no se cargan filas de tickets.
+    ventana = (
         TicketSoporte.fecha_creacion >= desde,
         TicketSoporte.fecha_creacion <= hasta,
     )
-    tickets = consulta.all()
+    minutos_respuesta = func.date_part(
+        "epoch", TicketSoporte.fecha_primera_respuesta - TicketSoporte.fecha_creacion
+    ) / 60
+    minutos_resolucion = func.date_part(
+        "epoch", TicketSoporte.fecha_resolucion - TicketSoporte.fecha_creacion
+    ) / 60
+    # Mismo criterio que ticket_cumple_sla: sin SLA definido cuenta como cumplido.
+    respuesta_ok = or_(
+        TicketSoporte.sla_respuesta_min.is_(None),
+        minutos_respuesta <= TicketSoporte.sla_respuesta_min,
+    )
+    resolucion_ok = or_(
+        TicketSoporte.fecha_resolucion.is_(None),
+        TicketSoporte.sla_resolucion_min.is_(None),
+        minutos_resolucion <= TicketSoporte.sla_resolucion_min,
+    )
 
-    tiempos_respuesta = [
-        (t.fecha_primera_respuesta - t.fecha_creacion).total_seconds() / 60
-        for t in tickets
-        if t.fecha_primera_respuesta is not None
-    ]
-    tiempos_resolucion = [
-        (t.fecha_resolucion - t.fecha_creacion).total_seconds() / 60
-        for t in tickets
-        if t.fecha_resolucion is not None
-    ]
-    resultados_sla = [resultado for t in tickets if (resultado := ticket_cumple_sla(t)) is not None]
+    fila = db.query(
+        func.count(TicketSoporte.id),
+        func.avg(minutos_respuesta),
+        func.avg(minutos_resolucion),
+        func.count(TicketSoporte.fecha_primera_respuesta),
+        func.sum(case((and_(TicketSoporte.fecha_primera_respuesta.isnot(None), respuesta_ok, resolucion_ok), 1), else_=0)),
+    ).filter(*ventana).one()
 
-    def contar(campo: str):
-        contador = Counter(str(getattr(t, campo) or "sin_registrar") for t in tickets)
-        return [TicketKPIItem(clave=clave, cantidad=cantidad) for clave, cantidad in sorted(contador.items())]
+    total, promedio_respuesta, promedio_resolucion, evaluables_sla, cumplidos_sla = fila
+
+    def contar(columna, nombre_vacio: str = "sin_registrar"):
+        """Conteo por valor con GROUP BY; NULL y cadena vacía cuentan como 'sin_registrar'."""
+        clave = func.coalesce(func.nullif(columna, ""), nombre_vacio)
+        filas = db.query(clave, func.count(TicketSoporte.id)).filter(*ventana).group_by(clave).all()
+        return [TicketKPIItem(clave=str(c), cantidad=int(n)) for c, n in sorted(filas, key=lambda f: str(f[0]))]
 
     return TicketKPIsOut(
         desde=desde,
         hasta=hasta,
-        total=len(tickets),
-        mtta_min=round(sum(tiempos_respuesta) / len(tiempos_respuesta), 2) if tiempos_respuesta else None,
-        mttr_min=round(sum(tiempos_resolucion) / len(tiempos_resolucion), 2) if tiempos_resolucion else None,
-        cumplimiento_sla_pct=round(100 * sum(resultados_sla) / len(resultados_sla), 2) if resultados_sla else None,
-        por_prioridad=contar("prioridad_p1p4"),
-        por_estado=contar("estado"),
-        por_categoria=contar("categoria_incidente"),
+        total=int(total or 0),
+        mtta_min=round(float(promedio_respuesta), 2) if promedio_respuesta is not None else None,
+        mttr_min=round(float(promedio_resolucion), 2) if promedio_resolucion is not None else None,
+        cumplimiento_sla_pct=(
+            round(100 * int(cumplidos_sla or 0) / int(evaluables_sla), 2) if evaluables_sla else None
+        ),
+        por_prioridad=contar(TicketSoporte.prioridad_p1p4),
+        por_estado=contar(TicketSoporte.estado),
+        por_categoria=contar(TicketSoporte.categoria_incidente),
     )
 
 

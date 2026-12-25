@@ -14,7 +14,7 @@ import cv2
 import numpy as np
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
-from sqlalchemy import func
+from sqlalchemy import case, func
 
 from ..modelos.dataset import CategoriaDataset, VideoDataset, EstadoVideo
 from ..servicios.config_tipo_senas import detectar_tipo_sena
@@ -912,9 +912,22 @@ class DatasetService:
 
     def obtener_estadisticas_dataset(self, db: Session) -> Dict[str, Any]:
         try:
-            total_videos = db.query(VideoDataset).count()
-            videos_aprobados = db.query(VideoDataset).filter(VideoDataset.estado == EstadoVideo.APROBADO).count()
-            total_frames = db.query(func.sum(VideoDataset.frames_extraidos)).scalar() or 0
+            # Una sola consulta agregada (COUNT/SUM con CASE): no carga filas de videos.
+            # "pendientes" agrupa PENDIENTE y PROCESADO, igual que el filtro de estado de la API.
+            totales = db.query(
+                func.count(VideoDataset.id),
+                func.coalesce(func.sum(case((VideoDataset.estado == EstadoVideo.APROBADO, 1), else_=0)), 0),
+                func.coalesce(func.sum(case(
+                    (VideoDataset.estado.in_((EstadoVideo.PENDIENTE, EstadoVideo.PROCESADO)), 1), else_=0
+                )), 0),
+                func.coalesce(func.sum(case((VideoDataset.estado == EstadoVideo.RECHAZADO, 1), else_=0)), 0),
+                func.coalesce(func.sum(VideoDataset.frames_extraidos), 0),
+            ).one()
+            total_videos = int(totales[0])
+            videos_aprobados = int(totales[1])
+            total_pendientes = int(totales[2])
+            total_rechazados = int(totales[3])
+            total_frames = int(totales[4])
 
             por_sena = db.query(
                 VideoDataset.sena,
@@ -935,7 +948,9 @@ class DatasetService:
             return {
                 "total_videos": total_videos,
                 "videos_aprobados": videos_aprobados,
-                "total_frames": int(total_frames),
+                "total_pendientes": total_pendientes,
+                "total_rechazados": total_rechazados,
+                "total_frames": total_frames,
                 "por_sena": sorted(por_sena_list, key=lambda x: x['videos'], reverse=True),
                 "total_senas": len(por_sena_list),
                 "tasa_aprobacion": round(videos_aprobados / total_videos * 100, 2) if total_videos > 0 else 0
@@ -946,6 +961,8 @@ class DatasetService:
             return {
                 "total_videos": 0,
                 "videos_aprobados": 0,
+                "total_pendientes": 0,
+                "total_rechazados": 0,
                 "total_frames": 0,
                 "por_sena": [],
                 "total_senas": 0,

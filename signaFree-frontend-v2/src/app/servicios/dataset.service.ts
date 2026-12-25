@@ -91,6 +91,8 @@ export interface EstadoCopias {
 export interface EstadisticasDataset {
   total_videos: number;
   videos_aprobados: number;
+  total_pendientes?: number;
+  total_rechazados?: number;
   total_frames: number;
   total_senas: number;
   por_sena: Array<{
