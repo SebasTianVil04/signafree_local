@@ -8,10 +8,10 @@ import { CategoriaService } from '../../../servicios/categoria.service';
 import { AlertasService } from '../../../servicios/alertas.service';
 
 const QK_CATEGORIAS = ['categoriasDataset'] as const;
-const QK_VIDEOS = ['todosLosVideosDataset'] as const;
+const QK_ESTADISTICAS = ['estadisticasDataset'] as const;
 
 const STALE_CATEGORIAS = 5 * 60 * 1000;
-const STALE_VIDEOS = 15 * 1000;
+const STALE_ESTADISTICAS = 15 * 1000;
 
 interface OpcionSena {
   sena: string;
@@ -26,8 +26,6 @@ interface OpcionSena {
 })
 export class GestionImagenesDatasetComponent implements OnInit, OnDestroy {
   private readonly alertas = inject(AlertasService);
-  /** Lista completa (sin paginar): alimenta estadísticas y el selector de señas. */
-  todosLosVideos: VideoDataset[] = [];
   /** Página actual de la tabla (paginada en el servidor con los filtros activos). */
   videosFiltrados: VideoDataset[] = [];
 
@@ -35,7 +33,11 @@ export class GestionImagenesDatasetComponent implements OnInit, OnDestroy {
   categoriaFiltro: number | null = null;
   estadoFiltro: EstadoVideo | null = null;
   senaFiltro: string | null = null;
+  /** Conteos por seña con los filtros de categoría y estado (agregados en el servidor). */
   senasDisponibles: OpcionSena[] = [];
+  private suscripcionSenas?: Subscription;
+  /** Identifica el último pedido de señas: las respuestas anteriores se descartan. */
+  private ultimoPedidoSenas = 0;
 
   pagina = 1;
   porPagina = 10;
@@ -73,10 +75,11 @@ export class GestionImagenesDatasetComponent implements OnInit, OnDestroy {
     staleTime: STALE_CATEGORIAS
   }));
 
-  private videosQuery = injectQuery(() => ({
-    queryKey: QK_VIDEOS,
-    queryFn: () => firstValueFrom(this.datasetService.listarTodosLosVideos()),
-    staleTime: STALE_VIDEOS
+  /** Totales globales (no dependen de los filtros): agregados en el servidor, sin listar videos. */
+  private estadisticasQuery = injectQuery(() => ({
+    queryKey: QK_ESTADISTICAS,
+    queryFn: () => firstValueFrom(this.datasetService.obtenerEstadisticas(true)),
+    staleTime: STALE_ESTADISTICAS
   }));
 
   constructor(private datasetService: DatasetService,
@@ -91,36 +94,27 @@ export class GestionImagenesDatasetComponent implements OnInit, OnDestroy {
     });
 
     effect(() => {
-      const res = this.videosQuery.data();
-      if (res?.exito && res.datos) {
-        this.todosLosVideos = res.datos;
-      } else if (res && !res.exito) {
-        this.todosLosVideos = [];
-      }
-      this.senasDisponibles = this.calcularSenas(this.filtrarPorCategoriaYEstado(this.todosLosVideos));
-      this.sincronizarVideoSeleccionado();
-    });
-
-    effect(() => {
-      if (this.videosQuery.isError()) {
-        const err = this.videosQuery.error() as any;
+      if (this.estadisticasQuery.isError()) {
+        const err = this.estadisticasQuery.error() as any;
         console.error('Error completo:', err);
-        this.error = 'No se pudo cargar la lista completa de videos: ' + (err?.error?.mensaje || err?.message);
+        this.error = 'No se pudieron cargar las estadísticas: ' + (err?.error?.mensaje || err?.message);
       }
     });
   }
 
-  /** La tabla depende solo de su propia página; la lista completa solo alimenta señas y estadísticas. */
+  /** Solo la tabla muestra su propio estado de carga; señas y estadísticas no bloquean la tabla. */
   get cargando(): boolean {
-    return this.cargandoPagina || this.categoriasQuery.isPending();
+    return this.cargandoPagina;
   }
 
   ngOnInit(): void {
+    this.cargarSenas();
     this.cargarPaginaVideos();
   }
 
   ngOnDestroy(): void {
     this.suscripcionPagina?.unsubscribe();
+    this.suscripcionSenas?.unsubscribe();
   }
 
   cargarCategorias(): void {
@@ -133,10 +127,35 @@ export class GestionImagenesDatasetComponent implements OnInit, OnDestroy {
     this.refrescarVideos();
   }
 
-  /** Recarga la lista completa (estadísticas, señas) y la página visible. */
+  /** Recarga estadísticas, señas y la página visible (tras una acción sobre un video). */
   private refrescarVideos(): void {
-    this.queryClient.invalidateQueries({ queryKey: QK_VIDEOS });
+    this.queryClient.invalidateQueries({ queryKey: QK_ESTADISTICAS });
+    this.cargarSenas();
     this.cargarPaginaVideos();
+  }
+
+  /** Pide al servidor los conteos por seña con los filtros de categoría y estado. */
+  private cargarSenas(): void {
+    const pedido = ++this.ultimoPedidoSenas;
+
+    this.suscripcionSenas?.unsubscribe();
+    this.suscripcionSenas = this.datasetService.obtenerSenas({
+      categoriaId: this.categoriaFiltro ?? undefined,
+      estado: this.estadoFiltro ?? undefined
+    }).subscribe((res) => {
+      if (pedido !== this.ultimoPedidoSenas) return;
+
+      this.senasDisponibles = res.exito
+        ? res.datos.map(s => ({ sena: s.sena, total: s.total_videos }))
+        : [];
+
+      // Si la seña elegida ya no existe con estos filtros, se quita y se recarga la tabla.
+      if (this.senaFiltro !== null && !this.senasDisponibles.some(s => s.sena === this.senaFiltro)) {
+        this.senaFiltro = null;
+        this.pagina = 1;
+        this.cargarPaginaVideos();
+      }
+    });
   }
 
   /** Pide a la API solo la página visible, con los mismos filtros que la tabla. */
@@ -171,6 +190,7 @@ export class GestionImagenesDatasetComponent implements OnInit, OnDestroy {
         this.totalPaginas = res.total_paginas;
         this.pagina = res.pagina;
         this.porPagina = res.por_pagina;
+        this.sincronizarVideoSeleccionado();
       },
       error: (err) => {
         if (pedido !== this.ultimoPedidoPagina) return;
@@ -198,52 +218,9 @@ export class GestionImagenesDatasetComponent implements OnInit, OnDestroy {
     this.cargarPaginaVideos();
   }
 
-  private claveSena(video: VideoDataset): string {
-    return (video.sena || '').trim().toUpperCase();
-  }
-
-  private filtrarPorCategoriaYEstado(videos: VideoDataset[]): VideoDataset[] {
-    let resultado = [...videos];
-
-    if (this.categoriaFiltro !== null) {
-      resultado = resultado.filter(video => video.categoria_id === this.categoriaFiltro);
-    }
-
-    if (this.estadoFiltro === 'aprobado') {
-      resultado = resultado.filter(video => video.aprobado === true);
-    } else if (this.estadoFiltro === 'pendiente') {
-      resultado = resultado.filter(video => video.aprobado === false && !video.rechazado);
-    } else if (this.estadoFiltro === 'rechazado') {
-      resultado = resultado.filter(video => video.rechazado === true);
-    }
-
-    return resultado;
-  }
-
-  private calcularSenas(videos: VideoDataset[]): OpcionSena[] {
-    const conteo = new Map<string, number>();
-
-    for (const video of videos) {
-      const clave = this.claveSena(video);
-      if (!clave) continue;
-      conteo.set(clave, (conteo.get(clave) ?? 0) + 1);
-    }
-
-    return Array.from(conteo, ([sena, total]) => ({ sena, total }))
-      .sort((a, b) => a.sena.localeCompare(b.sena, 'es', { numeric: true }));
-  }
-
-  /** Recalcula las señas (sobre la lista completa) y pide la página de la tabla con los filtros actuales. */
+  /** Recalcula señas y pide la página de la tabla con los filtros actuales. */
   aplicarFiltros(): void {
-    const base = this.filtrarPorCategoriaYEstado(this.todosLosVideos);
-
-    this.senasDisponibles = this.calcularSenas(base);
-
-    if (this.senaFiltro !== null && !this.senasDisponibles.some(s => s.sena === this.senaFiltro)) {
-      this.senaFiltro = null;
-      this.pagina = 1;
-    }
-
+    this.cargarSenas();
     this.cargarPaginaVideos();
   }
 
@@ -361,7 +338,7 @@ export class GestionImagenesDatasetComponent implements OnInit, OnDestroy {
     if (!this.videoSeleccionado) return;
 
     const id = this.videoSeleccionado.id;
-    const actualizado = this.todosLosVideos.find(v => v.id === id);
+    const actualizado = this.videosFiltrados.find(v => v.id === id);
     if (actualizado) {
       this.videoSeleccionado = actualizado;
     }
@@ -711,11 +688,12 @@ Esta acción:
   }
 
   get estadisticas() {
+    const datos = this.estadisticasQuery.data()?.datos;
     return {
-      total: this.todosLosVideos.length,
-      aprobados: this.todosLosVideos.filter(v => v.aprobado).length,
-      pendientes: this.todosLosVideos.filter(v => !v.aprobado && !v.rechazado).length,
-      rechazados: this.todosLosVideos.filter(v => v.rechazado).length,
+      total: datos?.total_videos ?? 0,
+      aprobados: datos?.videos_aprobados ?? 0,
+      pendientes: datos?.total_pendientes ?? 0,
+      rechazados: datos?.total_rechazados ?? 0,
       filtrados: this.totalFiltrados
     };
   }

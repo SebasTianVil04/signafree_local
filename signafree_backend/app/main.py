@@ -316,10 +316,16 @@ async def startup_event():
     except Exception as e:
         log(f"Error creando directorios: {e}")
 
-    if inicializar_base_de_datos(timeout_segundos=60):
-        log("Base de datos verificada y datos iniciales sembrados")
-    else:
-        log("La inicialización sigue en curso o falló. Revisa los logs.")
+    # La inicialización se ejecuta en un hilo aparte: esperarla aquí bloqueaba el arranque
+    # y el servidor no atendía peticiones (login) hasta terminar.
+    def _inicializar_bd_en_segundo_plano():
+        if inicializar_base_de_datos(timeout_segundos=600):
+            log("Base de datos verificada y datos iniciales sembrados")
+        else:
+            log("La inicialización sigue en curso o falló. Revisa los logs.")
+
+    threading.Thread(target=_inicializar_bd_en_segundo_plano, daemon=True).start()
+    log("Inicialización de base de datos lanzada en segundo plano")
 
     try:
         scheduler = iniciar_scheduler()
