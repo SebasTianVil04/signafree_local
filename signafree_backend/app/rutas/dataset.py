@@ -11,7 +11,7 @@ from enum import Enum
 from typing import List, Optional
 
 import torch
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status, UploadFile, File, Form
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status, UploadFile, File, Form
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
@@ -31,6 +31,13 @@ from ..modelos.dataset import CategoriaDataset, VideoDataset, EstadoVideo
 from ..modelos.categoria import Categoria
 from ..modelos.tipo_categoria import TipoCategoria
 from ..esquemas.respuestas import RespuestaAPI, RespuestaLista
+from ..utilidades.paginacion import (
+    POR_PAGINA_DEFECTO,
+    POR_PAGINA_MAXIMO,
+    aplicar_paginacion,
+    paginacion_solicitada,
+    respuesta_paginada,
+)
 from app.servicios.detector_clases_faltantes import detectar_clases_faltantes
 from app.servicios.precalentamiento import precalentar_en_segundo_plano
 
@@ -902,16 +909,27 @@ async def listar_todos_los_videos(
     usuario_actual: Usuario = Depends(requiere_permiso("dataset.ver")),
     categoria_id: Optional[int] = None,
     estado: Optional[str] = None,
-    sena: Optional[str] = None
+    sena: Optional[str] = None,
+    pagina: Optional[int] = Query(None, ge=1),
+    por_pagina: Optional[int] = Query(None, ge=1, le=POR_PAGINA_MAXIMO),
 ):
+    """Lista videos del dataset. Sin `pagina`/`por_pagina` devuelve la lista completa (estadísticas y señas)."""
     try:
         query = db.query(VideoDataset).options(
             joinedload(VideoDataset.categoria),
             joinedload(VideoDataset.usuario)
         )
         query = _aplicar_filtros_video(query, categoria_id, sena, estado)
+        query = query.order_by(VideoDataset.fecha_subida.desc(), VideoDataset.id.desc())
 
-        videos = query.order_by(VideoDataset.fecha_subida.desc()).all()
+        paginada = paginacion_solicitada(pagina, por_pagina)
+        if paginada:
+            pagina = pagina or 1
+            por_pagina = por_pagina or POR_PAGINA_DEFECTO
+            total = _aplicar_filtros_video(db.query(VideoDataset), categoria_id, sena, estado).count()
+            videos = aplicar_paginacion(query, pagina, por_pagina).all()
+        else:
+            videos = query.all()
 
         videos_data = []
         for video in videos:
@@ -950,6 +968,15 @@ async def listar_todos_los_videos(
                 "subido_por": video.usuario.nombre_usuario if video.usuario else None,
                 "notas": video.notas
             })
+
+        if paginada:
+            return respuesta_paginada(
+                mensaje=f"Se encontraron {total} videos",
+                datos=videos_data,
+                total=total,
+                pagina=pagina,
+                por_pagina=por_pagina,
+            )
 
         return RespuestaLista(
             exito=True,

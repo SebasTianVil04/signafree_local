@@ -36,7 +36,7 @@
     <label class="paginador__etiqueta" [attr.for]="idSelect">Por página</label>
     <select class="paginador__select" [id]="idSelect" [disabled]="deshabilitado"
       (change)="cambiarPorPagina($event)">
-      <option *ngFor="let opcion of opciones" [value]="opcion" [selected]="opcion === porPagina">{{ opcion }}</option>
+      <option *ngFor="let opcion of opcionesSelect" [value]="opcion" [selected]="opcion === porPagina">{{ opcion }}</option>
     </select>
   </div>
 </nav>
