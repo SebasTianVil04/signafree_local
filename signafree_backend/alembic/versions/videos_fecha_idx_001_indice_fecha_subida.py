@@ -8,7 +8,7 @@ from alembic import op
 import sqlalchemy as sa
 
 revision = "videos_fecha_idx_001"
-down_revision = "tickets_itil_001"
+down_revision = ("tickets_itil_001", "a9c3e5f7b1d2")
 branch_labels = None
 depends_on = None
 
