@@ -343,12 +343,15 @@ async def startup_event():
     except Exception as e:
         log(f"Error iniciando scheduler: {e}")
 
-    try:
-        from app.servicios.precalentamiento import precalentar_en_segundo_plano
-        precalentar_en_segundo_plano()
-        log("Precalentamiento de modelos iniciado en segundo plano")
-    except Exception as e:
-        log(f"No se pudo iniciar el precalentamiento: {e}")
+    if os.getenv("PRECALENTAR_MODELOS", "1") == "1":
+        try:
+            from app.servicios.precalentamiento import precalentar_en_segundo_plano
+            precalentar_en_segundo_plano()
+            log("Precalentamiento de modelos iniciado en segundo plano")
+        except Exception as e:
+            log(f"No se pudo iniciar el precalentamiento: {e}")
+    else:
+        log("Precalentamiento de modelos desactivado (PRECALENTAR_MODELOS=0)")
 
     log("SIGNAFREE API LISTA")
 
