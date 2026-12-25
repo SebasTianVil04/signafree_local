@@ -1,4 +1,6 @@
+import logging
 import re
+import time
 import traceback
 from contextlib import contextmanager
 
@@ -166,3 +168,21 @@ def crear_tablas():
         traceback.print_exc()
         raise
 
+
+
+_log_sql = logging.getLogger("signafree.sql")
+
+
+@event.listens_for(engine, "before_cursor_execute")
+def _marcar_inicio_consulta(conn, cursor, statement, parameters, context, executemany):
+    conn.info.setdefault("consulta_t0", []).append(time.perf_counter())
+
+
+@event.listens_for(engine, "after_cursor_execute")
+def _registrar_consulta_lenta(conn, cursor, statement, parameters, context, executemany):
+    inicios = conn.info.get("consulta_t0")
+    if not inicios:
+        return
+    duracion_ms = (time.perf_counter() - inicios.pop()) * 1000
+    if duracion_ms > 300:
+        _log_sql.warning("Consulta lenta %.0f ms: %s", duracion_ms, " ".join(statement.split())[:200])

@@ -1,6 +1,7 @@
 import os
 import importlib
 import threading
+import time
 import traceback
 import json
 import logging
@@ -148,6 +149,7 @@ async def log_requests(request: Request, call_next):
         path = f"{PREFIJO_ARCHIVO_FIRMADO}[token]"
 
     log(f"IN {method} {path} | Origin: {origin}")
+    inicio = time.perf_counter()
     try:
         response = await call_next(request)
     except Exception as exc:
@@ -157,7 +159,12 @@ async def log_requests(request: Request, call_next):
             exc_info=True,
         )
         response = respuesta_error_interno(exc, detalle)
-    log(f"OUT {method} {path} | Status: {response.status_code}")
+    duracion_ms = (time.perf_counter() - inicio) * 1000
+    log(f"OUT {method} {path} | Status: {response.status_code} | {duracion_ms:.0f} ms")
+    if duracion_ms > 500:
+        logging.getLogger("signafree.operacion").warning(
+            f"Petición lenta: {method} {path} tardó {duracion_ms:.0f} ms"
+        )
     response.headers["X-Request-ID"] = request_id
     return response
 
