@@ -16,6 +16,7 @@ export class App implements OnInit, OnDestroy {
   private sesionSubscription?: Subscription;
   private navegacionSubscription?: Subscription;
   private urlActual: string;
+  private precargaIniciada = false;
 
   constructor(
     private autenticacionService: AutenticacionService,
@@ -48,7 +49,10 @@ export class App implements OnInit, OnDestroy {
     this.navegacionSubscription?.unsubscribe();
   }
 
+  /** Se ejecuta una sola vez por carga de la app, aunque la sesión emita de nuevo. */
   private precargarReconocimiento(): void {
+    if (this.precargaIniciada) return;
+    this.precargaIniciada = true;
     setTimeout(() => {
       this.handDetectionService.precargar().catch(() => { });
       this.reconocimientoService.cargarSenasUnaMano().subscribe({ error: () => { } });
