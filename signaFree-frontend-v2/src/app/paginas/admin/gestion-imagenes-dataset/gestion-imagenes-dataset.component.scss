@@ -299,7 +299,6 @@ pre {
 /* La tabla conserva su sitio mientras pide otra página; el paginador queda deshabilitado. */
 .seccion-videos--cargando {
   opacity: 0.55;
-  pointer-events: none;
   transition: opacity 0.15s ease;
 }
 
