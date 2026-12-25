@@ -1,7 +1,7 @@
-import { Component, OnInit, HostListener, effect, inject } from '@angular/core';
+import { Component, OnInit, OnDestroy, HostListener, effect, inject } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { injectQuery, injectQueryClient } from '@tanstack/angular-query-experimental';
-import { firstValueFrom } from 'rxjs';
+import { Subscription, firstValueFrom } from 'rxjs';
 import { DatasetService, VideoDataset, CategoriaDataset, EstadoVideo } from '../../../servicios/dataset.service';
 import { ArchivosService } from '../../../servicios/archivos.service';
 import { CategoriaService } from '../../../servicios/categoria.service';
@@ -24,9 +24,11 @@ interface OpcionSena {
   styleUrls: ['./gestion-imagenes-dataset.component.scss'],
   standalone: false
 })
-export class GestionImagenesDatasetComponent implements OnInit {
+export class GestionImagenesDatasetComponent implements OnInit, OnDestroy {
   private readonly alertas = inject(AlertasService);
+  /** Lista completa (sin paginar): alimenta estadísticas y el selector de señas. */
   todosLosVideos: VideoDataset[] = [];
+  /** Página actual de la tabla (paginada en el servidor con los filtros activos). */
   videosFiltrados: VideoDataset[] = [];
 
   categorias: CategoriaDataset[] = [];
@@ -34,6 +36,13 @@ export class GestionImagenesDatasetComponent implements OnInit {
   estadoFiltro: EstadoVideo | null = null;
   senaFiltro: string | null = null;
   senasDisponibles: OpcionSena[] = [];
+
+  pagina = 1;
+  porPagina = 10;
+  totalFiltrados = 0;
+  totalPaginas = 1;
+  cargandoPagina = false;
+  private suscripcionPagina?: Subscription;
 
   procesandoMasivo: boolean = false;
   descargandoZip: boolean = false;
@@ -109,6 +118,10 @@ export class GestionImagenesDatasetComponent implements OnInit {
   ngOnInit(): void {
   }
 
+  ngOnDestroy(): void {
+    this.suscripcionPagina?.unsubscribe();
+  }
+
   cargarCategorias(): void {
     this.queryClient.invalidateQueries({ queryKey: QK_CATEGORIAS });
   }
@@ -116,7 +129,69 @@ export class GestionImagenesDatasetComponent implements OnInit {
   cargarTodosLosVideos(): void {
     this.error = null;
     this.mensaje = null;
+    this.refrescarVideos();
+  }
+
+  /** Recarga la lista completa (estadísticas, señas) y la página visible. */
+  private refrescarVideos(): void {
     this.queryClient.invalidateQueries({ queryKey: QK_VIDEOS });
+    this.cargarPaginaVideos();
+  }
+
+  /** Pide a la API solo la página visible, con los mismos filtros que la tabla. */
+  private cargarPaginaVideos(): void {
+    this.suscripcionPagina?.unsubscribe();
+    this.cargandoPagina = true;
+
+    this.suscripcionPagina = this.datasetService.listarTodosLosVideos({
+      categoriaId: this.categoriaFiltro ?? undefined,
+      estado: this.estadoFiltro ?? undefined,
+      sena: this.senaFiltro ?? undefined,
+      pagina: this.pagina,
+      por_pagina: this.porPagina
+    }).subscribe({
+      next: (res) => {
+        this.cargandoPagina = false;
+        if (!res.exito) {
+          this.error = res.mensaje || 'Error al cargar videos';
+          this.vaciarPagina();
+          return;
+        }
+        // Si la página quedó fuera de rango (p. ej. tras eliminar el último video), vuelve a la última.
+        if (res.datos.length === 0 && res.total > 0 && this.pagina > 1) {
+          this.pagina = res.total_paginas;
+          this.cargarPaginaVideos();
+          return;
+        }
+        this.videosFiltrados = res.datos;
+        this.totalFiltrados = res.total;
+        this.totalPaginas = res.total_paginas;
+        this.pagina = res.pagina;
+        this.porPagina = res.por_pagina;
+      },
+      error: (err) => {
+        this.cargandoPagina = false;
+        this.error = 'Error al cargar videos: ' + (err?.message || 'error desconocido');
+        this.vaciarPagina();
+      }
+    });
+  }
+
+  private vaciarPagina(): void {
+    this.videosFiltrados = [];
+    this.totalFiltrados = 0;
+    this.totalPaginas = 1;
+  }
+
+  cambiarPagina(pagina: number): void {
+    this.pagina = pagina;
+    this.cargarPaginaVideos();
+  }
+
+  cambiarPorPagina(porPagina: number): void {
+    this.porPagina = porPagina;
+    this.pagina = 1;
+    this.cargarPaginaVideos();
   }
 
   private claveSena(video: VideoDataset): string {
@@ -154,6 +229,7 @@ export class GestionImagenesDatasetComponent implements OnInit {
       .sort((a, b) => a.sena.localeCompare(b.sena, 'es', { numeric: true }));
   }
 
+  /** Recalcula las señas (sobre la lista completa) y pide la página de la tabla con los filtros actuales. */
   aplicarFiltros(): void {
     const base = this.filtrarPorCategoriaYEstado(this.todosLosVideos);
 
@@ -161,22 +237,25 @@ export class GestionImagenesDatasetComponent implements OnInit {
 
     if (this.senaFiltro !== null && !this.senasDisponibles.some(s => s.sena === this.senaFiltro)) {
       this.senaFiltro = null;
+      this.pagina = 1;
     }
 
-    this.videosFiltrados = this.senaFiltro === null
-      ? base
-      : base.filter(video => this.claveSena(video) === this.senaFiltro);
+    this.cargarPaginaVideos();
   }
 
+  /** Cualquier cambio de filtro vuelve a la página 1. */
   onCategoriaChange(): void {
+    this.pagina = 1;
     this.aplicarFiltros();
   }
 
   onEstadoChange(): void {
+    this.pagina = 1;
     this.aplicarFiltros();
   }
 
   onSenaChange(): void {
+    this.pagina = 1;
     this.aplicarFiltros();
   }
 
@@ -184,6 +263,7 @@ export class GestionImagenesDatasetComponent implements OnInit {
     this.categoriaFiltro = null;
     this.estadoFiltro = null;
     this.senaFiltro = null;
+    this.pagina = 1;
     this.aplicarFiltros();
   }
 
@@ -354,7 +434,7 @@ export class GestionImagenesDatasetComponent implements OnInit {
       next: (response) => {
         if (response.exito) {
           this.mensaje = 'Video aprobado exitosamente';
-          this.queryClient.invalidateQueries({ queryKey: QK_VIDEOS });
+          this.refrescarVideos();
           this.avanzarTrasAccion(video, destino);
         } else {
           this.error = response.mensaje || 'Error al aprobar video';
@@ -378,7 +458,7 @@ export class GestionImagenesDatasetComponent implements OnInit {
       next: (response) => {
         if (response.exito) {
           this.mensaje = 'Video rechazado';
-          this.queryClient.invalidateQueries({ queryKey: QK_VIDEOS });
+          this.refrescarVideos();
           this.avanzarTrasAccion(video, destino);
         } else {
           this.error = response.mensaje || 'Error al rechazar video';
@@ -406,7 +486,7 @@ export class GestionImagenesDatasetComponent implements OnInit {
       next: (response) => {
         if (response.exito) {
           this.mensaje = 'Video eliminado permanentemente';
-          this.queryClient.invalidateQueries({ queryKey: QK_VIDEOS });
+          this.refrescarVideos();
           this.avanzarTrasAccion(video, destino);
         } else {
           this.error = response.mensaje || 'Error al eliminar video';
@@ -425,7 +505,7 @@ export class GestionImagenesDatasetComponent implements OnInit {
       return;
     }
 
-    if (!await this.alertas.confirmar({ titulo: `¿Aprobar los ${this.videosFiltrados.length} videos mostrados?`, peligro: false })) {
+    if (!await this.alertas.confirmar({ titulo: `¿Aprobar los ${this.videosFiltrados.length} videos de esta página?`, peligro: false })) {
       return;
     }
 
@@ -441,7 +521,7 @@ export class GestionImagenesDatasetComponent implements OnInit {
 
     if (!await this.alertas.confirmar({
       titulo: '⚠️ ADVERTENCIA ⚠️',
-      texto: `¿Eliminar PERMANENTEMENTE los ${this.videosFiltrados.length} videos mostrados?
+      texto: `¿Eliminar PERMANENTEMENTE los ${this.videosFiltrados.length} videos de esta página?
 
 Esta acción:
 • Eliminará los archivos físicos del servidor
@@ -587,7 +667,7 @@ Esta acción:
 
     this.procesandoMasivo = false;
     this.mensaje = `Se aprobaron ${totalAprobados} videos. Errores: ${totalErrores}`;
-    this.queryClient.invalidateQueries({ queryKey: QK_VIDEOS });
+    this.refrescarVideos();
   }
 
   private async eliminarEnLote(videos: VideoDataset[]): Promise<void> {
@@ -613,7 +693,7 @@ Esta acción:
 
     this.procesandoMasivo = false;
     this.mensaje = `Se eliminaron ${totalEliminados} videos permanentemente. Errores: ${totalErrores}`;
-    this.queryClient.invalidateQueries({ queryKey: QK_VIDEOS });
+    this.refrescarVideos();
   }
 
   manejarErrorVideo(event: any, video: VideoDataset): void {
@@ -623,7 +703,7 @@ Esta acción:
   }
 
   get totalVideos(): number {
-    return this.videosFiltrados.length;
+    return this.totalFiltrados;
   }
 
   get estadisticas() {
@@ -632,7 +712,7 @@ Esta acción:
       aprobados: this.todosLosVideos.filter(v => v.aprobado).length,
       pendientes: this.todosLosVideos.filter(v => !v.aprobado && !v.rechazado).length,
       rechazados: this.todosLosVideos.filter(v => v.rechazado).length,
-      filtrados: this.videosFiltrados.length
+      filtrados: this.totalFiltrados
     };
   }
 }

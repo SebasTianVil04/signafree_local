@@ -4,6 +4,7 @@ import { Observable, defer, from, of, throwError, timer } from 'rxjs';
 import { catchError, distinctUntilChanged, exhaustMap, filter, map, retry, shareReplay, switchMap, takeWhile, tap, timeout } from 'rxjs/operators';
 import { environment } from '../../environments/environment';
 import { SKIP_GLOBAL_LOADING } from '../interceptores/loading-context';
+import type { ParametrosPaginacion, RespuestaPaginada } from '../modelos/paginacion.model';
 
 export interface CategoriaDataset {
   id: number;
@@ -144,7 +145,7 @@ export type ModoEntrenamiento = 'modelo_unico' | 'multi_modelo';
 
 export type EstadoVideo = 'aprobado' | 'pendiente' | 'rechazado';
 
-export interface FiltrosVideos {
+export interface FiltrosVideos extends ParametrosPaginacion {
   categoriaId?: number;
   sena?: string;
   estado?: EstadoVideo;
@@ -318,6 +319,14 @@ export class DatasetService {
       params = params.set('estado', filtros.estado);
     }
 
+    if (filtros.pagina !== undefined) {
+      params = params.set('pagina', filtros.pagina.toString());
+    }
+
+    if (filtros.por_pagina !== undefined) {
+      params = params.set('por_pagina', filtros.por_pagina.toString());
+    }
+
     return params;
   }
 
@@ -332,8 +341,8 @@ export class DatasetService {
     return `videos_${sena || 'dataset_completo'}.zip`;
   }
 
-  listarTodosLosVideos(filtros: FiltrosVideos = {}): Observable<RespuestaAPI<VideoDataset[]>> {
-    return this.http.get<RespuestaAPI<VideoDataset[]>>(
+  listarTodosLosVideos(filtros: FiltrosVideos = {}): Observable<RespuestaPaginada<VideoDataset>> {
+    return this.http.get<RespuestaPaginada<VideoDataset>>(
       `${this.apiUrl}/videos/todos`,
       { params: this.construirParamsFiltros(filtros) }
     ).pipe(

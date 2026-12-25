@@ -37,6 +37,15 @@ export class PaginadorComponent {
     return Math.min(this.pagina * this.porPagina, this.total);
   }
 
+  /**
+   * Opciones del selector de tamaño. Incluye siempre el `porPagina` actual para que el
+   * select nunca muestre otro valor distinto al del componente (un select sin la opción
+   * correspondiente muestra la primera, p. ej. 5, aunque `porPagina` sea otro).
+   */
+  get opcionesSelect(): number[] {
+    return [...new Set([...this.opciones, this.porPagina])].sort((a, b) => a - b);
+  }
+
   get puedeAnterior(): boolean {
     return !this.deshabilitado && this.pagina > 1;
   }
