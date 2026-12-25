@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Float, DateTime, Boolean, Text, ForeignKey, Table, CheckConstraint
+from sqlalchemy import Column, Integer, String, Float, DateTime, Boolean, Text, ForeignKey, Table, CheckConstraint, Index
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
 from ..utilidades.base_datos import Base
@@ -59,6 +59,7 @@ class VideoDataset(AuditoriaMixin, Base):
             "estado IN ('pendiente', 'procesado', 'aprobado', 'rechazado')",
             name="ck_videos_dataset_estado",
         ),
+        Index("ix_videos_dataset_fecha_subida_id", "fecha_subida", "id"),
     )
 
     id = Column(Integer, primary_key=True, index=True)
