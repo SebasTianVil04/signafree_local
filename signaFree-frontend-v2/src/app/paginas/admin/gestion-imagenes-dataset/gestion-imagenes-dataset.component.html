@@ -62,8 +62,7 @@
         </div>
 
         <div class="acciones-filtro">
-          <button type="button" class="sz-btn sz-btn--secundario sz-btn--pequeno" (click)="cargarTodosLosVideos()"
-            [disabled]="cargando">
+          <button type="button" class="sz-btn sz-btn--secundario sz-btn--pequeno" (click)="cargarTodosLosVideos()">
             <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Recargar
           </button>
           <button type="button" class="sz-btn sz-btn--secundario sz-btn--pequeno" (click)="limpiarFiltros()">
@@ -118,7 +117,7 @@
   </div>
 
   <section *ngIf="videosFiltrados.length > 0" class="seccion-videos" aria-labelledby="titulo-videos"
-    [class.seccion-videos--cargando]="cargando" [attr.aria-busy]="cargando">
+    [attr.aria-busy]="cargando">
     <div class="toolbar">
       <h2 id="titulo-videos" class="toolbar-titulo">
         <i class="bi bi-collection-play" aria-hidden="true"></i>
