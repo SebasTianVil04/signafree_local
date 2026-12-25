@@ -19,6 +19,7 @@ from sqlalchemy import func, case
 from sqlalchemy.orm import Session, joinedload
 from pydantic import BaseModel, Field
 
+from app.utilidades import cache_lecturas
 from app.modelos.entrenamiento import ModeloIA
 from app.servicios.servicio_entrenamiento import servicio_entrenamiento, progresos_entrenamiento
 from app.servicios.dataset_service import dataset_service
@@ -298,6 +299,7 @@ async def crear_categoria_dataset(
         )
         db.add(nueva_categoria_dataset)
         db.commit()
+        cache_lecturas.invalidar()
         db.refresh(nueva_categoria_dataset)
 
         return RespuestaAPI(
@@ -325,6 +327,10 @@ def listar_categorias_dataset(
     db: Session = Depends(obtener_bd),
     usuario_actual: Usuario = Depends(requiere_permiso("dataset.ver"))
 ):
+    return cache_lecturas.leer("categorias", {}, lambda: _calcular_categorias(db))
+
+
+def _calcular_categorias(db):
     try:
         categorias = (
             db.query(CategoriaDataset)
@@ -627,6 +633,7 @@ async def aprobar_video_dataset(
             video.notas = datos.notas
 
         db.commit()
+        cache_lecturas.invalidar()
         db.refresh(video)
 
         estado = "aprobado" if datos.aprobar else "desaprobado"
@@ -669,6 +676,7 @@ async def rechazar_video_dataset(
             video.notas = notas[:1000]
 
         db.commit()
+        cache_lecturas.invalidar()
         db.refresh(video)
 
         logger.info(f"Video {video_id} rechazado por usuario {usuario_actual.id}")
@@ -713,6 +721,7 @@ async def eliminar_todos_videos_pendientes(
                 logger.error(f"Error eliminando video {video.id}: {e}")
 
         db.commit()
+        cache_lecturas.invalidar()
 
         logger.warning(
             f"Eliminación masiva de {len(videos_eliminados)} videos pendientes por usuario {usuario_actual.id}"
@@ -744,6 +753,7 @@ async def eliminar_video_dataset(
 
         db.delete(video)
         db.commit()
+        cache_lecturas.invalidar()
 
         return RespuestaAPI(exito=True, mensaje="Video eliminado exitosamente", datos={"id": video_id, "sena": sena})
     except HTTPException:
@@ -806,6 +816,10 @@ def listar_senas_dataset(
     categoria_id: Optional[int] = None,
     estado: Optional[str] = None
 ):
+    return cache_lecturas.leer("senas", {"categoria_id": categoria_id, "estado": estado}, lambda: _calcular_senas(db, categoria_id, estado))
+
+
+def _calcular_senas(db, categoria_id, estado):
     try:
         sena_mayuscula = func.upper(VideoDataset.sena)
 
@@ -913,6 +927,10 @@ def listar_todos_los_videos(
     pagina: Optional[int] = Query(None, ge=1),
     por_pagina: Optional[int] = Query(None, ge=1, le=POR_PAGINA_MAXIMO),
 ):
+    return cache_lecturas.leer("todos", {"categoria_id": categoria_id, "estado": estado, "sena": sena, "pagina": pagina, "por_pagina": por_pagina}, lambda: _calcular_todos(db, categoria_id, estado, sena, pagina, por_pagina))
+
+
+def _calcular_todos(db, categoria_id, estado, sena, pagina, por_pagina):
     """Lista videos del dataset. Sin `pagina`/`por_pagina` devuelve la lista completa (estadísticas y señas)."""
     try:
         query = db.query(VideoDataset).options(
@@ -1012,6 +1030,7 @@ async def aprobar_videos_masivamente(
             if datos.notas:
                 v.notas = datos.notas
         db.commit()
+        cache_lecturas.invalidar()
 
         videos_error = [
             {"id": i, "error": "Video no encontrado"} for i in ids if i not in encontrados
@@ -1037,6 +1056,10 @@ def obtener_estadisticas_dataset(
     db: Session = Depends(obtener_bd),
     usuario_actual: Usuario = Depends(requiere_permiso("dataset.ver"))
 ):
+    return cache_lecturas.leer("estadisticas", {}, lambda: _calcular_estadisticas(db))
+
+
+def _calcular_estadisticas(db):
     try:
         estadisticas = dataset_service.obtener_estadisticas_dataset(db)
         return RespuestaAPI(exito=True, mensaje="Estadísticas obtenidas exitosamente", datos=estadisticas)
