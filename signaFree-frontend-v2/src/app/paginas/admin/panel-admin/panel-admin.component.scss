@@ -178,6 +178,7 @@ h1, h2, h3, h4, p, ul, li { margin: 0; padding: 0; list-style: none; }
 
     .tarjeta--ancha { grid-column: span 3; grid-row: 2; }
     .tarjeta--estrecha { grid-column: span 1; grid-row: 2; }
+    > .tarjeta:not(.tarjeta--ancha):not(.tarjeta--estrecha) { grid-column: span 2; }
   }
 }
 

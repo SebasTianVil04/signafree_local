@@ -339,6 +339,7 @@ textarea.campo { resize: vertical; min-height: 90px; line-height: 1.5; }
 }
 
 .stat-mini {
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;

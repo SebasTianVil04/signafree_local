@@ -64,6 +64,7 @@
 
   h1 { margin: 0; font-size: 36px; line-height: 44px; font-weight: 700; color: var(--sz-tinta); }
   p  { margin: 6px 0 0; font-size: 16px; line-height: 24px; color: var(--sz-texto-2); }
+  h1 > i { display: inline-block; width: auto; height: auto; font-size: 0.9em; line-height: 1; vertical-align: -0.1em; margin-right: 0.35rem; }
 }
 
 .sz-titulo-seccion {
