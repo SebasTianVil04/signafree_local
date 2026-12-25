@@ -242,7 +242,7 @@ textarea.campo { resize: vertical; min-height: 90px; line-height: 1.5; }
 .tabla {
   width: 100%;
   border-collapse: collapse;
-  min-width: 1000px;
+  min-width: 0;
   font-size: 0.9rem;
 
   thead { background: var(--c-surface-alt); }
@@ -352,7 +352,7 @@ textarea.campo { resize: vertical; min-height: 90px; line-height: 1.5; }
 .acciones-grupo {
   display: inline-flex;
   justify-content: flex-end;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 0.35rem;
 
   @media (max-width: 1023.98px) { justify-content: flex-start; }
