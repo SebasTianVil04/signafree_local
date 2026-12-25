@@ -213,6 +213,11 @@ export class EncabezadoComponent implements OnInit, OnDestroy {
     return this.router.url.split('?')[0].startsWith('/admin');
   }
 
+  // Los administradores navegan con la barra lateral (app-menu-admin) en todas las rutas.
+  get ocultarNavegacionHorizontal(): boolean {
+    return this.esAdmin || this.enRutaAdmin;
+  }
+
   get esUser(): boolean {
     if (!this.usuario || this.usuario.es_admin) return false;
     return (this.usuario.permisos?.length || 0) === 0;

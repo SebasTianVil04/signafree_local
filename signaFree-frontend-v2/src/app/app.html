@@ -1,8 +1,11 @@
 <!-- Layout con Header y Footer -->
 <div class="app-layout">
   <app-encabezado></app-encabezado>
-  <main class="main-content">
-    <router-outlet></router-outlet>
-  </main>
+  <div class="shell-contenido" [class.con-menu-admin]="mostrarMenuAdmin">
+    <app-menu-admin *ngIf="mostrarMenuAdmin"></app-menu-admin>
+    <main class="main-content">
+      <router-outlet></router-outlet>
+    </main>
+  </div>
   <app-pie-pagina></app-pie-pagina>
 </div>
