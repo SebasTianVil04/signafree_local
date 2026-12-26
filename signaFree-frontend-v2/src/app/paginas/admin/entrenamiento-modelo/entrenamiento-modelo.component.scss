@@ -1033,7 +1033,7 @@ textarea.campo {
   }
 
   &--modelos {
-    min-width: 720px;
+    min-width: 0;
 
     .celda-nombre {
       min-width: 160px;
@@ -1325,7 +1325,7 @@ textarea.campo {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.4rem;
-  min-width: 180px;
+  min-width: 200px;
 
   .sz-btn {
     width: 100%;
