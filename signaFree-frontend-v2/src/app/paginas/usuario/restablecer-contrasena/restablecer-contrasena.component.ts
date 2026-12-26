@@ -1,7 +1,8 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, OnDestroy } from '@angular/core';
 import { FormBuilder, FormGroup, Validators, AbstractControl } from '@angular/forms';
 import { Router, ActivatedRoute } from '@angular/router';
 import { Subscription } from 'rxjs';
+import { timeout } from 'rxjs/operators';
 import { ConfirmarRecuperacion } from '../../../modelos/usuario.model';
 import { NotificacionesService } from '../../../servicios/notificaciones.service';
 import { AutenticacionService } from '../../../servicios/autenticacion.service';
@@ -34,7 +35,8 @@ export class RestablecerContrasenaComponent implements OnInit, OnDestroy {
     private autenticacionService: AutenticacionService,
     private notificaciones: NotificacionesService,
     private router: Router,
-    private route: ActivatedRoute
+    private route: ActivatedRoute,
+    private cdr: ChangeDetectorRef
   ) { }
 
   ngOnInit(): void {
@@ -101,7 +103,11 @@ export class RestablecerContrasenaComponent implements OnInit, OnDestroy {
       this.verificandoToken = false;
       return;
     }
-    const subs = this.autenticacionService.verificarTokenRecuperacion(this.token).subscribe({
+    // El tiempo máximo evita que el spinner quede activo si la respuesta nunca llega;
+    // markForCheck fuerza la revisión de la vista al terminar la verificación.
+    const subs = this.autenticacionService.verificarTokenRecuperacion(this.token).pipe(
+      timeout({ first: 15000 })
+    ).subscribe({
       next: (respuesta: any) => {
         this.tokenValido = true;
         this.verificandoToken = false;
@@ -109,12 +115,16 @@ export class RestablecerContrasenaComponent implements OnInit, OnDestroy {
         this.error = null;
         this.mostrarAlertaError = false;
         this.autenticacionService.guardarTokenRecuperacion(this.token!);
+        this.cdr.markForCheck();
       },
-      error: (mensajeError: string) => {
+      error: (mensajeError: unknown) => {
         this.tokenValido = false;
         this.verificandoToken = false;
-        this.error = mensajeError;
+        this.error = typeof mensajeError === 'string'
+          ? mensajeError
+          : 'El enlace no es válido, ya fue usado o expiró. Solicita uno nuevo.';
         this.mostrarAlertaError = true;
+        this.cdr.markForCheck();
       }
     });
     this.subscripciones.add(subs);
