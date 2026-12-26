@@ -65,8 +65,33 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
   camaraActiva: boolean = false;
   deteccionActiva: boolean = false;
   grabando: boolean = false;
-  mensaje: string | null = null;
   error: string | null = null;
+
+  // Los mensajes informativos se ocultan solos a los pocos segundos, salvo mientras
+  // hay una grabación o lote en curso (esos estados deben seguir visibles).
+  private _mensaje: string | null = null;
+  private timerOcultarMensaje: ReturnType<typeof setTimeout> | null = null;
+  private readonly MS_OCULTAR_MENSAJE = 4000;
+
+  get mensaje(): string | null {
+    return this._mensaje;
+  }
+
+  set mensaje(valor: string | null) {
+    this._mensaje = valor;
+    if (this.timerOcultarMensaje) {
+      clearTimeout(this.timerOcultarMensaje);
+      this.timerOcultarMensaje = null;
+    }
+    if (valor && !this.grabando && !this.loteActivo) {
+      this.timerOcultarMensaje = setTimeout(() => {
+        this.timerOcultarMensaje = null;
+        this._mensaje = null;
+        this.refrescarVista(true);
+      }, this.MS_OCULTAR_MENSAJE);
+    }
+  }
+
   cargandoCategorias: boolean = true;
 
   manoDetectada: boolean = false;
@@ -212,6 +237,11 @@ export class CapturaUnificadaComponent implements OnInit, OnDestroy {
     if (this.temporizadorCooldown) {
       clearTimeout(this.temporizadorCooldown);
       this.temporizadorCooldown = null;
+    }
+
+    if (this.timerOcultarMensaje) {
+      clearTimeout(this.timerOcultarMensaje);
+      this.timerOcultarMensaje = null;
     }
 
     this.detenerCamara();

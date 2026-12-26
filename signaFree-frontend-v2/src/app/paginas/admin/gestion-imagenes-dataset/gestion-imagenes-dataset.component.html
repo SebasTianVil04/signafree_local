@@ -267,7 +267,7 @@
             </div>
 
             <ng-container *ngIf="!cargandoVideo">
-              <video *ngIf="urlVideoLocal; else sinVideoModal" [src]="urlVideoLocal" controls autoplay playsinline
+              <video *ngIf="urlVideoLocal; else sinVideoModal" [src]="urlVideoLocal" controls autoplay playsinline preload="metadata"
                 class="video-local" (error)="manejarErrorVideo($event, videoSeleccionado)">
                 Tu navegador no soporta el elemento video.
               </video>

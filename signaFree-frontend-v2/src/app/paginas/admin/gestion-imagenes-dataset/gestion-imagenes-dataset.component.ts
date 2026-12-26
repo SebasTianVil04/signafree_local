@@ -280,11 +280,13 @@ export class GestionImagenesDatasetComponent implements OnInit, OnDestroy {
         if (this.videoSeleccionado?.id !== video.id) return;
         this.urlVideoLocal = respuesta.url;
         this.cargandoVideo = false;
+        this.cdr.markForCheck();
       },
       error: () => {
         if (this.videoSeleccionado?.id !== video.id) return;
         this.urlVideoLocal = null;
         this.cargandoVideo = false;
+        this.cdr.markForCheck();
       }
     });
   }
