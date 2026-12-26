@@ -115,7 +115,16 @@
     </ul>
   </section>
 
-  <div *ngIf="!cargando && resultados.length === 0 && !resultadoActual" class="empty-state" role="status">
+  <div *ngIf="!cargando && error" class="empty-state" role="alert">
+    <i class="fas fa-exclamation-triangle" aria-hidden="true"></i>
+    <h2>No se pudieron cargar los resultados</h2>
+    <p>{{ error }}</p>
+    <button type="button" (click)="reintentarCarga()" class="btn-primary">
+      <i class="fas fa-redo" aria-hidden="true"></i> Reintentar
+    </button>
+  </div>
+
+  <div *ngIf="!cargando && !error && resultados.length === 0 && !resultadoActual" class="empty-state" role="status">
     <i class="fas fa-chart-bar" aria-hidden="true"></i>
     <h2>No hay resultados aún</h2>
     <p>Completa la autoevaluación para ver tus resultados aquí</p>
