@@ -82,7 +82,6 @@
         <caption class="sr-only">Autoevaluaciones registradas</caption>
         <thead>
           <tr>
-            <th scope="col">ID</th>
             <th scope="col">Título</th>
             <th scope="col">Lección</th>
             <th scope="col">Tipo</th>
@@ -97,7 +96,6 @@
         </thead>
         <tbody>
           <tr *ngFor="let examen of examenesFiltrados">
-            <td data-label="ID"><span class="insignia insignia--neutra">{{ examen.id }}</span></td>
             <td class="col-titulo">
               <strong>{{ examen.titulo }}</strong>
               <small *ngIf="examen.descripcion">{{ examen.descripcion }}</small>
