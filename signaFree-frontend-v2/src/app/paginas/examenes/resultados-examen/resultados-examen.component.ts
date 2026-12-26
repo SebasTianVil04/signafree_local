@@ -1,8 +1,9 @@
 // src/app/paginas/examenes/resultados-examen/resultados-examen.component.ts
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
+import { forkJoin, Observable, of } from 'rxjs';
+import { catchError, finalize, timeout } from 'rxjs/operators';
 import { ExamenService } from '../../../servicios/examen.service';
-import { ResultadoExamen } from '../../../modelos/examen.model';
 
 interface ResultadoExamenDetalle {
   id?: number;
@@ -16,11 +17,13 @@ interface ResultadoExamenDetalle {
   total_preguntas: number;
 }
 
+const TIEMPO_MAXIMO_PETICION_MS = 15000;
+
 @Component({
   selector: 'app-resultados-examen',
   templateUrl: './resultados-examen.component.html',
   styleUrls: ['./resultados-examen.component.scss'],
-  standalone: false 
+  standalone: false
 })
 export class ResultadosExamenComponent implements OnInit {
   examen: any = null;
@@ -38,14 +41,15 @@ export class ResultadosExamenComponent implements OnInit {
   constructor(
     private route: ActivatedRoute,
     private router: Router,
-    private examenService: ExamenService
+    private examenService: ExamenService,
+    private cdr: ChangeDetectorRef
   ) {
     const idParam = this.route.snapshot.params['id'];
     const idParseado = parseInt(idParam, 10);
     this.examenId = isNaN(idParseado) ? 0 : idParseado;
   }
 
-  async ngOnInit() {
+  ngOnInit(): void {
     const navigation = this.router.getCurrentNavigation();
     if (navigation?.extras?.state?.['resultado']) {
       this.resultadoActual = navigation.extras.state['resultado'];
@@ -57,58 +61,73 @@ export class ResultadosExamenComponent implements OnInit {
       return;
     }
 
+    this.cargarDatos();
+  }
+
+  reintentarCarga(): void {
+    this.cargarDatos();
+  }
+
+  /**
+   * Carga examen y resultados en paralelo. El spinner se apaga siempre (finalize),
+   * incluso si una petición falla o tarda demasiado, y se marca la vista para revisión.
+   */
+  private cargarDatos(): void {
     this.cargando = true;
     this.error = null;
+    this.cdr.markForCheck();
 
-    const [examenOk, resultadosOk] = await Promise.all([
-      this.cargarExamen(),
-      this.cargarResultados()
-    ]);
+    forkJoin({
+      examen: this.peticionSegura(this.examenService.obtenerExamen(this.examenId), 'examen'),
+      resultados: this.peticionSegura(this.examenService.obtenerResultadosExamen(this.examenId), 'resultados')
+    })
+      .pipe(
+        finalize(() => {
+          this.cargando = false;
+          this.cdr.markForCheck();
+        })
+      )
+      .subscribe(({ examen, resultados }) => {
+        this.examen = examen?.datos ?? null;
 
-    this.cargando = false;
+        if (resultados === null) {
+          this.resultados = [];
+          this.error = 'No se pudieron cargar los resultados. Intenta nuevamente.';
+        } else {
+          this.resultados = this.normalizarResultados(resultados?.datos);
+        }
 
-    if (!examenOk && !resultadosOk) {
-      this.error = 'No se pudo cargar la información del examen. Intenta nuevamente.';
-      return;
-    }
-
-    this.calcularEstadisticas();
+        this.calcularEstadisticas();
+        this.cdr.markForCheck();
+      });
   }
 
-  async cargarExamen(): Promise<boolean> {
-    try {
-      const response = await this.examenService.obtenerExamen(this.examenId).toPromise();
-      this.examen = response?.datos || null;
-      return true;
-    } catch (error) {
-      console.error('Error cargando examen:', error);
-      this.examen = null;
-      return false;
-    }
+  private peticionSegura<T>(peticion: Observable<T>, nombre: string): Observable<T | null> {
+    return peticion.pipe(
+      timeout({ first: TIEMPO_MAXIMO_PETICION_MS }),
+      catchError(error => {
+        console.error(`Error cargando ${nombre}:`, error);
+        return of(null);
+      })
+    );
   }
 
-  async cargarResultados(): Promise<boolean> {
-    try {
-      const response = await this.examenService.obtenerResultadosExamen(this.examenId).toPromise();
-      const datos = Array.isArray(response?.datos) ? response.datos : [];
-
-      this.resultados = datos.map((resultado: any) => ({
-        id: resultado.id,
-        puntuacion_obtenida: Number(resultado.puntuacion_obtenida) || 0,
-        puntuacion_maxima: Number(resultado.puntuacion_maxima) || 0,
-        porcentaje: Number(resultado.porcentaje) || 0,
-        aprobado: !!resultado.aprobado,
-        tiempo_empleado: Number(resultado.tiempo_empleado) || 0,
-        fecha_finalizacion: resultado.fecha_finalizacion,
-        respuestas_correctas: Number(resultado.respuestas_correctas) || 0,
-        total_preguntas: Number(resultado.total_preguntas) || 0
-      }));
-      return true;
-    } catch (error) {
-      console.error('Error cargando resultados:', error);
-      this.resultados = [];
-      return false;
+  private normalizarResultados(datos: unknown): ResultadoExamenDetalle[] {
+    if (!Array.isArray(datos)) {
+      return [];
     }
+
+    return datos.map((resultado: any) => ({
+      id: resultado.id,
+      puntuacion_obtenida: Number(resultado.puntuacion_obtenida) || 0,
+      puntuacion_maxima: Number(resultado.puntuacion_maxima) || 0,
+      porcentaje: Number(resultado.porcentaje) || 0,
+      aprobado: !!resultado.aprobado,
+      tiempo_empleado: Number(resultado.tiempo_empleado) || 0,
+      fecha_finalizacion: resultado.fecha_finalizacion,
+      respuestas_correctas: Number(resultado.respuestas_correctas) || 0,
+      total_preguntas: Number(resultado.total_preguntas) || 0
+    }));
   }
 
   calcularEstadisticas() {
@@ -126,10 +145,6 @@ export class ResultadosExamenComponent implements OnInit {
     this.mejorResultado = this.resultados.reduce((best, current) =>
       current.porcentaje > best.porcentaje ? current : best
     );
-  }
-
-  reintentarCarga(): void {
-    this.ngOnInit();
   }
 
   tomarExamenNuevamente() {
