@@ -69,7 +69,6 @@
         <caption class="sr-only">Listado de usuarios registrados</caption>
         <thead>
           <tr>
-            <th scope="col" class="oculta-lg">ID</th>
             <th scope="col">Usuario</th>
             <th scope="col" class="oculta-md">Email</th>
             <th scope="col" class="oculta-sm">Rol</th>
@@ -80,10 +79,6 @@
         </thead>
         <tbody>
           <tr *ngFor="let usuario of usuariosPaginados">
-            <td class="oculta-lg" data-label="ID">
-              <span class="insignia insignia--neutra">{{ usuario.id }}</span>
-            </td>
-
             <td class="col-usuario" data-label="Usuario">
               <div class="usuario-celda">
                 <i class="bi bi-person-circle usuario-icono" aria-hidden="true"></i>

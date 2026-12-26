@@ -86,7 +86,6 @@
         <caption class="sr-only">Lecciones del sistema</caption>
         <thead>
           <tr>
-            <th scope="col">ID</th>
             <th scope="col">Título / seña</th>
             <th scope="col">Categoría</th>
             <th scope="col">Nivel</th>
@@ -99,9 +98,6 @@
         </thead>
         <tbody>
           <tr *ngFor="let leccion of leccionesFiltradas">
-            <td data-label="ID">
-              <span class="insignia insignia--neutra">{{ leccion.id }}</span>
-            </td>
             <td class="col-titulo">
               <strong class="titulo-leccion">{{ leccion.titulo }}</strong>
               <small class="texto-suave">
