@@ -234,6 +234,7 @@ def _detalle_modelo(modelo: ModeloIA) -> Dict[str, Any]:
         "total_imagenes": modelo.total_imagenes,
         "epocas_entrenamiento": modelo.epocas_entrenamiento,
         "activo": modelo.activo,
+        "origen": modelo.origen or "entrenado_local",
         "fecha_creacion": _iso(getattr(modelo, "fecha_creacion", None)),
         "fecha_entrenamiento": _iso(modelo.fecha_entrenamiento),
         "fecha_activacion": _iso(getattr(modelo, "fecha_activacion", None)),

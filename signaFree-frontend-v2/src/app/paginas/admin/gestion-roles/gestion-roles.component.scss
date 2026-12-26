@@ -701,3 +701,17 @@ li {
         border-color: Highlight;
     }
 }
+/* Escritorio: badges, códigos y botones de acción no se parten en varias líneas */
+@media (min-width: 640px) {
+    .tabla-roles {
+        .insignia,
+        .codigo {
+            white-space: nowrap;
+            overflow-wrap: normal;
+        }
+
+        .acciones-grupo {
+            flex-wrap: nowrap;
+        }
+    }
+}

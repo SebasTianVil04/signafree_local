@@ -242,7 +242,7 @@ textarea.campo { resize: vertical; min-height: 90px; line-height: 1.5; }
 .tabla {
   width: 100%;
   border-collapse: collapse;
-  min-width: 1000px;
+  min-width: 0;
   font-size: 0.9rem;
 
   thead { background: var(--c-surface-alt); }
@@ -253,14 +253,15 @@ textarea.campo { resize: vertical; min-height: 90px; line-height: 1.5; }
     text-transform: uppercase;
     letter-spacing: 0.04em;
     color: var(--c-muted);
-    padding: 0.85rem 0.75rem;
+    padding: 0.85rem 0.5rem;
     text-align: left;
     border-bottom: 2px solid var(--c-line);
-    white-space: nowrap;
+    white-space: normal;
+    line-height: 1.25;
   }
 
   td {
-    padding: 0.75rem;
+    padding: 0.75rem 0.5rem;
     border-bottom: 1px solid var(--c-line);
     vertical-align: middle;
     color: var(--c-text);
@@ -275,7 +276,7 @@ textarea.campo { resize: vertical; min-height: 90px; line-height: 1.5; }
   }
 
   .col-titulo {
-    min-width: 200px;
+    min-width: 160px;
 
     strong { display: block; overflow-wrap: anywhere; }
 
@@ -339,6 +340,7 @@ textarea.campo { resize: vertical; min-height: 90px; line-height: 1.5; }
 }
 
 .stat-mini {
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
@@ -351,7 +353,7 @@ textarea.campo { resize: vertical; min-height: 90px; line-height: 1.5; }
 .acciones-grupo {
   display: inline-flex;
   justify-content: flex-end;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 0.35rem;
 
   @media (max-width: 1023.98px) { justify-content: flex-start; }

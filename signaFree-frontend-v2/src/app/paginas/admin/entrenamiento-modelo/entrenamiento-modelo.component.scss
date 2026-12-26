@@ -1033,10 +1033,10 @@ textarea.campo {
   }
 
   &--modelos {
-    min-width: 720px;
+    min-width: 0;
 
     .celda-nombre {
-      min-width: 160px;
+      min-width: 120px;
       max-width: 320px;
       overflow-wrap: anywhere;
     }
@@ -1317,4 +1317,23 @@ textarea.campo {
   padding: 0.35rem;
   min-width: 40px;
   min-height: 40px;
+}
+
+/* Acciones por modelo: columna única con botones del mismo ancho (sin scroll horizontal) */
+.acciones--modelo,
+.acciones-modelo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.4rem;
+  min-width: 180px;
+
+  .sz-btn {
+    width: 100%;
+    justify-content: center;
+    white-space: nowrap;
+  }
+}
+
+.acciones--modelo {
+  margin-bottom: 0.4rem;
 }

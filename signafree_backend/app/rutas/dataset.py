@@ -1236,6 +1236,7 @@ def listar_modelos(
             "total_imagenes": m.total_imagenes,
             "parametros": getattr(m, "parametros", 0),
             "tamaño_mb": getattr(m, "tamaño_mb", 0.0),
+            "origen": m.origen or "entrenado_local",
             "fecha_entrenamiento": m.fecha_entrenamiento.isoformat() if m.fecha_entrenamiento else None,
             "fecha_creacion": m.fecha_creacion.isoformat() if getattr(m, 'fecha_creacion', None) else None
         } for m in modelos]
