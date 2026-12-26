@@ -1319,13 +1319,13 @@ textarea.campo {
   min-height: 40px;
 }
 
-/* Acciones por modelo: rejilla de dos columnas con botones del mismo ancho */
+/* Acciones por modelo: columna única con botones del mismo ancho (sin scroll horizontal) */
 .acciones--modelo,
 .acciones-modelo {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.4rem;
-  min-width: 260px;
+  min-width: 180px;
 
   .sz-btn {
     width: 100%;
@@ -1336,8 +1336,4 @@ textarea.campo {
 
 .acciones--modelo {
   margin-bottom: 0.4rem;
-
-  > .sz-btn--primario {
-    grid-column: 1 / -1;
-  }
 }
