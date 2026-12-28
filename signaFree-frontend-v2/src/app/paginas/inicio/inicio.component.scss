@@ -56,10 +56,10 @@
 }
 
 .capa-sol {
-  width: clamp(170px, 30vw, 320px);
+  width: clamp(140px, 22vw, 240px);
   aspect-ratio: 1;
-  right: -5%;
-  top: -22%;
+  right: -4%;
+  top: -34%;
   border-radius: 50%;
   background: radial-gradient(circle at 32% 30%, #fde68a 0%, var(--sz-acento) 70%);
   opacity: 0.85;
@@ -76,10 +76,10 @@
 }
 
 .capa-anillo {
-  width: 84px;
+  width: 72px;
   aspect-ratio: 1;
-  right: 9%;
-  top: 22%;
+  right: 34%;
+  bottom: 14%;
   border-radius: 50%;
   border: 10px solid var(--sz-teal);
   opacity: 0.55;
