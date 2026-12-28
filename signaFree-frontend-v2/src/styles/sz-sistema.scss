@@ -249,25 +249,23 @@
    ===================================================================== */
 
 .area-usuario {
-  /* Paleta de estudiante: papel cálido, tinta carbón y un azul profundo de buen contraste.
-     El ámbar queda como acento suave (fondos y detalles), no como texto sobre blanco. */
-  --sz-lienzo: #f7f4ee;
-  --sz-superficie: #fffdf9;
-  --sz-superficie-2: #f2eee6;
-  --sz-tinta: #1c1917;
-  --sz-texto: #1c1917;
-  --sz-texto-2: #57534e;
-  --sz-texto-3: #78716c;
-  --sz-borde: #e7e1d5;
-  --sz-borde-fuerte: #d4ccbc;
+  /* Paleta de estudiante: fondos neutros que combinan con el encabezado y el pie,
+     azul profundo de buen contraste y ámbar suave como acento (no como texto sobre blanco). */
+  --sz-lienzo: #f5f7fb;
+  --sz-superficie: #ffffff;
+  --sz-superficie-2: #f1f5f9;
+  --sz-tinta: #0f172a;
+  --sz-texto: #0f172a;
+  --sz-texto-2: #475569;
+  --sz-texto-3: #64748b;
+  --sz-borde: #e2e8f0;
+  --sz-borde-fuerte: #cbd5e1;
   --sz-primario: #1e3a8a;
   --sz-primario-hover: #1e40af;
   --sz-primario-suave: #e6ebf8;
   --sz-acento: #d4a017;
   --sz-acento-suave: #fbf1d6;
   --sz-teal: #0f766e;
-  --sz-sombra: 0 4px 18px -6px rgba(28, 25, 23, 0.12);
-  --sz-sombra-alta: 0 18px 38px -14px rgba(28, 25, 23, 0.22);
 
   h1, h2 {
     font-family: var(--sz-fuente-titulo);
