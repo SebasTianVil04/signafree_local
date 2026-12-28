@@ -115,6 +115,11 @@ export class PanelAdminComponent implements OnInit {
     this.etiquetasResultados = ['Aprobados', 'Reprobados'];
   }
 
+  porcentajeResultados(parte: number): number {
+    const total = this.datosResultados.reduce((a, b) => a + b, 0);
+    return total > 0 ? Math.round(((parte || 0) / total) * 100) : 0;
+  }
+
   formatearDia(iso: string): string {
     const [, mes, dia] = iso.split('-');
     return `${dia}/${mes}`;

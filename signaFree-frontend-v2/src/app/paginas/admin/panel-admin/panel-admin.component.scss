@@ -165,20 +165,13 @@ h1, h2, h3, h4, p, ul, li { margin: 0; padding: 0; list-style: none; }
   grid-template-columns: 1fr;
   gap: 1rem;
 
+  // Escritorio: 12 columnas. Fila 1: distribución (4) + prácticas (8).
+  // Fila 2: resultados (4) + señas con dificultad (8).
   @media (min-width: 992px) {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
 
-    .tarjeta--ancha { grid-column: span 1; }
-    .tarjeta--estrecha { grid-column: span 1; }
-  }
-
-  @media (min-width: 1200px) {
-    grid-template-columns: 1fr 1fr 1fr 1fr;
-    grid-template-rows: auto auto;
-
-    .tarjeta--ancha { grid-column: span 3; grid-row: 2; }
-    .tarjeta--estrecha { grid-column: span 1; grid-row: 2; }
-    > .tarjeta:not(.tarjeta--ancha):not(.tarjeta--estrecha) { grid-column: span 2; }
+    > .tarjeta { grid-column: span 8; }
+    > .tarjeta.tarjeta--estrecha { grid-column: span 4; }
   }
 }
 
