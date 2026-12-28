@@ -273,6 +273,56 @@ h1, h2, h3, h4, p, ul, li { margin: 0; padding: 0; list-style: none; }
   .acceso-card--info & { background: var(--c-accent); color: #ffffff; }
 }
 
+.barra-relleno--warn { background: var(--c-error, #dc3545); }
+
+.panel-tarjeta-titulo {
+  margin: 0 0 0.25rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.panel-senas-lista {
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.panel-sena-fila {
+  display: grid;
+  grid-template-columns: minmax(90px, 140px) 1fr minmax(120px, auto);
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.panel-sena-nombre {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel-sena-valor {
+  font-size: 0.82rem;
+  color: var(--c-muted);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.panel-vacio {
+  margin: 1rem 0 0;
+  color: var(--c-muted);
+}
+
+@media (max-width: 575px) {
+  .panel-sena-fila {
+    grid-template-columns: 1fr;
+    gap: 0.3rem;
+  }
+  .panel-sena-valor { text-align: left; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

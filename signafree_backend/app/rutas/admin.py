@@ -5,7 +5,7 @@ import time
 import json
 import logging
 import threading
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import List, Dict, Any, Optional
 
@@ -26,6 +26,8 @@ from app.modelos.rol import Rol
 from app.modelos.leccion import Leccion
 from app.modelos.examen import Examen, ResultadoExamen
 from app.modelos.progreso import ProgresoLeccion as Progreso
+from app.modelos.practica import Practica
+from app.modelos.sesion_usuario import SesionUsuario
 from app.modelos.entrenamiento import ModeloIA
 from app.modelos.estudio import SesionEstudio
 from app.servicios.servicio_entrenamiento import servicio_entrenamiento, progresos_entrenamiento
@@ -376,30 +378,92 @@ def obtener_dashboard(
     bd: Session = Depends(obtener_bd)
 ):
     try:
+        ahora = datetime.now(timezone.utc)
+        inicio_mes = ahora.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        hace_7_dias = ahora - timedelta(days=7)
+        hace_30_dias = ahora - timedelta(days=30)
+        inicio_14_dias = (ahora - timedelta(days=13)).replace(hour=0, minute=0, second=0, microsecond=0)
+
+        # Usuarios
         total_usuarios = bd.query(Usuario).count()
         usuarios_activos = bd.query(Usuario).filter(Usuario.activo == True).count()
+        nuevos_mes = bd.query(Usuario).filter(Usuario.fecha_creacion >= inicio_mes).count()
+        activos_7_dias = bd.query(
+            func.count(func.distinct(SesionUsuario.usuario_id))
+        ).filter(
+            SesionUsuario.ultimo_uso >= hace_7_dias,
+            SesionUsuario.revocada == False
+        ).scalar() or 0
 
+        # Lecciones
         total_lecciones = bd.query(Leccion).count()
         lecciones_activas = bd.query(Leccion).filter(Leccion.activa == True).count()
 
+        # Autoevaluaciones
         total_examenes = bd.query(Examen).count()
-
         # Exámenes distintos con al menos un resultado: nunca supera total_examenes.
-        examenes_completados = bd.query(
-            ResultadoExamen.examen_id
-        ).distinct().count()
+        examenes_completados = bd.query(ResultadoExamen.examen_id).distinct().count()
+        resultados_total = bd.query(ResultadoExamen).count()
+        resultados_aprobados = bd.query(ResultadoExamen).filter(ResultadoExamen.aprobado == True).count()
+        intentos_30_dias = bd.query(ResultadoExamen).filter(
+            ResultadoExamen.fecha_finalizacion >= hace_30_dias
+        ).count()
 
+        # Rendimiento de lecciones
         progreso_promedio_query = bd.query(func.avg(Progreso.mejor_precision)).filter(
             Progreso.mejor_precision != None
         ).scalar()
-
         progreso_promedio = float(progreso_promedio_query * 100) if progreso_promedio_query else 0.0
+
+        # Práctica con cámara
+        practicas_total = bd.query(Practica).count()
+        practicas_7_dias = bd.query(Practica).filter(Practica.fecha_practica >= hace_7_dias).count()
+        precision_30_dias = bd.query(func.avg(Practica.precision)).filter(
+            Practica.fecha_practica >= hace_30_dias
+        ).scalar()
+
+        dia_practica = func.date(Practica.fecha_practica)
+        conteo_por_dia = {
+            str(fecha): cantidad
+            for fecha, cantidad in bd.query(dia_practica, func.count(Practica.id))
+            .filter(Practica.fecha_practica >= inicio_14_dias)
+            .group_by(dia_practica)
+            .all()
+        }
+        actividad_diaria = []
+        for desplazamiento in range(14):
+            dia = (inicio_14_dias + timedelta(days=desplazamiento)).date()
+            actividad_diaria.append({
+                "fecha": dia.isoformat(),
+                "cantidad": int(conteo_por_dia.get(dia.isoformat(), 0))
+            })
+
+        prec_expr = func.avg(Practica.precision)
+        senas_dificiles = [
+            {
+                "sena": sena,
+                "precision": round(float(prec or 0) * 100, 1),
+                "intentos": int(intentos)
+            }
+            for sena, prec, intentos in bd.query(
+                Practica.sena_esperada, prec_expr, func.count(Practica.id)
+            ).filter(
+                Practica.fecha_practica >= hace_30_dias
+            ).group_by(
+                Practica.sena_esperada
+            ).having(
+                func.count(Practica.id) >= 5
+            ).order_by(
+                prec_expr.asc()
+            ).limit(5).all()
+        ]
 
         return {
             "usuarios": {
                 "total": total_usuarios,
                 "activos": usuarios_activos,
-                "nuevos_mes": 0
+                "nuevos_mes": nuevos_mes,
+                "activos_7_dias": activos_7_dias
             },
             "lecciones": {
                 "total": total_lecciones,
@@ -407,8 +471,18 @@ def obtener_dashboard(
             },
             "examenes": {
                 "total": total_examenes,
-                "completados": examenes_completados
+                "completados": examenes_completados,
+                "aprobados": resultados_aprobados,
+                "reprobados": max(0, resultados_total - resultados_aprobados),
+                "intentos_30_dias": intentos_30_dias
             },
+            "practicas": {
+                "total": practicas_total,
+                "ultimos_7_dias": practicas_7_dias,
+                "precision_promedio_30_dias": round(float(precision_30_dias or 0) * 100, 1)
+            },
+            "actividad_diaria": actividad_diaria,
+            "senas_dificiles": senas_dificiles,
             "rendimiento": {
                 "progreso_promedio": round(progreso_promedio, 2)
             }

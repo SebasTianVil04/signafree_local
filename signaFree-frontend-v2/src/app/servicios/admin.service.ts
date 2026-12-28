@@ -14,9 +14,18 @@ export interface FiltrosUsuariosAdmin {
 }
 
 export interface DashboardEstadisticas {
-  usuarios: { total: number; activos: number; nuevos_mes: number };
+  usuarios: { total: number; activos: number; nuevos_mes: number; activos_7_dias: number };
   lecciones: { total: number; activas: number };
-  examenes: { total: number; completados: number };
+  examenes: {
+    total: number;
+    completados: number;
+    aprobados: number;
+    reprobados: number;
+    intentos_30_dias: number;
+  };
+  practicas: { total: number; ultimos_7_dias: number; precision_promedio_30_dias: number };
+  actividad_diaria: { fecha: string; cantidad: number }[];
+  senas_dificiles: { sena: string; precision: number; intentos: number }[];
   rendimiento: { progreso_promedio: number };
 }
 
