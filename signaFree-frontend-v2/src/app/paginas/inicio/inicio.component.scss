@@ -1,5 +1,112 @@
 /* Inicio: solo lo específico de esta vista.
-   Página, tarjetas, alertas, etiquetas, botones y colores vienen de src/styles/sz-sistema.scss. */
+   Página, tarjetas, alertas, etiquetas, botones y colores vienen de src/styles/sz-sistema.scss.
+   Dirección visual: encabezado con capas que se desplazan a distinta velocidad al hacer scroll,
+   y tarjetas que aparecen al entrar en pantalla. Sin imágenes; todo es CSS. */
+
+/* ---------- Encabezado con capas ---------- */
+.inicio-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(24px, 5vw, 44px);
+  border-radius: var(--sz-radio-xl);
+  background: var(--sz-superficie);
+  border: 1px solid var(--sz-borde);
+  box-shadow: var(--sz-sombra);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+
+  .sz-encabezado-pagina h1 {
+    font-family: var(--sz-fuente-titulo);
+    font-weight: 800;
+    font-size: clamp(1.9rem, 5vw, 2.8rem);
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    margin: 0;
+  }
+
+  .sz-encabezado-pagina {
+    position: relative;
+    z-index: 1;
+  }
+}
+
+.inicio-hero__texto {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  max-width: 540px;
+  font-size: clamp(1rem, 2.6vw, 1.1rem);
+  line-height: 1.55;
+  color: var(--sz-texto-2);
+}
+
+.inicio-hero__capas {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.inicio-hero__capa {
+  position: absolute;
+  display: block;
+  will-change: transform;
+}
+
+.capa-sol {
+  width: clamp(170px, 30vw, 320px);
+  aspect-ratio: 1;
+  right: -5%;
+  top: -22%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 30%, #fde68a 0%, var(--sz-acento) 70%);
+  opacity: 0.85;
+}
+
+.capa-bloque {
+  width: clamp(110px, 20vw, 210px);
+  aspect-ratio: 1;
+  right: 14%;
+  bottom: -34%;
+  border-radius: 28px;
+  background: var(--sz-primario-suave);
+  transform: rotate(14deg);
+}
+
+.capa-anillo {
+  width: 84px;
+  aspect-ratio: 1;
+  right: 9%;
+  top: 22%;
+  border-radius: 50%;
+  border: 10px solid var(--sz-teal);
+  opacity: 0.55;
+}
+
+/* Con soporte de scroll-driven animations las capas se mueven a velocidades distintas:
+   el fondo lento, el bloque intermedio y el anillo en sentido contrario. Sin soporte, quedan fijas. */
+@supports (animation-timeline: view()) {
+  .capa-sol    { animation: capa-lenta linear both; animation-timeline: view(); }
+  .capa-bloque { animation: capa-media linear both; animation-timeline: view(); }
+  .capa-anillo { animation: capa-rapida linear both; animation-timeline: view(); }
+}
+
+@keyframes capa-lenta {
+  from { transform: translateY(0); }
+  to   { transform: translateY(-40px); }
+}
+
+@keyframes capa-media {
+  from { transform: rotate(14deg) translateY(0); }
+  to   { transform: rotate(14deg) translateY(-70px); }
+}
+
+@keyframes capa-rapida {
+  from { transform: translateY(0); }
+  to   { transform: translateY(-120px); }
+}
 
 /* ---------- Datos del usuario ---------- */
 .user-info {
@@ -61,7 +168,10 @@
   align-items: center;
   color: inherit;
   cursor: default;
-  transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+  transition:
+    transform var(--sz-dur-media) var(--sz-ease-out),
+    box-shadow var(--sz-dur-media) var(--sz-ease-out),
+    border-color var(--sz-dur-media) var(--sz-ease-out);
   touch-action: manipulation;
 
   &:disabled { opacity: 1; }
@@ -69,7 +179,12 @@
   &.clickable {
     cursor: pointer;
 
-    &:active { transform: scale(0.98); }
+    /* Respuesta al presionar: se hunde apenas, sin esperar al clic completo */
+    &:active {
+      transform: scale(0.97);
+      transition-duration: var(--sz-dur-rapida);
+    }
+
     &:focus-visible {
       outline: 3px solid var(--sz-primario);
       outline-offset: 3px;
@@ -134,6 +249,9 @@
       background: #ffffff;
       color: var(--sz-primario);
       border-color: #ffffff;
+      transition: transform var(--sz-dur-rapida) var(--sz-ease-out), background var(--sz-dur-media) var(--sz-ease-out);
+
+      &:active { transform: scale(0.97); }
     }
   }
 
@@ -149,7 +267,9 @@
   position: relative;
   align-items: center;
   text-align: center;
-  transition: transform 0.2s, box-shadow 0.2s;
+  transition:
+    transform var(--sz-dur-media) var(--sz-ease-out),
+    box-shadow var(--sz-dur-media) var(--sz-ease-out);
 
   &.local {
     border-color: var(--sz-primario);
@@ -201,8 +321,23 @@
   }
 }
 
+/* Cada cifra aparece al entrar en pantalla; sin soporte se muestra de inmediato */
+@supports (animation-timeline: view()) {
+  .cifra-card {
+    /* "backwards": el estado final no queda fijado, así el hover de elevación sigue funcionando */
+    animation: revelar-tarjeta linear backwards;
+    animation-timeline: view();
+    animation-range: entry 0% entry 40%;
+  }
+}
+
+@keyframes revelar-tarjeta {
+  from { opacity: 0; transform: translateY(28px); }
+  to   { opacity: 1; transform: none; }
+}
+
 /* ---------- Interacción con puntero ---------- */
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .info-card.clickable:hover {
     transform: translateY(-3px);
     border-color: var(--sz-primario);
@@ -231,6 +366,8 @@
   }
 
   .user-badge { align-self: center; }
+
+  .capa-anillo { display: none; }
 }
 
 @media (max-width: 575.98px) {
@@ -285,9 +422,16 @@
   }
 }
 
+/* Movimiento reducido: sin capas en desplazamiento ni revelaciones; se conserva el contenido completo */
 @media (prefers-reduced-motion: reduce) {
-  .info-card,
+  .inicio-hero__capa,
   .cifra-card {
+    animation: none !important;
+  }
+
+  .info-card,
+  .cifra-card,
+  .impacto-section .btn-empezar {
     transition: none;
   }
 }
