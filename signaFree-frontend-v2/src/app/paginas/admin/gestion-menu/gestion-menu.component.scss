@@ -732,15 +732,30 @@ p {
             text-align: right;
         }
 
+        // Botones de tamaño fijo, alineados a la derecha: no se estiran según la fila.
         .acciones-grupo {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 0.35rem;
+            display: flex;
+            justify-content: flex-end;
+            flex-wrap: nowrap;
+            gap: 0.4rem;
 
             .boton-accion {
-                width: 100%;
+                width: 40px;
+                min-width: 40px;
+                height: 40px;
                 min-height: 40px;
+                padding: 0;
+                font-size: 1rem;
             }
+        }
+
+        // Íconos del ítem con caja fija para que todas las filas se vean iguales.
+        .icono-badge {
+            width: 36px;
+            min-width: 36px;
+            height: 36px;
+            font-size: 1.1rem;
+            line-height: 1;
         }
     }
 }
