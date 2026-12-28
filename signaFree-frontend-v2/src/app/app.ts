@@ -27,6 +27,12 @@ export class App implements OnInit, OnDestroy {
     this.urlActual = this.router.url;
   }
 
+  /** Área de estudiante: todo lo que no es /admin. Aplica el lenguaje visual de usuario (ver sz-sistema.scss). */
+  get areaUsuario(): boolean {
+    const ruta = this.urlActual.split('?')[0].split('#')[0];
+    return !ruta.startsWith('/admin');
+  }
+
   /** Barra lateral de administración: solo para administradores y fuera de /admin (que ya tiene su propio layout). */
   get mostrarMenuAdmin(): boolean {
     const ruta = this.urlActual.split('?')[0].split('#')[0];

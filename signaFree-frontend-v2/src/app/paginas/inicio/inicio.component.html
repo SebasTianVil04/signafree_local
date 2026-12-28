@@ -1,9 +1,17 @@
 <main class="sz-pagina">
   <section class="sz-contenido" aria-labelledby="inicio-titulo">
-    <header class="sz-encabezado-pagina">
-      <h1 id="inicio-titulo">Bienvenido a SeñaYa</h1>
-      <button type="button" class="sz-btn sz-btn--secundario" (click)="cerrarSesion()">Cerrar sesión</button>
-    </header>
+    <div class="inicio-hero">
+      <div class="inicio-hero__capas" aria-hidden="true">
+        <span class="inicio-hero__capa capa-sol"></span>
+        <span class="inicio-hero__capa capa-bloque"></span>
+        <span class="inicio-hero__capa capa-anillo"></span>
+      </div>
+      <header class="sz-encabezado-pagina">
+        <h1 id="inicio-titulo">Bienvenido a SeñaYa</h1>
+        <button type="button" class="sz-btn sz-btn--secundario" (click)="cerrarSesion()">Cerrar sesión</button>
+      </header>
+      <p class="inicio-hero__texto">Aprende el Lenguaje de Señas Peruano paso a paso, con práctica y autoevaluación.</p>
+    </div>
 
     <div class="sz-tarjeta user-info" *ngIf="usuario">
       <div class="avatar" aria-hidden="true">{{ iniciales }}</div>

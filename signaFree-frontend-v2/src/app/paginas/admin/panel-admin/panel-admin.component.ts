@@ -20,14 +20,11 @@ export class PanelAdminComponent implements OnInit {
   datosUsuarios: number[] = [];
   etiquetasUsuarios: string[] = [];
 
-  datosLecciones: number[] = [];
-  etiquetasLecciones: string[] = [];
+  datosActividad: number[] = [];
+  etiquetasActividad: string[] = [];
 
-  datosProgreso: number[] = [];
-  etiquetasProgreso: string[] = [];
-
-  datosExamenes: number[] = [];
-  etiquetasExamenes: string[] = [];
+  datosResultados: number[] = [];
+  etiquetasResultados: string[] = [];
 
   opcionesMenu = [
     {
@@ -85,7 +82,7 @@ export class PanelAdminComponent implements OnInit {
 
     effect(() => {
       if (this.dashboardQuery.isError()) {
-        this.error = 'Error al cargar estadísticas del dashboard';
+        this.error = 'No se pudieron cargar los indicadores del panel';
         console.error('Error:', this.dashboardQuery.error());
       } else {
         this.error = null;
@@ -106,35 +103,21 @@ export class PanelAdminComponent implements OnInit {
 
   prepararDatosGraficos(): void {
     if (!this.estadisticas) return;
+    const e = this.estadisticas;
 
-    this.datosUsuarios = [
-      this.estadisticas.usuarios.activos,
-      this.estadisticas.usuarios.total - this.estadisticas.usuarios.activos
-    ];
+    this.datosUsuarios = [e.usuarios.activos, Math.max(0, e.usuarios.total - e.usuarios.activos)];
     this.etiquetasUsuarios = ['Activos', 'Inactivos'];
 
-    this.datosLecciones = [
-      this.estadisticas.lecciones.activas,
-      this.estadisticas.lecciones.total - this.estadisticas.lecciones.activas
-    ];
-    this.etiquetasLecciones = ['Activas', 'Inactivas'];
+    this.datosActividad = e.actividad_diaria.map(d => d.cantidad);
+    this.etiquetasActividad = e.actividad_diaria.map(d => this.formatearDia(d.fecha));
 
-    this.etiquetasProgreso = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
-    this.datosProgreso = [
-      this.estadisticas.rendimiento.progreso_promedio - 15,
-      this.estadisticas.rendimiento.progreso_promedio - 10,
-      this.estadisticas.rendimiento.progreso_promedio - 5,
-      this.estadisticas.rendimiento.progreso_promedio,
-      this.estadisticas.rendimiento.progreso_promedio + 5,
-      this.estadisticas.rendimiento.progreso_promedio + 3,
-      this.estadisticas.rendimiento.progreso_promedio + 8
-    ];
+    this.datosResultados = [e.examenes.aprobados, e.examenes.reprobados];
+    this.etiquetasResultados = ['Aprobados', 'Reprobados'];
+  }
 
-    this.datosExamenes = [
-      this.estadisticas.examenes.completados,
-      Math.max(0, this.estadisticas.examenes.total - this.estadisticas.examenes.completados)
-    ];
-    this.etiquetasExamenes = ['Completados', 'Pendientes'];
+  formatearDia(iso: string): string {
+    const [, mes, dia] = iso.split('-');
+    return `${dia}/${mes}`;
   }
 
   navegarA(ruta: string): void {

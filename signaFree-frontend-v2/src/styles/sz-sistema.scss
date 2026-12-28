@@ -33,6 +33,14 @@
   --sz-radio-md: 12px;
   --sz-radio-lg: 16px;
   --sz-radio-xl: 24px;
+
+  /* Tipografía de titulares (solo las vistas que la adoptan) y curvas de movimiento.
+     Curvas fuertes: el ease por defecto del navegador se siente lento en interfaz. */
+  --sz-fuente-titulo: "Bricolage Grotesque", Inter, system-ui, sans-serif;
+  --sz-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --sz-ease-inout: cubic-bezier(0.77, 0, 0.175, 1);
+  --sz-dur-rapida: 160ms;
+  --sz-dur-media: 240ms;
   --sz-sombra: 0 4px 16px -4px rgba(15, 23, 42, 0.08);
   --sz-sombra-alta: 0 20px 40px -12px rgba(15, 23, 42, 0.18);
 }
@@ -231,4 +239,96 @@
 @media (max-width: 768px) {
   .sz-encabezado-pagina h1 { font-size: 28px; line-height: 36px; }
   .sz-acceso__tarjeta { padding: 28px 22px; }
+}
+
+/* =====================================================================
+   Área de estudiante (todo lo que no es /admin). La clase .area-usuario
+   la pone app.html en el contenedor del shell; el admin no la recibe.
+   Lenguaje: titulares con carácter, respuesta inmediata al presionar,
+   tarjetas que aparecen al entrar en pantalla y movimiento sobrio.
+   ===================================================================== */
+
+.area-usuario {
+  /* Paleta de estudiante: fondos neutros que combinan con el encabezado y el pie,
+     azul profundo de buen contraste y ámbar suave como acento (no como texto sobre blanco). */
+  --sz-lienzo: #f5f7fb;
+  --sz-superficie: #ffffff;
+  --sz-superficie-2: #f1f5f9;
+  --sz-tinta: #0f172a;
+  --sz-texto: #0f172a;
+  --sz-texto-2: #475569;
+  --sz-texto-3: #64748b;
+  --sz-borde: #e2e8f0;
+  --sz-borde-fuerte: #cbd5e1;
+  --sz-primario: #1e3a8a;
+  --sz-primario-hover: #1e40af;
+  --sz-primario-suave: #e6ebf8;
+  --sz-acento: #d4a017;
+  --sz-acento-suave: #fbf1d6;
+  --sz-teal: #0f766e;
+
+  h1, h2 {
+    font-family: var(--sz-fuente-titulo);
+    letter-spacing: -0.015em;
+  }
+
+  h1 { font-weight: 800; }
+  h2 { font-weight: 700; }
+
+  /* Respuesta al presionar: el control se hunde antes de soltar */
+  button:not(:disabled),
+  a[role="button"],
+  .sz-btn {
+    transition-property: transform, background-color, border-color, color, box-shadow;
+    transition-duration: var(--sz-dur-media);
+    transition-timing-function: var(--sz-ease-out);
+  }
+
+  button:not(:disabled):active,
+  a[role="button"]:active,
+  .sz-btn:not(:disabled):active {
+    transform: scale(0.97);
+    transition-duration: var(--sz-dur-rapida);
+  }
+
+  /* Enfoque visible para teclado, en todas las pantallas del estudiante */
+  button:focus-visible,
+  a:focus-visible {
+    outline: 3px solid var(--sz-primario);
+    outline-offset: 3px;
+  }
+}
+
+/* Tarjetas que aparecen al entrar en pantalla (no las de cámara ni las que ya tienen su revelado) */
+@supports (animation-timeline: view()) {
+  .area-usuario .sz-tarjeta:not(.info-card):not(.cifra-card) {
+    animation: revelar-tarjeta-usuario linear backwards;
+    animation-timeline: view();
+    animation-range: entry 0% entry 35%;
+  }
+}
+
+@keyframes revelar-tarjeta-usuario {
+  from { opacity: 0; transform: translateY(20px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* Elevación al pasar el puntero, solo con mouse o trackpad */
+@media (hover: hover) and (pointer: fine) {
+  .area-usuario a.sz-tarjeta:hover,
+  .area-usuario button.sz-tarjeta:not(:disabled):hover {
+    transform: translateY(-2px);
+    box-shadow: var(--sz-sombra-alta);
+    transition-duration: var(--sz-dur-media);
+  }
+}
+
+/* Movimiento reducido: se conserva el contenido y su estado, sin desplazamientos */
+@media (prefers-reduced-motion: reduce) {
+  .area-usuario .sz-tarjeta { animation: none !important; }
+  .area-usuario button,
+  .area-usuario a[role="button"],
+  .area-usuario .sz-btn { transition: none !important; }
+  .area-usuario button:active,
+  .area-usuario .sz-btn:active { transform: none; }
 }

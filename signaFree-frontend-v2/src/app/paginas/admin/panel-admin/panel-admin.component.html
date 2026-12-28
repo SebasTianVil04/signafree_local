@@ -2,13 +2,13 @@
   <header class="sz-encabezado-pagina">
     <div>
       <h1>Panel de administración</h1>
-      <p>Gestiona todos los aspectos de SignaFree</p>
+      <p>Indicadores de usuarios, lecciones, práctica y autoevaluaciones de SignaFree</p>
     </div>
   </header>
 
   <div *ngIf="cargando" class="vacio-cargando" role="status">
     <span class="spinner" aria-hidden="true"></span>
-    <p>Cargando estadísticas...</p>
+    <p>Cargando indicadores...</p>
   </div>
 
   <div *ngIf="error" class="sz-alerta sz-alerta--error" role="alert">
@@ -24,33 +24,37 @@
 
   <div *ngIf="!cargando && !error && estadisticas" class="contenido">
 
-    <section class="seccion" aria-labelledby="titulo-resumen">
-      <h2 id="titulo-resumen" class="sz-titulo-seccion">Resumen general</h2>
+    <section class="seccion" aria-labelledby="titulo-indicadores">
+      <h2 id="titulo-indicadores" class="sz-titulo-seccion">Indicadores clave</h2>
 
       <div class="tarjetas-grid">
         <article class="tarjeta tarjeta--resumen tarjeta--resumen-primary">
           <div class="tarjeta-cuerpo">
             <div class="resumen-fila">
               <i class="bi bi-people-fill resumen-icono" aria-hidden="true"></i>
-              <h3 class="resumen-titulo">Usuarios</h3>
+              <h3 class="resumen-titulo">Usuarios registrados</h3>
             </div>
             <p class="resumen-valor">{{ estadisticas.usuarios.total }}</p>
             <ul class="resumen-detalles">
               <li class="resumen-detalle resumen-detalle--ok">
                 <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
-                {{ estadisticas.usuarios.activos }} activos
+                {{ estadisticas.usuarios.activos }} con cuenta activa
               </li>
               <li class="resumen-detalle resumen-detalle--info">
-                <i class="bi bi-star-fill" aria-hidden="true"></i>
+                <i class="bi bi-person-plus-fill" aria-hidden="true"></i>
                 {{ estadisticas.usuarios.nuevos_mes }} nuevos este mes
+              </li>
+              <li class="resumen-detalle resumen-detalle--info">
+                <i class="bi bi-activity" aria-hidden="true"></i>
+                {{ estadisticas.usuarios.activos_7_dias }} con sesión en los últimos 7 días
               </li>
             </ul>
             <div class="barra" role="progressbar" aria-valuemin="0" aria-valuemax="100"
               [attr.aria-valuenow]="calcularPorcentajeUsuariosActivos()"
-              aria-label="Porcentaje de usuarios activos">
+              aria-label="Porcentaje de cuentas activas">
               <div class="barra-relleno" [style.width.%]="calcularPorcentajeUsuariosActivos()"></div>
             </div>
-            <small class="texto-suave">{{ calcularPorcentajeUsuariosActivos() }}% activos</small>
+            <small class="texto-suave">{{ calcularPorcentajeUsuariosActivos() }}% de cuentas activas</small>
           </div>
         </article>
 
@@ -58,21 +62,41 @@
           <div class="tarjeta-cuerpo">
             <div class="resumen-fila">
               <i class="bi bi-journal-text resumen-icono" aria-hidden="true"></i>
-              <h3 class="resumen-titulo">Lecciones</h3>
+              <h3 class="resumen-titulo">Lecciones publicadas</h3>
             </div>
-            <p class="resumen-valor">{{ estadisticas.lecciones.total }}</p>
+            <p class="resumen-valor">{{ estadisticas.lecciones.activas }}</p>
             <ul class="resumen-detalles">
-              <li class="resumen-detalle resumen-detalle--ok">
-                <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
-                {{ estadisticas.lecciones.activas }} activas
+              <li class="resumen-detalle resumen-detalle--info">
+                <i class="bi bi-collection" aria-hidden="true"></i>
+                de {{ estadisticas.lecciones.total }} lecciones creadas
               </li>
             </ul>
             <div class="barra" role="progressbar" aria-valuemin="0" aria-valuemax="100"
               [attr.aria-valuenow]="calcularPorcentajeLeccionesActivas()"
-              aria-label="Porcentaje de lecciones activas">
+              aria-label="Porcentaje de lecciones publicadas">
               <div class="barra-relleno barra-relleno--ok" [style.width.%]="calcularPorcentajeLeccionesActivas()"></div>
             </div>
-            <small class="texto-suave">{{ calcularPorcentajeLeccionesActivas() }}% activas</small>
+            <small class="texto-suave">{{ calcularPorcentajeLeccionesActivas() }}% publicadas</small>
+          </div>
+        </article>
+
+        <article class="tarjeta tarjeta--resumen tarjeta--resumen-info">
+          <div class="tarjeta-cuerpo">
+            <div class="resumen-fila">
+              <i class="bi bi-camera-video resumen-icono" aria-hidden="true"></i>
+              <h3 class="resumen-titulo">Prácticas con cámara</h3>
+            </div>
+            <p class="resumen-valor">{{ estadisticas.practicas.total }}</p>
+            <ul class="resumen-detalles">
+              <li class="resumen-detalle resumen-detalle--info">
+                <i class="bi bi-calendar-week" aria-hidden="true"></i>
+                {{ estadisticas.practicas.ultimos_7_dias }} en los últimos 7 días
+              </li>
+              <li class="resumen-detalle resumen-detalle--ok">
+                <i class="bi bi-bullseye" aria-hidden="true"></i>
+                {{ estadisticas.practicas.precision_promedio_30_dias | number:'1.0-1' }}% de precisión (30 días)
+              </li>
+            </ul>
           </div>
         </article>
 
@@ -86,27 +110,20 @@
             <ul class="resumen-detalles">
               <li class="resumen-detalle resumen-detalle--ok">
                 <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
-                {{ estadisticas.examenes.completados }} completados
+                {{ estadisticas.examenes.completados }} con al menos un intento
+              </li>
+              <li class="resumen-detalle resumen-detalle--info">
+                <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+                {{ estadisticas.examenes.intentos_30_dias }} intentos en 30 días
               </li>
             </ul>
-          </div>
-        </article>
-
-        <article class="tarjeta tarjeta--resumen tarjeta--resumen-info">
-          <div class="tarjeta-cuerpo">
-            <div class="resumen-fila">
-              <i class="bi bi-graph-up resumen-icono" aria-hidden="true"></i>
-              <h3 class="resumen-titulo">Rendimiento</h3>
-            </div>
-            <p class="resumen-valor">{{ estadisticas.rendimiento.progreso_promedio | number:'1.1-1' }}%</p>
-            <p class="texto-suave">Progreso promedio</p>
           </div>
         </article>
       </div>
     </section>
 
-    <section class="seccion" aria-labelledby="titulo-graficos">
-      <h2 id="titulo-graficos" class="sz-titulo-seccion">Análisis visual</h2>
+    <section class="seccion" aria-labelledby="titulo-tendencias">
+      <h2 id="titulo-tendencias" class="sz-titulo-seccion">Tendencias y distribución</h2>
 
       <div class="graficos-grid">
         <article class="tarjeta">
@@ -114,21 +131,9 @@
             <app-grafico-circular
               [datos]="datosUsuarios"
               [etiquetas]="etiquetasUsuarios"
-              [titulo]="'Distribución de usuarios'"
+              [titulo]="'Cuentas activas e inactivas'"
               [colores]="['#0d6efd', '#6c757d']"
               [tipo]="'doughnut'">
-            </app-grafico-circular>
-          </div>
-        </article>
-
-        <article class="tarjeta">
-          <div class="tarjeta-cuerpo grafico-wrap">
-            <app-grafico-circular
-              [datos]="datosLecciones"
-              [etiquetas]="etiquetasLecciones"
-              [titulo]="'Estado de lecciones'"
-              [colores]="['#198754', '#ffc107']"
-              [tipo]="'pie'">
             </app-grafico-circular>
           </div>
         </article>
@@ -136,9 +141,9 @@
         <article class="tarjeta tarjeta--ancha">
           <div class="tarjeta-cuerpo grafico-wrap">
             <app-grafico-progreso
-              [datos]="datosProgreso"
-              [etiquetas]="etiquetasProgreso"
-              [titulo]="'Progreso semanal'">
+              [datos]="datosActividad"
+              [etiquetas]="etiquetasActividad"
+              [titulo]="'Prácticas por día (últimos 14 días)'">
             </app-grafico-progreso>
           </div>
         </article>
@@ -146,13 +151,36 @@
         <article class="tarjeta tarjeta--estrecha">
           <div class="tarjeta-cuerpo grafico-wrap">
             <app-grafico-estadisticas
-              [datos]="datosExamenes"
-              [etiquetas]="etiquetasExamenes"
-              [titulo]="'Exámenes'"
+              [datos]="datosResultados"
+              [etiquetas]="etiquetasResultados"
+              [titulo]="'Resultados de autoevaluaciones'"
               [tipo]="'bar'"
               [color]="'#ffc107'"
-              [label]="'Cantidad'">
+              [label]="'Resultados'">
             </app-grafico-estadisticas>
+          </div>
+        </article>
+
+        <article class="tarjeta tarjeta--ancha panel-senas">
+          <div class="tarjeta-cuerpo">
+            <h3 class="panel-tarjeta-titulo">Señas con menor precisión</h3>
+            <p class="texto-suave">Últimos 30 días. Solo se muestran señas con al menos 5 intentos.</p>
+
+            <ul class="panel-senas-lista" *ngIf="estadisticas.senas_dificiles.length; else sinSenas">
+              <li class="panel-sena-fila" *ngFor="let sena of estadisticas.senas_dificiles">
+                <span class="panel-sena-nombre">{{ sena.sena }}</span>
+                <div class="barra" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+                  [attr.aria-valuenow]="sena.precision"
+                  [attr.aria-label]="'Precisión de la seña ' + sena.sena">
+                  <div class="barra-relleno barra-relleno--warn" [style.width.%]="sena.precision"></div>
+                </div>
+                <span class="panel-sena-valor">{{ sena.precision | number:'1.0-0' }}% · {{ sena.intentos }} intentos</span>
+              </li>
+            </ul>
+
+            <ng-template #sinSenas>
+              <p class="panel-vacio">Aún no hay suficientes prácticas para identificar señas con dificultad.</p>
+            </ng-template>
           </div>
         </article>
       </div>
