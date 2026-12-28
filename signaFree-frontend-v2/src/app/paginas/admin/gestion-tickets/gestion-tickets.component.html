@@ -91,21 +91,21 @@
                     }
                     @for (t of tickets(); track t.id) {
                     <tr [class.activa]="detalle()?.id === t.id">
-                        <td class="td-codigo">
+                        <td class="td-codigo" data-label="Código">
                             <button type="button" class="enlace-fila" (click)="abrir(t.id)">
                                 {{ t.codigo }}
                             </button>
                         </td>
-                        <td>
+                        <td data-label="Asunto">
                             {{ t.asunto }}
                             <small>{{ t.nombre }} · {{ t.email }}</small>
                         </td>
-                        <td>{{ etiquetaServicio(t.servicio) }}</td>
-                        <td>
+                        <td data-label="Servicio">{{ etiquetaServicio(t.servicio) }}</td>
+                        <td data-label="Estado">
                             <span class="estado estado-{{ t.estado }}">{{ etiquetaEstado(t.estado) }}</span>
                         </td>
-                        <td>{{ t.prioridad }}</td>
-                        <td>{{ t.fecha_creacion | date: 'dd/MM/yy HH:mm' }}</td>
+                        <td data-label="Prioridad">{{ t.prioridad }}</td>
+                        <td data-label="Fecha">{{ t.fecha_creacion | date: 'dd/MM/yy HH:mm' }}</td>
                     </tr>
                     } @empty {
                     @if (!cargando()) {
