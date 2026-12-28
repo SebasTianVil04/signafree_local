@@ -249,6 +249,26 @@
    ===================================================================== */
 
 .area-usuario {
+  /* Paleta de estudiante: papel cálido, tinta carbón y un azul profundo de buen contraste.
+     El ámbar queda como acento suave (fondos y detalles), no como texto sobre blanco. */
+  --sz-lienzo: #f7f4ee;
+  --sz-superficie: #fffdf9;
+  --sz-superficie-2: #f2eee6;
+  --sz-tinta: #1c1917;
+  --sz-texto: #1c1917;
+  --sz-texto-2: #57534e;
+  --sz-texto-3: #78716c;
+  --sz-borde: #e7e1d5;
+  --sz-borde-fuerte: #d4ccbc;
+  --sz-primario: #1e3a8a;
+  --sz-primario-hover: #1e40af;
+  --sz-primario-suave: #e6ebf8;
+  --sz-acento: #d4a017;
+  --sz-acento-suave: #fbf1d6;
+  --sz-teal: #0f766e;
+  --sz-sombra: 0 4px 18px -6px rgba(28, 25, 23, 0.12);
+  --sz-sombra-alta: 0 18px 38px -14px rgba(28, 25, 23, 0.22);
+
   h1, h2 {
     font-family: var(--sz-fuente-titulo);
     letter-spacing: -0.015em;
