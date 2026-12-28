@@ -48,7 +48,8 @@
                 <span>{{ avisoSiguiente }}</span>
             </div>
 
-            <section class="sz-tarjeta camara-card" *ngIf="!completado">
+            <div class="practica-grid" *ngIf="!completado" [class.con-resultado]="practicaEnCurso && mostrarRespuesta">
+            <section class="sz-tarjeta camara-card">
 
                 <div class="instrucciones-practica" *ngIf="!practicaEnCurso">
                     <h3>Letra {{ letraActualIndex + 1 }} de {{ letrasObjetivo.length }}</h3>
@@ -74,7 +75,11 @@
                     </app-camara-reconocimiento>
                 </div>
 
-                <div class="resultado-respuesta incorrecta sz-alerta sz-alerta--error" *ngIf="practicaEnCurso && mostrarRespuesta" role="status" aria-live="polite">
+            </section>
+
+            <!-- El resultado va a un costado de la cámara: el botón para reintentar queda a la vista sin hacer scroll -->
+            <aside class="panel-resultado" *ngIf="practicaEnCurso && mostrarRespuesta" role="status" aria-live="polite">
+                <div class="resultado-respuesta incorrecta sz-alerta sz-alerta--error">
                     <div class="icono-resultado">
                         <i class="bi bi-x-circle" aria-hidden="true"></i>
                     </div>
@@ -89,7 +94,8 @@
                         </button>
                     </div>
                 </div>
-            </section>
+            </aside>
+            </div>
 
             <section class="sz-tarjeta resultado-final" *ngIf="completado">
                 <div class="icono-trofeo">
