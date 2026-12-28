@@ -17,6 +17,7 @@ from ..esquemas.respuestas import RespuestaAPI, RespuestaLista
 from ..modelos.clase import Clase
 from ..modelos.examen import Examen, ResultadoExamen
 from ..modelos.leccion import Leccion
+from ..modelos.practica import Practica
 from ..modelos.progreso import ProgresoClase, ProgresoLeccion
 from ..modelos.rol import Rol
 from ..modelos.usuario import Usuario
@@ -310,6 +311,18 @@ def guardar_resultado_practica(
         clase_obj=clase,
         es_exitoso=es_exitoso,
     )
+
+    # Cada intento de cámara queda también en `practicas` para el historial y el dashboard.
+    db.add(Practica(
+        usuario_id=usuario_actual.id,
+        leccion_id=clase.leccion_id,
+        sena_esperada=sena_esperada or "",
+        sena_detectada=sena_detectada or None,
+        precision=precision_cliente,
+        puntos_ganados=int(resultado.get("puntos_ganados", 0) or 0),
+        tiempo_empleado=max(0, int(datos.tiempo_practica or 0)),
+        feedback="correcto" if es_exitoso else "intenta_nuevamente",
+    ))
 
     _confirmar(db)
     db.refresh(progreso)

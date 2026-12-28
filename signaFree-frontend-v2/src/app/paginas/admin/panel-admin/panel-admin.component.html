@@ -126,7 +126,7 @@
       <h2 id="titulo-tendencias" class="sz-titulo-seccion">Tendencias y distribución</h2>
 
       <div class="graficos-grid">
-        <article class="tarjeta">
+        <article class="tarjeta tarjeta--estrecha">
           <div class="tarjeta-cuerpo grafico-wrap">
             <app-grafico-circular
               [datos]="datosUsuarios"
@@ -140,24 +140,49 @@
 
         <article class="tarjeta tarjeta--ancha">
           <div class="tarjeta-cuerpo grafico-wrap">
-            <app-grafico-progreso
+            <app-grafico-estadisticas
               [datos]="datosActividad"
               [etiquetas]="etiquetasActividad"
-              [titulo]="'Prácticas por día (últimos 14 días)'">
-            </app-grafico-progreso>
+              [titulo]="'Prácticas por día (últimos 14 días)'"
+              [tipo]="'bar'"
+              [color]="'#0f766e'"
+              [label]="'Prácticas'">
+            </app-grafico-estadisticas>
           </div>
         </article>
 
         <article class="tarjeta tarjeta--estrecha">
-          <div class="tarjeta-cuerpo grafico-wrap">
-            <app-grafico-estadisticas
-              [datos]="datosResultados"
-              [etiquetas]="etiquetasResultados"
-              [titulo]="'Resultados de autoevaluaciones'"
-              [tipo]="'bar'"
-              [color]="'#ffc107'"
-              [label]="'Resultados'">
-            </app-grafico-estadisticas>
+          <div class="tarjeta-cuerpo">
+            <h3 class="panel-tarjeta-titulo">Resultados de autoevaluaciones</h3>
+            <p class="texto-suave">Intentos registrados, agrupados por aprobación</p>
+
+            <div class="panel-resultado">
+              <div class="panel-resultado-cabecera">
+                <span>Aprobados</span>
+                <span class="texto-suave">{{ datosResultados[0] || 0 }} · {{ porcentajeResultados(datosResultados[0]) }}%</span>
+              </div>
+              <div class="barra" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+                [attr.aria-valuenow]="porcentajeResultados(datosResultados[0])"
+                aria-label="Porcentaje de resultados aprobados">
+                <div class="barra-relleno barra-relleno--ok" [style.width.%]="porcentajeResultados(datosResultados[0])"></div>
+              </div>
+            </div>
+
+            <div class="panel-resultado">
+              <div class="panel-resultado-cabecera">
+                <span>Reprobados</span>
+                <span class="texto-suave">{{ datosResultados[1] || 0 }} · {{ porcentajeResultados(datosResultados[1]) }}%</span>
+              </div>
+              <div class="barra" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+                [attr.aria-valuenow]="porcentajeResultados(datosResultados[1])"
+                aria-label="Porcentaje de resultados reprobados">
+                <div class="barra-relleno barra-relleno--warn" [style.width.%]="porcentajeResultados(datosResultados[1])"></div>
+              </div>
+            </div>
+
+            <p class="panel-vacio" *ngIf="!datosResultados[0] && !datosResultados[1]">
+              Aún no hay resultados de autoevaluaciones.
+            </p>
           </div>
         </article>
 

@@ -27,6 +27,7 @@ from app.modelos.leccion import Leccion
 from app.modelos.examen import Examen, ResultadoExamen
 from app.modelos.progreso import ProgresoLeccion as Progreso
 from app.modelos.practica import Practica
+from app.modelos.progreso import ProgresoClase
 from app.modelos.sesion_usuario import SesionUsuario
 from app.modelos.entrenamiento import ModeloIA
 from app.modelos.estudio import SesionEstudio
@@ -416,7 +417,10 @@ def obtener_dashboard(
         progreso_promedio = float(progreso_promedio_query * 100) if progreso_promedio_query else 0.0
 
         # Práctica con cámara
-        practicas_total = bd.query(Practica).count()
+        # Total histórico: intentos acumulados por clase (incluye lo registrado antes del historial diario).
+        practicas_total = int(bd.query(
+            func.coalesce(func.sum(ProgresoClase.intentos_realizados), 0)
+        ).scalar() or 0)
         practicas_7_dias = bd.query(Practica).filter(Practica.fecha_practica >= hace_7_dias).count()
         precision_30_dias = bd.query(func.avg(Practica.precision)).filter(
             Practica.fecha_practica >= hace_30_dias

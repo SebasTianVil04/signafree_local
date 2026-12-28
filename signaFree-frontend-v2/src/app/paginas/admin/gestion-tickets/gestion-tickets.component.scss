@@ -426,12 +426,65 @@ table {
 }
 
 @media (max-width: 640px) {
-    .filtros .btn {
+    .filtros {
+        grid-template-columns: 1fr;
+    }
+
+    .filtros .sz-btn {
         width: 100%;
     }
 
     .edicion {
         grid-template-columns: 1fr;
+    }
+
+    // Cada ticket se muestra como tarjeta: sin scroll horizontal.
+    .tabla-contenedor {
+        overflow-x: visible;
+    }
+
+    table,
+    tbody,
+    tr,
+    td {
+        display: block;
+        width: 100%;
+    }
+
+    thead {
+        display: none;
+    }
+
+    tbody tr {
+        padding: 0.5rem 0;
+        border-bottom: 1px solid var(--c-track);
+    }
+
+    table td {
+        display: grid;
+        grid-template-columns: minmax(6.5rem, 35%) minmax(0, 1fr);
+        gap: 0.5rem;
+        align-items: start;
+        padding: 0.3rem 0.85rem;
+        border-bottom: none;
+    }
+
+    table td[data-label]::before {
+        content: attr(data-label);
+        font-size: 0.75rem;
+        color: var(--c-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        font-weight: 600;
+    }
+
+    table td[colspan] {
+        display: block;
+        text-align: center;
+    }
+
+    .td-codigo {
+        white-space: normal;
     }
 }
 
