@@ -1,7 +1,7 @@
 <!-- Layout con Header y Footer -->
 <div class="app-layout">
   <app-encabezado></app-encabezado>
-  <div class="shell-contenido" [class.con-menu-admin]="mostrarMenuAdmin">
+  <div class="shell-contenido" [class.con-menu-admin]="mostrarMenuAdmin" [class.area-usuario]="areaUsuario">
     <app-menu-admin *ngIf="mostrarMenuAdmin"></app-menu-admin>
     <main class="main-content">
       <router-outlet></router-outlet>

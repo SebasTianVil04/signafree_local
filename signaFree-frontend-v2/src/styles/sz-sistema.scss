@@ -240,3 +240,77 @@
   .sz-encabezado-pagina h1 { font-size: 28px; line-height: 36px; }
   .sz-acceso__tarjeta { padding: 28px 22px; }
 }
+
+/* =====================================================================
+   Área de estudiante (todo lo que no es /admin). La clase .area-usuario
+   la pone app.html en el contenedor del shell; el admin no la recibe.
+   Lenguaje: titulares con carácter, respuesta inmediata al presionar,
+   tarjetas que aparecen al entrar en pantalla y movimiento sobrio.
+   ===================================================================== */
+
+.area-usuario {
+  h1, h2 {
+    font-family: var(--sz-fuente-titulo);
+    letter-spacing: -0.015em;
+  }
+
+  h1 { font-weight: 800; }
+  h2 { font-weight: 700; }
+
+  /* Respuesta al presionar: el control se hunde antes de soltar */
+  button:not(:disabled),
+  a[role="button"],
+  .sz-btn {
+    transition-property: transform, background-color, border-color, color, box-shadow;
+    transition-duration: var(--sz-dur-media);
+    transition-timing-function: var(--sz-ease-out);
+  }
+
+  button:not(:disabled):active,
+  a[role="button"]:active,
+  .sz-btn:not(:disabled):active {
+    transform: scale(0.97);
+    transition-duration: var(--sz-dur-rapida);
+  }
+
+  /* Enfoque visible para teclado, en todas las pantallas del estudiante */
+  button:focus-visible,
+  a:focus-visible {
+    outline: 3px solid var(--sz-primario);
+    outline-offset: 3px;
+  }
+}
+
+/* Tarjetas que aparecen al entrar en pantalla (no las de cámara ni las que ya tienen su revelado) */
+@supports (animation-timeline: view()) {
+  .area-usuario .sz-tarjeta:not(.info-card):not(.cifra-card) {
+    animation: revelar-tarjeta-usuario linear backwards;
+    animation-timeline: view();
+    animation-range: entry 0% entry 35%;
+  }
+}
+
+@keyframes revelar-tarjeta-usuario {
+  from { opacity: 0; transform: translateY(20px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* Elevación al pasar el puntero, solo con mouse o trackpad */
+@media (hover: hover) and (pointer: fine) {
+  .area-usuario a.sz-tarjeta:hover,
+  .area-usuario button.sz-tarjeta:not(:disabled):hover {
+    transform: translateY(-2px);
+    box-shadow: var(--sz-sombra-alta);
+    transition-duration: var(--sz-dur-media);
+  }
+}
+
+/* Movimiento reducido: se conserva el contenido y su estado, sin desplazamientos */
+@media (prefers-reduced-motion: reduce) {
+  .area-usuario .sz-tarjeta { animation: none !important; }
+  .area-usuario button,
+  .area-usuario a[role="button"],
+  .area-usuario .sz-btn { transition: none !important; }
+  .area-usuario button:active,
+  .area-usuario .sz-btn:active { transform: none; }
+}
